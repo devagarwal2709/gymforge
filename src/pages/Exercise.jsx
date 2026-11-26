@@ -4,7 +4,8 @@ import Layout from '../components/Layout.jsx'
 import Video from '../components/Video.jsx'
 import { EXERCISES, WORKOUT } from '../data.js'
 import { fetchExercise, IMG_BASE, titleCase } from '../lib/library.js'
-import { read, write } from '../lib/storage.js'
+import { librarySlug } from '../data/workoutExercises.js'
+import { useAccountData } from '../lib/accountData.jsx'
 
 // For the workout exercises that don't have a hand-written guide yet
 const FIND = { bench: 'bench press', row: 'bent over row', ohp: 'shoulder press', rdl: 'romanian deadlift' }
@@ -12,12 +13,14 @@ const LEVEL_TAG = { beginner: 'amber', intermediate: 'blue', expert: 'muted' }
 
 export default function Exercise() {
   const { slug } = useParams()
+  const { ready, favourites, saveFavourite } = useAccountData()
   const curated = EXERCISES[slug]
   const meta = WORKOUT.find(e => e.id === slug)
   const isCurated = !!(curated && meta)
   const [ex, setEx] = useState(null)
   const [error, setError] = useState('')
-  const [favs, setFavs] = useState(() => read('gf_favorites', []))
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   // Library exercises come from the API. The hand-written guides need no request.
   useEffect(() => {
@@ -31,11 +34,17 @@ export default function Exercise() {
     return () => { cancelled = true }
   }, [slug, isCurated])
 
-  const isFav = favs.includes(slug)
-  const toggleFav = () => {
-    const next = isFav ? favs.filter(f => f !== slug) : [...favs, slug]
-    setFavs(next)
-    write('gf_favorites', next)
+  const isFav = favourites?.includes(librarySlug(slug)) ?? false
+  const toggleFav = async () => {
+    setSaveError('')
+    setSaving(true)
+    try {
+      await saveFavourite(slug, !isFav)
+    } catch (err) {
+      setSaveError(err.message)
+    } finally {
+      setSaving(false)
+    }
   }
 
   // Build one "view" object, from either the hand-written guide or the API
@@ -73,8 +82,11 @@ export default function Exercise() {
       <div className="page-header">
         <div className="between top">
           <div><div className="eyebrow muted-eyebrow">{view.eyebrow}</div><h1>{view.name}</h1></div>
-          <button className={'fav-btn' + (isFav ? ' on' : '')} onClick={toggleFav}>{isFav ? '★ Saved' : '☆ Save'}</button>
+          <button className={'fav-btn' + (isFav ? ' on' : '')} disabled={!ready || saving} aria-pressed={isFav} onClick={toggleFav}>
+            {isFav ? '★ Saved' : '☆ Save'}
+          </button>
         </div>
+        {saveError && <p className="error" role="alert">{saveError}</p>}
         <div className="tag-row">{view.tags.map(([c, t]) => <span key={t} className={'tag ' + c}>{t}</span>)}</div>
       </div>
 

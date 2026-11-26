@@ -1,5 +1,5 @@
 // Loads the exercise dataset (src/data/exercises.json) into the database.
-// Safe to re-run: it clears the table first, then inserts everything again.
+// Safe to re-run: update or insert by slug to preserve IDs, then remove only obsolete rows.
 //   npm run db:seed
 import { readFile } from 'node:fs/promises'
 import { prisma } from './db.js'
@@ -20,9 +20,15 @@ const data = raw.map(e => ({
   images: e.images,
 }))
 
-await prisma.$transaction([
-  prisma.exercise.deleteMany(),
-  prisma.exercise.createMany({ data, skipDuplicates: true }),
-])
-console.log(`Seeded ${await prisma.exercise.count()} exercises`)
-await prisma.$disconnect()
+try {
+  if (!data.length) throw new Error('Exercise seed file is empty')
+  await prisma.$transaction([
+    ...data.map(({ slug, ...fields }) => prisma.exercise.upsert({
+      where: { slug }, create: { slug, ...fields }, update: fields,
+    })),
+    prisma.exercise.deleteMany({ where: { slug: { notIn: data.map(e => e.slug) } } }),
+  ])
+  console.log(`Seeded ${await prisma.exercise.count()} exercises`)
+} finally {
+  await prisma.$disconnect()
+}

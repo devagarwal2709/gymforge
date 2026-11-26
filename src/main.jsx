@@ -3,12 +3,15 @@ import ReactDOM from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import App from './App.jsx'
 import { AuthProvider } from './lib/AuthProvider.jsx'
+import { AccountDataProvider } from './lib/accountData.jsx'
 import './styles.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <HashRouter>
     <AuthProvider>
-      <App />
+      <AccountDataProvider>
+        <App />
+      </AccountDataProvider>
     </AuthProvider>
   </HashRouter>
 )

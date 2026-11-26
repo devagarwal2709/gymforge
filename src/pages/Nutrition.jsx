@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { FOODS } from '../data.js'
-import { getProfile, calcNutrition } from '../lib/storage.js'
+import { calcNutrition } from '../lib/storage.js'
+import { useAccountData } from '../lib/accountData.jsx'
 
 const GOALS = { lose_fat: 'losing fat', build_muscle: 'building muscle', get_stronger: 'getting stronger' }
 const ADJ = { lose_fat: 'a 300 kcal deficit', build_muscle: 'a 200 kcal surplus', get_stronger: 'a 100 kcal surplus' }
@@ -13,7 +14,8 @@ const IGNORE = [
 ]
 
 export default function Nutrition() {
-  const p = getProfile()
+  const { ready, error, profile: p } = useAccountData()
+  if (!ready) return <Layout back="/plan" backLabel="My plan">{!error && <p className="muted">Loading your profile…</p>}</Layout>
   const kg = p?.bodyweightKg || 75
   const goal = p?.goal || 'build_muscle'
   const n = p?.nutrition || calcNutrition(kg, goal)
@@ -24,7 +26,7 @@ export default function Nutrition() {
       <div className="page-header">
         <div className="eyebrow">Your Nutrition Targets</div>
         <h1>Fuel<br />the Work.</h1>
-        <p className="muted">Calculated for a {kg}kg person focused on {GOALS[goal]}. One number matters more than all the others.</p>
+        <p className="muted">Calculated for a {Number(kg.toFixed(2))} kg person focused on {GOALS[goal]}. One number matters more than all the others.</p>
       </div>
 
       <div className="plan-card">

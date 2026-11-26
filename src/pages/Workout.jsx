@@ -2,11 +2,10 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { WARMUP, WORKOUT } from '../data.js'
-import { read, write, dateKey } from '../lib/storage.js'
+import { dateKey } from '../lib/storage.js'
+import { useAccountData } from '../lib/accountData.jsx'
 
-const KEY = 'gf_session_' + dateKey()
 const ALL = [WARMUP, ...WORKOUT]
-const fresh = () => Object.fromEntries(ALL.map(e => [e.id, { sets: Array.from({ length: e.sets }, () => ({ done: false, weight: null })) }]))
 
 function beep() {
   try {
@@ -21,7 +20,7 @@ function beep() {
   navigator.vibrate?.([200, 100, 200])
 }
 
-function Card({ ex, data, active, onTap }) {
+function Card({ ex, data, active, onTap, saving }) {
   const all = data.sets.every(s => s.done), any = data.sets.some(s => s.done)
   return (
     <div className={'exercise-card' + (all ? ' done' : active || any ? ' active' : '')}>
@@ -33,10 +32,10 @@ function Card({ ex, data, active, onTap }) {
         {data.sets.map((s, i) => {
           const next = !s.done && !all && (i === 0 || data.sets[i - 1].done)
           return (
-            <button key={i} className={'set-box' + (s.done ? ' done-set' : next ? ' active-set' : '')} onClick={() => onTap(ex.id, i)}>
+            <button key={i} className={'set-box' + (s.done ? ' done-set' : next ? ' active-set' : '')} disabled={saving} onClick={() => onTap(ex.id, i)}>
               <div className="set-num">{ex.label || `Set ${i + 1}`}</div>
-              <div className="set-reps">{ex.reps}</div>
-              <div className="set-weight">{s.weight ? `${s.weight} kg` : '—'}</div>
+              <div className="set-reps">{s.reps ?? ex.reps}</div>
+              <div className="set-weight">{s.weight != null ? `${s.weight} kg` : '—'}</div>
             </button>
           )
         })}
@@ -48,12 +47,55 @@ function Card({ ex, data, active, onTap }) {
 }
 
 export default function Workout() {
-  const [session, setSession] = useState(() => read(KEY) || fresh())
+  const { data, ready, error } = useAccountData()
+  const [date, setDate] = useState(dateKey)
+
+  useEffect(() => {
+    let timeout
+    function refreshDay() {
+      const now = new Date()
+      setDate(dateKey(now))
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      clearTimeout(timeout)
+      timeout = setTimeout(refreshDay, midnight - now)
+    }
+    refreshDay()
+    window.addEventListener('focus', refreshDay)
+    document.addEventListener('visibilitychange', refreshDay)
+    return () => {
+      clearTimeout(timeout)
+      window.removeEventListener('focus', refreshDay)
+      document.removeEventListener('visibilitychange', refreshDay)
+    }
+  }, [])
+
+  if (!ready) return <Layout back="/plan" backLabel="My plan">{!error && <p className="muted">Loading your workout…</p>}</Layout>
+  return <WorkoutDay key={date} date={date} data={data} onDayChange={setDate} />
+}
+
+function WorkoutDay({ date, data, onDayChange }) {
+  const [session, setSession] = useState(null)
+  const [loadingError, setLoadingError] = useState('')
+  const [retry, setRetry] = useState(0)
   const [pending, setPending] = useState(null)
   const [weight, setWeight] = useState('')
+  const [reps, setReps] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [timer, setTimer] = useState({ show: false, left: 0, next: '' })
 
-  useEffect(() => write(KEY, session), [session])
+  useEffect(() => {
+    const today = dateKey()
+    if (today !== date) {
+      onDayChange(today)
+      return
+    }
+    let active = true
+    data.loadWorkout(today)
+      .then(saved => { if (active) setSession(saved) })
+      .catch(err => { if (active) setLoadingError(err.message) })
+    return () => { active = false }
+  }, [data, date, onDayChange, retry])
 
   // countdown tick
   useEffect(() => {
@@ -70,19 +112,55 @@ export default function Workout() {
     return () => clearTimeout(t)
   }, [timer.show, timer.left])
 
-  const isDone = id => session[id].sets.every(s => s.done)
+  if (!session) {
+    return (
+      <Layout back="/plan" backLabel="My plan">
+        {loadingError ? <p className="error" role="alert">
+          {loadingError} <button className="amber-link" onClick={() => { setLoadingError(''); setRetry(value => value + 1) }}>Try again</button>
+        </p> : <p className="muted">Loading your workout…</p>}
+      </Layout>
+    )
+  }
+
+  const entries = session.entries
+  const isDone = id => entries[id].sets.every(s => s.done)
   const doneCount = WORKOUT.filter(e => isDone(e.id)).length
   const firstUndone = ALL.find(e => !isDone(e.id))?.id
 
-  const update = (id, idx, patch) =>
-    setSession(s => ({ ...s, [id]: { sets: s[id].sets.map((x, i) => (i === idx ? { ...x, ...patch } : x)) } }))
+  async function update(id, idx, patch) {
+    const today = dateKey()
+    if (today !== date) {
+      onDayChange(today)
+      return false
+    }
+    if (saving) return false
+    setSaving(true)
+    setSaveError('')
+    try {
+      const saved = await data.saveSet(today, session, id, idx, patch)
+      setSession(saved)
+      return true
+    } catch (err) {
+      setSaveError(err.message)
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
 
   function tap(id, idx) {
-    const s = session[id].sets[idx]
-    if (s.done) return update(id, idx, { done: false, weight: null })
-    if (id === 'warmup') return update(id, idx, { done: true })
-    const last = [...session[id].sets].reverse().find(x => x.weight)
+    const today = dateKey()
+    if (today !== date) {
+      onDayChange(today)
+      return
+    }
+    const s = entries[id].sets[idx]
+    if (s.done) return update(id, idx, { done: false, weight: null, reps: null })
+    if (id === 'warmup') return update(id, idx, { done: true, weight: null, reps: null })
+    const last = [...entries[id].sets].reverse().find(x => x.weight != null)
     setWeight(last ? String(last.weight) : '')
+    setReps(String(WORKOUT.find(ex => ex.id === id).reps))
+    setSaveError('')
     setPending({ id, idx })
   }
 
@@ -93,10 +171,20 @@ export default function Workout() {
     return later ? `${later.name} · Set 1` : 'Session complete'
   }
 
-  function finishSet(skip) {
+  async function finishSet(skip) {
+    if (!pending || saving) return
     const { id, idx } = pending
-    const w = skip ? NaN : parseFloat(weight)
-    update(id, idx, { done: true, weight: isNaN(w) ? null : w })
+    const completedReps = Number(reps)
+    if (!Number.isInteger(completedReps) || completedReps < 1 || completedReps > 999) {
+      setSaveError('Enter the reps you completed, from 1 to 999.')
+      return
+    }
+    const w = skip || weight === '' ? null : Number(weight)
+    if (w !== null && (!Number.isFinite(w) || w < 0)) {
+      setSaveError('Enter a weight of zero or more, or skip the weight.')
+      return
+    }
+    if (!await update(id, idx, { done: true, weight: w, reps: completedReps })) return
     setTimer({ show: true, left: 120, next: nextLabel(id, idx) })
     setPending(null)
   }
@@ -118,10 +206,11 @@ export default function Workout() {
         </div>
         <div className="progress-count"><span>{doneCount}</span> / {WORKOUT.length}</div>
       </div>
+      {!pending && saveError && <p className="error" role="alert">{saveError}</p>}
 
       <div className="mono-label">Warm up — 5 min</div>
       <div className="exercise-list">
-        <Card ex={WARMUP} data={session.warmup} active={firstUndone === 'warmup'} onTap={tap} />
+        <Card ex={WARMUP} data={entries.warmup} active={firstUndone === 'warmup'} onTap={tap} saving={saving} />
       </div>
 
       <div className="mono-label gap-top">Main work</div>
@@ -129,7 +218,7 @@ export default function Workout() {
         {WORKOUT.map((ex, i) => (
           <div key={ex.id} className="contents">
             {i > 0 && <div className="rest-row"><span>Rest</span><i /><span>2–3 min</span></div>}
-            <Card ex={ex} data={session[ex.id]} active={firstUndone === ex.id} onTap={tap} />
+            <Card ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} saving={saving} />
           </div>
         ))}
       </div>
@@ -157,18 +246,25 @@ export default function Workout() {
         </div>
       </div>
 
-      <div className={'modal-overlay' + (pending ? ' open' : '')} onClick={e => e.target === e.currentTarget && setPending(null)}>
+      <div className={'modal-overlay' + (pending ? ' open' : '')} onClick={e => !saving && e.target === e.currentTarget && setPending(null)}>
         <div className="modal">
           <h3 className="lg">{pendingName} · Set {pending ? pending.idx + 1 : ''}</h3>
-          <p className="muted small">How much did you lift? Skip if you're not tracking yet.</p>
+          <p className="muted small">Record the reps you completed. Weight is optional.</p>
+          <label className="mono-label tight" htmlFor="set-reps">Reps completed</label>
           <div className="input-row">
-            <input className="input-field" type="number" inputMode="decimal" min="0" placeholder="0" value={weight}
-              onChange={e => setWeight(e.target.value)} onKeyDown={e => e.key === 'Enter' && finishSet(false)} />
+            <input id="set-reps" className="input-field" type="number" inputMode="numeric" min="1" max="999" step="1"
+              value={reps} disabled={saving} onChange={e => setReps(e.target.value)} onKeyDown={e => e.key === 'Enter' && finishSet(false)} />
+          </div>
+          <label className="mono-label tight" htmlFor="set-weight">Weight lifted</label>
+          <div className="input-row">
+            <input id="set-weight" className="input-field" type="number" inputMode="decimal" min="0" placeholder="0" value={weight}
+              disabled={saving} onChange={e => setWeight(e.target.value)} onKeyDown={e => e.key === 'Enter' && finishSet(false)} />
             <div className="unit-badge">kg</div>
           </div>
+          {pending && saveError && <p className="error" role="alert">{saveError}</p>}
           <div className="btn-row">
-            <button className="btn-primary grow" onClick={() => finishSet(false)}>Done</button>
-            <button className="btn-ghost" onClick={() => finishSet(true)}>Skip</button>
+            <button className="btn-primary grow" disabled={saving} onClick={() => finishSet(false)}>{saving ? 'Saving…' : 'Done'}</button>
+            <button className="btn-ghost" disabled={saving} onClick={() => finishSet(true)}>Skip weight</button>
           </div>
         </div>
       </div>

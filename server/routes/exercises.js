@@ -1,6 +1,8 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { prisma } from '../db.js'
+import { requireAuth } from '../auth/middleware.js'
+import { accountError, exerciseSlug, writeAccount } from '../account-data.js'
 
 const router = Router()
 
@@ -26,12 +28,9 @@ const listQuery = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 })
 
-// GET /api/v1/exercises?q=squat&muscle=quadriceps&equipment=barbell&level=beginner&limit=30&offset=0
-router.get('/', wrap(async (req, res) => {
-  const { q, muscle, equipment, level, slugs, limit, offset } = listQuery.parse(req.query)
+function exerciseFilters({ q, muscle, equipment, level, slugs }) {
   const words = (q || '').toLowerCase().split(/\s+/).filter(Boolean)
-
-  const where = {
+  return {
     AND: [
       ...words.map(w => ({ name: { contains: w, mode: 'insensitive' } })),
       ...(muscle ? [{ primaryMuscles: { has: muscle } }] : []),
@@ -40,12 +39,20 @@ router.get('/', wrap(async (req, res) => {
       ...(slugs ? [{ slug: { in: slugs.split(',').slice(0, 200) } }] : []),
     ],
   }
+}
 
+async function listExercises(where, limit, offset) {
   const [rows, total] = await prisma.$transaction([
     prisma.exercise.findMany({ where, orderBy: { name: 'asc' }, skip: offset, take: limit }),
     prisma.exercise.count({ where }),
   ])
-  res.json({ items: rows.map(toListItem), total, limit, offset })
+  return { items: rows.map(toListItem), total, limit, offset }
+}
+
+// GET /api/v1/exercises?q=squat&muscle=quadriceps&equipment=barbell&level=beginner&limit=30&offset=0
+router.get('/', wrap(async (req, res) => {
+  const query = listQuery.parse(req.query)
+  res.json(await listExercises(exerciseFilters(query), query.limit, query.offset))
 }))
 
 // GET /api/v1/exercises/meta  -> options for the filter dropdowns
@@ -62,6 +69,49 @@ router.get('/meta', wrap(async (req, res) => {
     levels: ['beginner', 'intermediate', 'expert'],
     total,
   })
+}))
+
+const favouriteQuery = listQuery.omit({ slugs: true }).extend({
+  limit: listQuery.shape.limit.optional(),
+})
+
+// Like /meta, this literal route must be before /:slug.
+router.get('/favourites', requireAuth, wrap(async (req, res) => {
+  const { q, muscle, equipment, level, limit, offset } = favouriteQuery.parse(req.query)
+  if (limit === undefined) {
+    const favourites = await prisma.userFavourite.findMany({
+      where: { userId: req.userId }, select: { exercise: { select: { slug: true } } },
+    })
+    return res.json({ slugs: favourites.map(({ exercise }) => exercise.slug) })
+  }
+  const where = {
+    ...exerciseFilters({ q, muscle, equipment, level }),
+    favourites: { some: { userId: req.userId } },
+  }
+  res.json(await listExercises(where, limit, offset))
+}))
+
+async function changeFavourite(userId, slug, save) {
+  return writeAccount(userId, async tx => {
+    const exercise = await tx.exercise.findUnique({ where: { slug }, select: { id: true } })
+    if (!exercise) throw accountError(404, 'NOT_FOUND', 'Exercise not found')
+    const key = { userId, exerciseId: exercise.id }
+    if (save) {
+      await tx.userFavourite.upsert({ where: { userId_exerciseId: key }, create: key, update: {} })
+    } else {
+      await tx.userFavourite.deleteMany({ where: key })
+    }
+  })
+}
+
+router.post('/:slug/favourite', requireAuth, wrap(async (req, res) => {
+  await changeFavourite(req.userId, exerciseSlug.parse(req.params.slug), true)
+  res.json({ saved: true })
+}))
+
+router.delete('/:slug/favourite', requireAuth, wrap(async (req, res) => {
+  await changeFavourite(req.userId, exerciseSlug.parse(req.params.slug), false)
+  res.json({ saved: false })
 }))
 
 // GET /api/v1/exercises/:slug  -> one exercise plus a few similar ones

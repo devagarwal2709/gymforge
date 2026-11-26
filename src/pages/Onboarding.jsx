@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { SPLITS } from '../data.js'
-import { getProfile, write, calcNutrition } from '../lib/storage.js'
+import { useAccountData } from '../lib/accountData.jsx'
+import { calcNutrition } from '../lib/storage.js'
 
 const QUESTIONS = [
   { key: 'goal', title: "What's your main goal right now?", hint: 'Pick the one that matters most. You can change this later.', opts: [['lose_fat', 'Lose fat', 'Burn fat while keeping muscle'], ['build_muscle', 'Build muscle', 'Get stronger and add size'], ['get_stronger', 'Get stronger', 'Improve lifts and performance']] },
@@ -12,28 +13,43 @@ const QUESTIONS = [
 ]
 
 export default function Onboarding() {
+  const { ready, error, profile, saveProfile } = useAccountData()
+  if (!ready) return <Layout back="/" backLabel="Back">{!error && <p className="muted">Loading your profile…</p>}</Layout>
+  return <OnboardingForm saved={profile} saveProfile={saveProfile} />
+}
+
+function OnboardingForm({ saved, saveProfile }) {
   const navigate = useNavigate()
-  const saved = getProfile()
   const [form, setForm] = useState({
     goal: saved?.goal || '', experience: saved?.experience || '', days: saved?.days || '', equipment: saved?.equipment || '',
     bodyweight: saved?.bodyweight || '', unit: saved?.unit || 'kg', injuries: saved?.injuries || '',
   })
   const [errors, setErrors] = useState({})
+  const [saveError, setSaveError] = useState('')
+  const [saving, setSaving] = useState(false)
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
-  function submit() {
+  async function submit() {
     const errs = {}
     QUESTIONS.forEach(q => { if (!form[q.key]) errs[q.key] = true })
     const bw = parseFloat(form.bodyweight)
-    if (!bw || bw < 20) errs.bodyweight = true
+    if (!Number.isFinite(bw) || bw < 20) errs.bodyweight = true
     setErrors(errs)
     if (Object.keys(errs).length) return
     const bodyweightKg = form.unit === 'lbs' ? Math.round(bw / 2.205) : bw
-    write('gf_profile', {
-      ...form, bodyweight: bw, bodyweightKg, split: SPLITS[form.days].name,
-      nutrition: calcNutrition(bodyweightKg, form.goal),
-    })
-    navigate('/plan')
+    setSaveError('')
+    setSaving(true)
+    try {
+      await saveProfile({
+        ...form, bodyweight: bw, bodyweightKg, split: SPLITS[form.days].name,
+        nutrition: calcNutrition(bodyweightKg, form.goal),
+      })
+      navigate('/plan')
+    } catch (err) {
+      setSaveError(err.message)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -77,7 +93,8 @@ export default function Onboarding() {
         <textarea className="textarea-field" rows="3" placeholder="e.g. Bad left knee — avoid heavy squats and lunges" value={form.injuries} onChange={e => set('injuries', e.target.value)} />
       </div>
 
-      <button className="btn-primary" onClick={submit}>Build My Plan →</button>
+      {saveError && <p className="error" role="alert">{saveError}</p>}
+      <button className="btn-primary" disabled={saving} onClick={submit}>{saving ? 'Saving…' : 'Build My Plan →'}</button>
     </Layout>
   )
 }

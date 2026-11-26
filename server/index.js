@@ -5,9 +5,11 @@ import cookieParser from 'cookie-parser'
 import exercises from './routes/exercises.js'
 import auth from './routes/auth.js'
 import me from './routes/me.js'
+import sessions from './routes/sessions.js'
 
 const app = express()
 app.disable('x-powered-by')
+app.use('/api/v1/me/local-import', express.json({ limit: '8mb' }))
 app.use(express.json())
 app.use(cookieParser())
 
@@ -24,6 +26,7 @@ app.get('/api/v1/health', async (req, res) => {
 app.use('/api/v1/exercises', exercises)
 app.use('/api/v1/auth', auth)
 app.use('/api/v1/me', me)
+app.use('/api/v1/sessions', sessions)
 
 // Anything else under /api is an unknown endpoint
 app.use('/api', (req, res) => {
@@ -32,6 +35,15 @@ app.use('/api', (req, res) => {
 
 // One error format for the whole API: { error: { code, message } }
 app.use((err, req, res, next) => {
+  if (err.accountError) {
+    return res.status(err.status).json({ error: { code: err.code, message: err.message } })
+  }
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: { code: 'BAD_REQUEST', message: 'Invalid JSON' } })
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'The request is too large' } })
+  }
   if (err instanceof z.ZodError) {
     return res.status(400).json({
       error: { code: 'BAD_REQUEST', message: 'Invalid request', details: err.flatten().fieldErrors },

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { fetchExercises, fetchExerciseMeta, titleCase } from '../lib/library.js'
-import { read } from '../lib/storage.js'
+import { useAccountData } from '../lib/accountData.jsx'
 
 const PAGE = 30
 
@@ -17,6 +17,7 @@ function useDebounced(value, ms) {
 }
 
 export default function Exercises() {
+  const { data, ready, favourites } = useAccountData()
   const [params] = useSearchParams()
   const [f, setF] = useState({ q: params.get('q') || '', muscle: '', equipment: '', level: '', favOnly: false })
   const q = useDebounced(f.q, 250)
@@ -25,31 +26,32 @@ export default function Exercises() {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const favs = useMemo(() => read('gf_favorites', []), [])
-
   const set = (k, v) => setF(s => ({ ...s, [k]: v }))
-  const query = { q, muscle: f.muscle, equipment: f.equipment, level: f.level, slugs: f.favOnly ? favs.join(',') : '' }
-  const noFavs = f.favOnly && favs.length === 0
+  const { muscle, equipment, level, favOnly } = f
+  const loadPage = useCallback(offset => {
+    const query = { q, muscle, equipment, level, limit: PAGE, offset }
+    return favOnly ? data.searchFavourites(favourites, query) : fetchExercises(query)
+  }, [q, muscle, equipment, level, favOnly, data, favourites])
 
   useEffect(() => { fetchExerciseMeta().then(setMeta).catch(() => {}) }, [])
 
   // Every time the search or a filter changes, fetch page 1 again from the API
   useEffect(() => {
-    if (noFavs) { setItems([]); setTotal(0); setLoading(false); setError(''); return }
+    if (favOnly && !ready) return
     let cancelled = false
     setLoading(true)
     setError('')
-    fetchExercises({ ...query, limit: PAGE, offset: 0 })
+    loadPage(0)
       .then(d => { if (!cancelled) { setItems(d.items); setTotal(d.total) } })
       .catch(e => { if (!cancelled) setError(e.message) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [q, f.muscle, f.equipment, f.level, f.favOnly])
+  }, [favOnly, ready, loadPage])
 
   async function more() {
     setLoading(true)
     try {
-      const d = await fetchExercises({ ...query, limit: PAGE, offset: items.length })
+      const d = await loadPage(items.length)
       setItems(prev => [...prev, ...d.items])
       setTotal(d.total)
     } catch (e) {
@@ -81,7 +83,7 @@ export default function Exercises() {
           <select className="select" value={f.level} onChange={e => set('level', e.target.value)}>
             <option value="">All levels</option>{meta.levels.map(m => <option key={m} value={m}>{titleCase(m)}</option>)}
           </select>
-          <button className={'chip' + (f.favOnly ? ' on' : '')} onClick={() => set('favOnly', !f.favOnly)}>★ Favorites</button>
+          <button className={'chip' + (f.favOnly ? ' on' : '')} disabled={!ready} onClick={() => set('favOnly', !f.favOnly)}>★ Favorites</button>
         </div>
       )}
 

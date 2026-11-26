@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { SPLITS, DAYS } from '../data.js'
-import { getProfile, getStreak, calcNutrition, dateKey } from '../lib/storage.js'
+import { getStreak, calcNutrition, dateKey } from '../lib/storage.js'
+import { useAccountData } from '../lib/accountData.jsx'
 
 const GOALS = { lose_fat: 'losing fat', build_muscle: 'building muscle', get_stronger: 'getting stronger' }
 const EQUIP = { full_gym: 'a full gym', home_gym: 'a home gym setup', bodyweight: 'bodyweight only' }
@@ -13,10 +15,23 @@ const RULES = [
 ]
 
 export default function Plan() {
-  const p = getProfile()
+  const { data, ready, error, profile: p } = useAccountData()
+  const [history, setHistory] = useState(null)
+  const [historyError, setHistoryError] = useState('')
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    if (!ready) return
+    let active = true
+    data.history()
+      .then(sessions => { if (active) setHistory(sessions) })
+      .catch(err => { if (active) setHistoryError(err.message) })
+    return () => { active = false }
+  }, [data, ready, retry])
+
+  if (!ready) return <Layout>{!error && <p className="muted">Loading your plan…</p>}</Layout>
   const S = SPLITS[p?.days || 3]
   const n = p?.nutrition || calcNutrition(75, 'build_muscle')
-  const { streak, done, todayDone } = getStreak()
+  const { streak, done, todayDone } = getStreak(history ?? [])
   const todayIdx = (new Date().getDay() + 6) % 7
   const last7 = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return dateKey(d) })
 
@@ -37,15 +52,19 @@ export default function Plan() {
         <p className="muted">Built for someone focused on {GOALS[p?.goal] || 'building muscle'} with access to {EQUIP[p?.equipment] || 'a full gym'}.</p>
       </div>
 
-      <div className={'streak-card' + (streak >= 7 ? ' fire' : '')}>
+      {historyError && <p className="error" role="alert">
+        {historyError} <button className="amber-link" onClick={() => { setHistoryError(''); setRetry(value => value + 1) }}>Try again</button>
+      </p>}
+      {!history && !historyError && <p className="muted">Loading your streak…</p>}
+      {history && <div className={'streak-card' + (streak >= 7 ? ' fire' : '')}>
         <div className="streak-icon">{streakIcon}</div>
         <div className="grow">
           <div className="mono-label tight">Current streak</div>
           <div className="streak-num">{streak} {streak === 1 ? 'day' : 'days'}</div>
           <div className="muted small">{streakSub}</div>
         </div>
-        <div className="streak-dots">{last7.map(d => <span key={d} className={done.includes(d) ? (d === dateKey() ? 'today' : 'done') : ''} />)}</div>
-      </div>
+        <div className="streak-dots">{last7.map(d => <span key={d} className={done.has(d) ? (d === dateKey() ? 'today' : 'done') : ''} />)}</div>
+      </div>}
 
       <div className="plan-card">
         <div className="between">
