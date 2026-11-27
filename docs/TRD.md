@@ -70,9 +70,9 @@ Background jobs (reminders, weekly reviews) via `node-cron` first, a queue (Bull
 
 | Layer | TRD choice | Actual / note |
 |---|---|---|
-| Frontend | React, TypeScript, Vite, React Router, TanStack Query | React 18, **JavaScript**, Vite 5, React Router 6 (HashRouter); TanStack Query optional |
+| Frontend | React, TypeScript, Vite, React Router, TanStack Query | React 18, **JavaScript**, Vite 7, React Router 7 (HashRouter); TanStack Query optional |
 | Styling | Keep the CSS-variable design system | done, `src/styles.css` |
-| Backend | Node, Express, TypeScript, Zod | Node ESM, **Express 4**, Zod 3, JavaScript |
+| Backend | Node, Express, TypeScript, Zod | Node ESM, **Express 4**, Zod 4, JavaScript |
 | Database | PostgreSQL + Prisma | Prisma **6** |
 | Search | Postgres `pg_trgm` + full text | `contains` for now; trigram when needed |
 | AI storage | `pgvector` | at checkpoint 19 |

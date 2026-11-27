@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
+import Modal from '../components/Modal.jsx'
 import { WARMUP, WORKOUT } from '../data.js'
+import { planWeek } from '../lib/nutrition.js'
 import { dateKey } from '../lib/storage.js'
 import { useAccountData } from '../lib/accountData.jsx'
 
@@ -23,7 +25,7 @@ function beep() {
 function Card({ ex, data, active, onTap, saving }) {
   const all = data.sets.every(s => s.done), any = data.sets.some(s => s.done)
   return (
-    <div className={'exercise-card' + (all ? ' done' : active || any ? ' active' : '')}>
+    <div id={`lift-${ex.id}`} tabIndex={-1} aria-label={ex.name} className={'exercise-card' + (all ? ' done' : active || any ? ' active' : '')}>
       <div className="exercise-top">
         <div className="grow"><div className="exercise-name">{ex.name}</div><div className="muted small">{ex.muscles}</div></div>
         {ex.tip && <Link to={`/exercises/${ex.id}`} className="amber-link small">How to →</Link>}
@@ -32,22 +34,22 @@ function Card({ ex, data, active, onTap, saving }) {
         {data.sets.map((s, i) => {
           const next = !s.done && !all && (i === 0 || data.sets[i - 1].done)
           return (
-            <button key={i} className={'set-box' + (s.done ? ' done-set' : next ? ' active-set' : '')} disabled={saving} onClick={() => onTap(ex.id, i)}>
+            <button key={i} className={'set-box' + (s.done ? ' done-set' : next ? ' active-set' : '')} aria-label={`${ex.name}, ${ex.label || `set ${i + 1}`}`} aria-pressed={s.done} disabled={saving} onClick={() => onTap(ex.id, i)}>
               <div className="set-num">{ex.label || `Set ${i + 1}`}</div>
-              <div className="set-reps">{s.reps ?? ex.reps}</div>
+              <div className="set-reps">{s.reps ?? ex.reps}{ex.id !== 'warmup' && ' reps'}</div>
               <div className="set-weight">{s.weight != null ? `${s.weight} kg` : '—'}</div>
             </button>
           )
         })}
       </div>
-      {ex.tip && <div className="tip"><strong>Focus today:</strong> {ex.tip}</div>}
+      {ex.tip && <details className="form-cue"><summary>Form cue</summary><p>{ex.tip}</p></details>}
       {all && <div className="done-check">✓ Done</div>}
     </div>
   )
 }
 
 export default function Workout() {
-  const { data, ready, error } = useAccountData()
+  const { data, ready, error, profile } = useAccountData()
   const [date, setDate] = useState(dateKey)
 
   useEffect(() => {
@@ -70,10 +72,10 @@ export default function Workout() {
   }, [])
 
   if (!ready) return <Layout back="/plan" backLabel="My plan">{!error && <p className="muted">Loading your workout…</p>}</Layout>
-  return <WorkoutDay key={date} date={date} data={data} onDayChange={setDate} />
+  return <WorkoutDay key={date} date={date} data={data} planStartDate={profile?.planStartDate} onDayChange={setDate} />
 }
 
-function WorkoutDay({ date, data, onDayChange }) {
+function WorkoutDay({ date, data, onDayChange, planStartDate }) {
   const [session, setSession] = useState(null)
   const [loadingError, setLoadingError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -190,22 +192,41 @@ function WorkoutDay({ date, data, onDayChange }) {
   }
 
   const pendingName = pending ? ALL.find(e => e.id === pending.id).name : ''
+  const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(new Date(`${date}T12:00:00`))
+
+  const totalSets = WORKOUT.reduce((sum, ex) => sum + ex.sets, 0)
+  const loggedSets = WORKOUT.reduce((sum, ex) => sum + entries[ex.id].sets.filter(set => set.done).length, 0)
+
+  function jumpToLift(id) {
+    const card = document.getElementById(`lift-${id}`)
+    card?.focus({ preventScroll: true })
+    card?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+  }
 
   return (
-    <Layout back="/plan" backLabel="My plan">
-      <div className="page-header">
-        <div className="eyebrow">Monday · Full Body A · Week 1</div>
-        <h1>Today's Session</h1>
-        <div className="mono-label tight">45–55 min · 5 exercises · Full gym</div>
-      </div>
-
-      <div className="card progress-card">
-        <div className="grow">
-          <div className="mono-label tight">Session progress</div>
-          <div className="track"><div className="fill" style={{ width: `${(doneCount / WORKOUT.length) * 100}%` }} /></div>
+    <Layout back="/plan" backLabel="My plan" pageClass="workout-page">
+      <header className="workout-heading">
+        <p className="eyebrow">{weekday} · Week 1</p>
+        <h1>Full Body <em>A</em></h1>
+        <p className="muted">45–55 min · {WORKOUT.length} exercises · Full gym</p>
+      </header>
+      <div className="session-layout">
+      <aside className="session-index" aria-label="Session overview">
+        <h2>Your session</h2>
+        <div className="session-tally"><strong>{loggedSets}<small> / {totalSets}</small></strong><span>sets logged</span></div>
+        <progress aria-label="Main sets logged" value={loggedSets} max={totalSets} />
+        <div className="lift-jumps">
+          {ALL.map(ex => {
+            const sets = entries[ex.id].sets
+            const count = sets.filter(set => set.done).length
+            return <button type="button" key={ex.id} onClick={() => jumpToLift(ex.id)} className={count === sets.length ? 'finished' : ''}>
+              <span>{ex.id === 'warmup' ? 'Warm up' : ex.name}</span>
+              <small>{count} / {sets.length}</small>
+            </button>
+          })}
         </div>
-        <div className="progress-count"><span>{doneCount}</span> / {WORKOUT.length}</div>
-      </div>
+      </aside>
+      <section className="session-log" aria-label="Workout log">
       {!pending && saveError && <p className="error" role="alert">{saveError}</p>}
 
       <div className="mono-label">Warm up — 5 min</div>
@@ -233,22 +254,22 @@ function WorkoutDay({ date, data, onDayChange }) {
           </div>
         </div>
       )}
-      <div style={{ height: 70 }} />
-
-      <div className={'timer-bar' + (timer.show ? ' visible' : '')}>
+      </section>
+      </div>
+      <div className={'timer-bar' + (timer.show ? ' visible' : '')} aria-hidden={!timer.show}>
+        <div className="timer-track" aria-hidden="true"><div style={{ width: `${timer.left / 120 * 100}%` }} /></div>
         <div className="nav-inner">
           <div>
             <div className="mono-label tight">Rest timer</div>
             <div className={'timer-value' + (timer.left <= 10 && timer.left > 0 ? ' urgent' : '')}>{Math.floor(timer.left / 60)}:{String(timer.left % 60).padStart(2, '0')}</div>
           </div>
           <div className="timer-next muted small">Up next<strong>{timer.next}</strong></div>
-          <button className="btn-ghost sm" onClick={() => setTimer(s => ({ ...s, show: false }))}>Skip →</button>
+          <button className="btn-ghost sm" disabled={!timer.show} onClick={() => setTimer(s => ({ ...s, show: false }))}>Skip rest</button>
         </div>
       </div>
 
-      <div className={'modal-overlay' + (pending ? ' open' : '')} onClick={e => !saving && e.target === e.currentTarget && setPending(null)}>
-        <div className="modal">
-          <h3 className="lg">{pendingName} · Set {pending ? pending.idx + 1 : ''}</h3>
+      <Modal open={Boolean(pending)} titleId="log-set-title" onClose={saving ? undefined : () => setPending(null)}>
+          <h3 className="lg" id="log-set-title">{pendingName} · Set {pending ? pending.idx + 1 : ''}</h3>
           <p className="muted small">Record the reps you completed. Weight is optional.</p>
           <label className="mono-label tight" htmlFor="set-reps">Reps completed</label>
           <div className="input-row">
@@ -266,8 +287,7 @@ function WorkoutDay({ date, data, onDayChange }) {
             <button className="btn-primary grow" disabled={saving} onClick={() => finishSet(false)}>{saving ? 'Saving…' : 'Done'}</button>
             <button className="btn-ghost" disabled={saving} onClick={() => finishSet(true)}>Skip weight</button>
           </div>
-        </div>
-      </div>
+      </Modal>
     </Layout>
   )
 }

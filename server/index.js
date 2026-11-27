@@ -1,4 +1,6 @@
 import express from 'express'
+import { fileURLToPath } from 'node:url'
+import { appOrigin, checkProductionConfig } from './reset-email.js'
 import { z } from 'zod'
 import { prisma } from './db.js'
 import cookieParser from 'cookie-parser'
@@ -7,8 +9,21 @@ import auth from './routes/auth.js'
 import me from './routes/me.js'
 import sessions from './routes/sessions.js'
 
+checkProductionConfig()
+const production = process.env.NODE_ENV === 'production'
 const app = express()
 app.disable('x-powered-by')
+if (production) {
+  const origin = appOrigin()
+  app.use('/api', (req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    const source = req.get('Origin')
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && source && source !== origin) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Request origin is not allowed' } })
+    }
+    next()
+  })
+}
 app.use('/api/v1/me/local-import', express.json({ limit: '8mb' }))
 app.use(express.json())
 app.use(cookieParser())
@@ -33,6 +48,16 @@ app.use('/api', (req, res) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Unknown endpoint' } })
 })
 
+if (production) {
+  const dist = fileURLToPath(new URL('../dist/', import.meta.url))
+  app.use('/assets', express.static(dist + 'assets', { immutable: true, maxAge: '1y', fallthrough: false }))
+  app.use(express.static(dist, { index: false }))
+  app.get('*', (req, res, next) => {
+    if (!req.accepts('html') || req.path.includes('.')) return next()
+    res.set('Cache-Control', 'no-cache').sendFile(dist + 'index.html')
+  })
+}
+
 // One error format for the whole API: { error: { code, message } }
 app.use((err, req, res, next) => {
   if (err.accountError) {
@@ -46,10 +71,11 @@ app.use((err, req, res, next) => {
   }
   if (err instanceof z.ZodError) {
     return res.status(400).json({
-      error: { code: 'BAD_REQUEST', message: 'Invalid request', details: err.flatten().fieldErrors },
+      error: { code: 'BAD_REQUEST', message: 'Invalid request', details: z.flattenError(err).fieldErrors },
     })
   }
-  console.error(err)
+  if (err.status === 404) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } })
+  console.error(err.name, err.code ?? '')
   res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong' } })
 })
 

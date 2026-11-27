@@ -1,7 +1,14 @@
 import { z } from 'zod'
 import { prisma } from './db.js'
 import { WARMUP, WORKOUT } from '../src/data.js'
+import { ACTIVITY } from '../src/lib/nutrition.js'
 import { librarySlug } from '../src/data/workoutExercises.js'
+
+export const localDate = z.string().refine(value => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(value)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}, 'Use a valid date in YYYY-MM-DD format')
 
 export const profileInput = z.object({
   goal: z.enum(['lose_fat', 'build_muscle', 'get_stronger']),
@@ -11,13 +18,19 @@ export const profileInput = z.object({
   unit: z.enum(['kg', 'lbs']),
   bodyweightKg: z.number().finite().positive(),
   injuries: z.string(),
+  age: z.number().int().min(1).max(120).nullable().optional(),
+  sex: z.enum(['male', 'female']).nullable().optional(),
+  heightCm: z.number().finite().min(80).max(250).nullable().optional(),
+  bodyFatPercent: z.number().finite().min(3).max(70).nullable().optional(),
+  activity: z.enum(Object.keys(ACTIVITY)).nullable().optional(),
+  nutritionSafety: z.enum(['standard', 'pregnant_or_breastfeeding', 'professional_support', 'prefer_not']).nullable().optional(),
+  sessionMinutes: z.number().int().min(15).max(180).nullable().optional(),
+  dietType: z.enum(['veg', 'eggetarian', 'non_veg', 'vegan']).nullable().optional(),
+  allergies: z.string().max(500).nullable().optional(),
+  cuisine: z.string().max(100).nullable().optional(),
+  mealsPerDay: z.number().int().min(1).max(8).nullable().optional(),
+  planStartDate: localDate.optional(),
 })
-
-export const localDate = z.string().refine(value => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const date = new Date(value)
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
-}, 'Use a valid date in YYYY-MM-DD format')
 
 export const recordId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/, 'Invalid record ID')
 export const exerciseSlug = z.string().min(1).max(200)

@@ -1,11 +1,9 @@
 import { Link } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { FOODS } from '../data.js'
-import { calcNutrition } from '../lib/storage.js'
+import { nutritionStatus } from '../lib/nutrition.js'
 import { useAccountData } from '../lib/accountData.jsx'
 
-const GOALS = { lose_fat: 'losing fat', build_muscle: 'building muscle', get_stronger: 'getting stronger' }
-const ADJ = { lose_fat: 'a 300 kcal deficit', build_muscle: 'a 200 kcal surplus', get_stronger: 'a 100 kcal surplus' }
 const IGNORE = [
   ['Tracking carbs and fat precisely', "Save that for later. Right now it adds effort without meaningful return. Hit protein, eat mostly whole foods, and you'll be close enough."],
   ['Obsessive calorie counting', 'The target is a guide, not a hard ceiling. Within 100–150 kcal on most days is fine. Consistency over weeks matters more than daily precision.'],
@@ -16,25 +14,39 @@ const IGNORE = [
 export default function Nutrition() {
   const { ready, error, profile: p } = useAccountData()
   if (!ready) return <Layout back="/plan" backLabel="My plan">{!error && <p className="muted">Loading your profile…</p>}</Layout>
-  const kg = p?.bodyweightKg || 75
-  const goal = p?.goal || 'build_muscle'
-  const n = p?.nutrition || calcNutrition(kg, goal)
-  const bw = p?.unit === 'lbs' ? `${Math.round(kg * 2.205)} lbs` : `${kg} kg`
+  const n = p?.nutrition
+  if (!n) {
+    const restricted = nutritionStatus(p) === 'restricted'
+    return (
+      <Layout back="/plan" backLabel="My plan">
+        <div className="page-header">
+          <h1>Nutrition targets</h1>
+          <p className="muted">{restricted
+            ? 'Talk with a qualified healthcare professional about nutrition targets for your situation.'
+            : 'Complete your nutrition profile to see your energy and macro estimates.'}</p>
+        </div>
+        <Link className="btn-primary" to="/onboarding">Edit profile</Link>
+      </Layout>
+    )
+  }
 
   return (
     <Layout back="/plan" backLabel="My plan">
       <div className="page-header">
         <div className="eyebrow">Your Nutrition Targets</div>
         <h1>Fuel<br />the Work.</h1>
-        <p className="muted">Calculated for a {Number(kg.toFixed(2))} kg person focused on {GOALS[goal]}. One number matters more than all the others.</p>
+        <p className="muted">Estimates from your profile for general fitness. For personal medical guidance, talk with a qualified healthcare professional.</p>
       </div>
 
       <div className="plan-card">
         <div className="between top">
           <div><div className="mono-label amber-text tight">Daily calorie target</div><div className="big-num">{n.calories.toLocaleString()}</div><div className="muted small">kcal / day</div></div>
-          <div className="card calc"><div className="mono-label tight">How this was calculated</div><p className="muted small">Body weight <strong>{bw}</strong> × activity multiplier (1.55), adjusted with {ADJ[goal]}.</p></div>
+          <div className="card calc">
+            <div className="mono-label tight">{n.formula}</div>
+            <p className="muted small">Resting energy {n.bmr.toLocaleString()} kcal × {n.activityFactor} activity factor. Estimated maintenance is {n.tdee.toLocaleString()} kcal/day.</p>
+          </div>
         </div>
-        <p className="muted para">This is a starting point, not a verdict. If after two weeks you're gaining too fast, drop by 100–150 kcal. If nothing is changing, add the same.</p>
+        <p className="muted para">{n.floorApplied ? 'GymForge applied its adult calorie minimum.' : 'GymForge adjusts estimated maintenance based on your goal.'}</p>
       </div>
 
       <div className="mono-label">Macro breakdown</div>
@@ -44,16 +56,15 @@ export default function Nutrition() {
         ))}
       </div>
 
-      <div className="protein-card">
-        <h3 className="lg">Protein is the only macro that matters right now</h3>
-        <p className="muted para">Carbs and fat are flexible — your body handles them across a wide range without meaningful differences at this stage. Protein is the raw material for building and repairing muscle, and your body can't store it like fat or glycogen.</p>
-        <p className="muted para">You're training and creating micro-damage in muscle fibres. Protein is what repairs that damage. Without enough, you're doing the work and leaving the adaptation on the table.</p>
-        <div className="protein-cue">→ Hit {n.protein}g protein every day — including rest days.</div>
-      </div>
-
-      <h3 className="section-heading">High-protein foods to build around</h3>
+      <h3 className="section-heading">High-protein food examples</h3>
+      <p className="muted small">Check ingredients against your allergies before using these examples.</p>
       <div className="grid-2 tight-top">
-        {FOODS.map(([emoji, name, amt, desc]) => (
+        {FOODS.filter(([, name]) => {
+          if (p?.dietType === 'vegan') return name === 'Lentils / Dal'
+          if (p?.dietType === 'veg') return ['Greek Yogurt', 'Cottage Cheese', 'Lentils / Dal'].includes(name)
+          if (p?.dietType === 'eggetarian') return ['Eggs', 'Greek Yogurt', 'Cottage Cheese', 'Lentils / Dal'].includes(name)
+          return true
+        }).map(([emoji, name, amt, desc]) => (
           <div className="card food" key={name}>
             <div className="emoji">{emoji}</div>
             <div><div className="row-name">{name}</div><div className="food-amt">{amt}</div><p className="muted small">{desc}</p></div>

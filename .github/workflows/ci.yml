@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: gymforge
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: gymforge
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gymforge"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://gymforge:ci-only@localhost:5432/gymforge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run db:deploy
+      - run: npm run db:bootstrap
+      - name: Verify production startup and API
+        env:
+          NODE_ENV: production
+          APP_URL: https://gymforge.example
+          JWT_SECRET: isolated-test-secret
+          RESEND_API_KEY: unused-in-ci
+          RESET_EMAIL_FROM: GymForge <test@gymforge.example>
+        run: |
+          npm start &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          node scripts/check-deployment.js

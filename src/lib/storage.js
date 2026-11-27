@@ -62,17 +62,6 @@ export function getBrowserImport() {
   return profile || favourites.length || sessions.length ? { profile, favourites, sessions } : null
 }
 
-// Same simple formula as Phase 2. Checkpoint 6 replaces this with a proper BMR engine.
-export function calcNutrition(kg, goal) {
-  const tdee = Math.round(kg * 22 * 1.55)
-  const [adj, mult] = goal === 'lose_fat' ? [-300, 2.4] : goal === 'build_muscle' ? [200, 2.2] : [100, 2.2]
-  const calories = Math.round((tdee + adj) / 50) * 50
-  const protein = Math.round(kg * mult)
-  const fat = Math.round((calories * 0.28) / 9)
-  const carbs = Math.round((calories - protein * 4 - fat * 9) / 4)
-  return { calories, protein, carbs, fat }
-}
-
 export function getStreak(sessions, today = new Date()) {
   const done = new Set(sessions.filter(session => session.completed).map(session => session.date))
   const todayDone = done.has(dateKey(today))

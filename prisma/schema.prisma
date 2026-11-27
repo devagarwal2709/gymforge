@@ -31,11 +31,11 @@ model Exercise {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                   String    @id @default(cuid())
+  email                String    @unique
+  passwordHash         String
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
   localImportDecidedAt DateTime?
 
   refreshTokens  RefreshToken[]
@@ -76,21 +76,50 @@ model PasswordReset {
 }
 
 model Profile {
-  id           String   @id @default(cuid())
-  userId       String   @unique
-  goal         String
-  experience   String
-  days         String
-  equipment    String
-  unit         String
-  bodyweightKg Float
-  injuries     String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id              String           @id @default(cuid())
+  userId          String           @unique
+  goal            String
+  experience      String
+  days            String
+  equipment       String
+  unit            String
+  bodyweightKg    Float
+  injuries        String
+  age             Int?
+  sex             String?
+  heightCm        Float?
+  bodyFatPercent  Float?
+  activity        String?
+  nutritionSafety String?
+  sessionMinutes  Int?
+  dietType        String?
+  allergies       String?
+  cuisine         String?
+  mealsPerDay     Int?
+  planStartDate   String?          @db.VarChar(10)
+  nutritionTarget NutritionTarget?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("profiles")
+}
+
+model NutritionTarget {
+  profileId      String  @id
+  calories       Int
+  protein        Int
+  fat            Int
+  carbs          Int
+  bmr            Int
+  tdee           Int
+  activityFactor Float
+  formula        String
+  floorApplied   Boolean
+  profile        Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("nutrition_targets")
 }
 
 model WorkoutSession {
@@ -114,7 +143,7 @@ model SessionSet {
   id           String   @id @default(cuid())
   sessionId    String
   exerciseId   Int?
-  exerciseSlug String  // Keep the logged identity if an exercise is removed from the library
+  exerciseSlug String // Keep the logged identity if an exercise is removed from the library
   setNumber    Int
   reps         Int?
   weightKg     Float?

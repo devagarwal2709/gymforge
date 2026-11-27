@@ -1,6 +1,6 @@
 # GymForge — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated: Nov 2026, after checkpoint 5 implementation.
+Update this file at the end of every checkpoint. Last updated: Nov 2026, after checkpoint 7 deployment preparation.
 
 ## Checkpoint status
 
@@ -11,8 +11,8 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after c
 | 3 | Backend and database (Express + PostgreSQL + Prisma) | DONE |
 | 4 | Login and accounts (register, login, logout, password reset) | DONE (+ polish: strong passwords, logout confirmation) |
 | 5 | Server-side data (profile, workouts, favourites synced to account) | Implemented, live verification pending |
-| 6 | Better onboarding + accurate BMR / macro engine | todo |
-| 7 | Go live (deploy API, DB, frontend; real emails; CI) | todo |
+| 6 | Onboarding and nutrition engine | Implemented, database migration pending locally |
+| 7 | Go live (deploy API, DB, frontend; real emails; CI) | Deployment setup implemented. Public URL and live email verification pending. |
 | 8 | AI coach (lite) — after this the project is "resume-ready" | todo |
 | 9 | Smart workout generator | todo |
 | 10 | Progression, PRs, deloads, mid-session swaps | todo |
@@ -54,23 +54,41 @@ instructions[], images[]), `users` (email unique, passwordHash), `refresh_tokens
 
 Checkpoint 5 passed the frontend build, JavaScript syntax checks, Prisma schema validation, and a schema-to-schema migration
 comparison. Browser storage helpers and API handlers were checked with sample data and an in-memory database stand-in.
-The live Postgres migration, seed, API, and browser checks are pending. Verify account data after clearing browser storage,
-from a second browser, and as a guest. Check Import and Skip with separate empty accounts and confirm that accounts with
-server data get no import prompt.
+The owner has run the PostgreSQL migration, seeded 876 exercises, and started both dev servers. Live cross-device and
+account import checks are pending.
+
+### Checkpoint 5 UI polish
+
+- Reworked the landing page with an animated weight-plate illustration and an interactive preview of the three training schedules.
+- Added shared desktop and mobile navigation, onboarding progress, a starting point for today's workout on Plan, and a visual rest countdown.
+- Switched workout and account prompts to native dialogs for keyboard focus. Motion follows the system's reduced-motion setting.
+- Verified the frontend build and checked the interactive flows in Chromium at desktop and phone sizes using sample API responses.
+
+### Checkpoint 6 nutrition setup
+
+- Onboarding captures age, height, sex for the energy equation, optional body fat, daily activity, nutrition eligibility, session length, diet preference, allergies, cuisine, and meals per day.
+- Signed-in targets are calculated on the server and saved with the profile. Guests calculate targets from the same engine on their device. Existing profiles can be updated in place.
+- The adult target calculator uses Mifflin–St Jeor or Katch–McArdle. It withholds estimates for minors, pregnancy, breastfeeding, and users who decline the safety question or need professional support.
+- The plan and workout show the week calculated from the saved start date. Automated nutrition tests cover both equations, activity and goals, the calorie floor, and eligibility.
+- Diet preferences and allergies are saved for future meal planning. The current food examples still require individual ingredient checks.
+
+### Checkpoint 7 deployment
+
+- The Render Blueprint serves the frontend and API on one HTTPS origin and provisions a service health check. Neon supplies PostgreSQL and Resend supplies email delivery.
+- Startup applies Prisma migrations and seeds a fresh library. GitHub Actions verifies the build, tests, and production API against disposable PostgreSQL.
+- See [Deployment](DEPLOYMENT.md) for service setup and the public smoke checks.
 
 ## Known gaps / tech debt (fix at the checkpoint noted)
 
-- Calorie math is a placeholder: `kg * 22 * 1.55` ± goal adjustment; ignores age, sex, height, activity → fix at **#6**.
 - Onboarding answers for equipment, experience and injuries are collected but unused → fix at **#6 / #9**.
-- Workout page uses the fixed "Full Body A" demo. The week number changes at **#6**, and workouts come from the plan at **#9**.
+- Workout page uses the fixed "Full Body A" demo. Workouts come from the plan at **#9**.
 - Only the squat has a hand-written guide (steps, cues, mistakes, alternative); the other four workout lifts link into the library search → ongoing / **#9** (curate ~60 core movements).
-- Exercise images are hot-linked from `raw.githubusercontent.com/yuhonas/free-exercise-db`; rights must be verified before a commercial launch → **#7**.
-- HashRouter URLs (`/#/plan`) → switch to clean URLs with an SPA fallback when deploying → **#7**.
-- No email sending; the reset link prints in the API console → **#7**.
+- Production exercise photos are omitted pending individual rights verification.
+- Deployed URLs retain HashRouter links such as `/#/plan`.
+- Production password resets use Resend. A verified sender and delivery check are pending.
 - No rate limiting, helmet, CSRF hardening beyond SameSite=Lax + JSON-only bodies → **#20**.
 - No tests yet → Vitest at **#6**; Playwright for the core journey later.
 - `npm audit` reports vulnerabilities in dev tooling (Vite dev server) → review at **#7**; do not use `npm audit fix --force`.
-- Footer text still says "Phase 3 · React" (cosmetic).
 - 401 lines in the network tab on page load when logged out are expected (the app asks `/me`, then tries `/auth/refresh`).
 
 ## Decisions log
@@ -94,7 +112,6 @@ server data get no import prompt.
 
 ## Backlog (owner's custom requests — park here, attach to the right checkpoint)
 
-- **Real password-reset emails** → #7 (needs a live URL + email service; a temporary Gmail SMTP app-password setup can be done earlier on request).
 - **Own demo videos** → slot already exists: add `slug: 'https://youtube…'` entries to `src/data/videos.js` (no code change needed).
 - **Veg / non-veg / eggetarian / vegan preference + allergies in the profile** → collect at #6, enforce in the diet generator at #15 (hard constraints).
 - **Indian food data** → #12 (confirm licences for IFCT 2017 and Indian Nutrient Databank, otherwise hand-build ~150 curated foods/dishes with source marked).

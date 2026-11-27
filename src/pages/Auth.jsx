@@ -51,7 +51,7 @@ export default function Auth({ mode }) {
         navigate('/onboarding')
       } else if (mode === 'forgot') {
         await api('POST', '/auth/forgot', { email })
-        setNotice('If that email has an account, a reset link is on its way. (No email service yet — in development the link appears in the terminal running the API.)')
+        setNotice('If that email has an account, check your inbox for a reset link.')
       } else {
         await api('POST', '/auth/reset', { token, password })
         navigate('/login', { state: { notice: 'Password updated. Log in with your new password.' } })

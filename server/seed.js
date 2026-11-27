@@ -21,6 +21,16 @@ const data = raw.map(e => ({
 }))
 
 try {
+  if (process.argv.includes('--if-empty') && await prisma.exercise.count()) {
+    console.log('Exercise library is already populated')
+  } else {
+    await seedExercises()
+  }
+} finally {
+  await prisma.$disconnect()
+}
+
+async function seedExercises() {
   if (!data.length) throw new Error('Exercise seed file is empty')
   await prisma.$transaction([
     ...data.map(({ slug, ...fields }) => prisma.exercise.upsert({
@@ -29,6 +39,4 @@ try {
     prisma.exercise.deleteMany({ where: { slug: { notIn: data.map(e => e.slug) } } }),
   ])
   console.log(`Seeded ${await prisma.exercise.count()} exercises`)
-} finally {
-  await prisma.$disconnect()
 }

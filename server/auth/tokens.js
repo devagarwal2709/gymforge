@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken'
 import { randomBytes, createHash } from 'node:crypto'
 
 const SECRET = process.env.JWT_SECRET
-if (!SECRET) throw new Error('JWT_SECRET is missing. Add it to your .env file, then restart npm run dev.')
+if (!SECRET) throw new Error('Set JWT_SECRET in the server environment.')
 
 export const ACCESS_MINUTES = 15 // short-lived: proves who you are on each request
 export const REFRESH_DAYS = 30   // long-lived: lets you get a new access token without logging in again

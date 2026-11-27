@@ -2,6 +2,8 @@ import { Router } from 'express'
 import argon2 from 'argon2'
 import { z } from 'zod'
 import { prisma } from '../db.js'
+import { writeAccount } from '../account-data.js'
+import { sendPasswordReset } from '../reset-email.js'
 import { sha256, randomToken, signAccess, setAuthCookies, clearAuthCookies, REFRESH_DAYS } from '../auth/tokens.js'
 
 const router = Router()
@@ -93,13 +95,24 @@ router.post('/forgot', wrap(async (req, res) => {
   const user = await prisma.user.findUnique({ where: { email: body.email } })
   if (user) {
     const token = randomToken()
-    await prisma.passwordReset.create({
-      data: { userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
+    // The per-account lock prevents concurrent requests from bypassing the delivery cooldown.
+    const reset = await writeAccount(user.id, async tx => {
+      const recent = await tx.passwordReset.findFirst({
+        where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 60_000) } },
+        select: { id: true },
+      })
+      if (recent) return null
+      return tx.passwordReset.create({
+        data: { userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
+      })
     })
-    // There is no email service yet, so in development the link is printed in this terminal.
-    if (process.env.NODE_ENV !== 'production') {
-      const link = `${process.env.APP_URL || 'http://localhost:5173'}/#/reset-password?token=${token}`
-      console.log(`\n[password reset] ${user.email}\n${link}\n`)
+    if (reset) {
+      try {
+        await sendPasswordReset(user.email, token)
+      } catch {
+        // Keep the API response identical for all addresses without logging the link or recipient.
+        console.error('Password reset email delivery failed')
+      }
     }
   }
   // Same answer whether or not the account exists, so nobody can check who has an account
@@ -114,12 +127,18 @@ router.post('/reset', wrap(async (req, res) => {
     return fail(res, 400, 'INVALID_TOKEN', 'This reset link is invalid or has expired')
   }
   const passwordHash = await hashPassword(body.password)
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: record.userId }, data: { passwordHash } }),
-    prisma.passwordReset.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
-    // changing your password logs you out everywhere
-    prisma.refreshToken.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
-  ])
+  const changed = await writeAccount(record.userId, async tx => {
+    const claimed = await tx.passwordReset.updateMany({
+      where: { id: record.id, usedAt: null, expiresAt: { gt: new Date() } },
+      data: { usedAt: new Date() },
+    })
+    if (claimed.count !== 1) return false
+    await tx.user.update({ where: { id: record.userId }, data: { passwordHash } })
+    await tx.passwordReset.updateMany({ where: { userId: record.userId, usedAt: null }, data: { usedAt: new Date() } })
+    await tx.refreshToken.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: new Date() } })
+    return true
+  })
+  if (!changed) return fail(res, 400, 'INVALID_TOKEN', 'This reset link is invalid or has expired')
   res.json({ ok: true })
 }))
 

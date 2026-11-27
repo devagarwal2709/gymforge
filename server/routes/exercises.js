@@ -15,7 +15,7 @@ const toListItem = e => ({
 const toDetail = e => ({
   slug: e.slug, name: e.name, level: e.level, force: e.force, mechanic: e.mechanic,
   category: e.category, equipment: e.equipment, primary: e.primaryMuscles,
-  secondary: e.secondaryMuscles, instructions: e.instructions, images: e.images,
+  secondary: e.secondaryMuscles, instructions: e.instructions, images: process.env.NODE_ENV === 'production' ? [] : e.images,
 })
 
 const listQuery = z.object({

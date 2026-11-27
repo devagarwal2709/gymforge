@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
+import Modal from './Modal.jsx'
 
-// back + backLabel => "← back" link on the right. right => any custom node.
-export default function Layout({ back, backLabel, right, children }) {
+const LINKS = [['/plan', 'Plan'], ['/workout', 'Workout'], ['/exercises', 'Exercises'], ['/nutrition', 'Nutrition']]
+
+export default function Layout({ back, backLabel, right, pageClass = '', children }) {
   const { user, logout } = useAuth()
   const { error, reload, notice, pendingImport, decideImport, importBusy, importError } = useAccountData()
   const [confirming, setConfirming] = useState(false)
@@ -16,53 +18,53 @@ export default function Layout({ back, backLabel, right, children }) {
 
   return (
     <>
-      <nav>
-        <div className="nav-inner">
-          <Link to="/" className="logo">Gym<span>Forge</span></Link>
-          <div className="nav-right">
-            {back ? <Link to={back} className="nav-back">← {backLabel}</Link> : right}
+      <nav className="site-nav" aria-label="Main navigation">
+        <div className="site-bar">
+          <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />Gym<span>Forge</span></Link>
+          <div className="site-links">
+            {LINKS.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
+          </div>
+          <div className="site-account">
             {user
-              ? <button className="nav-link" onClick={() => setConfirming(true)} title={user.email}>Log out</button>
-              : <Link to="/login" className="nav-link">Log in</Link>}
+              ? <button className="account-link" onClick={() => setConfirming(true)} title={user.email}>Log out</button>
+              : <Link to="/login" className="account-link">Log in <span aria-hidden="true">↗</span></Link>}
           </div>
         </div>
       </nav>
-      <main className="page">
+      <main className={`page ${pageClass}`}>
+        {(back || right) && <div className="page-tools">
+          {back && <Link to={back} className="nav-back">← {backLabel}</Link>}
+          {right}
+        </div>}
         {error && <p className="error" role="alert">{error} <button className="amber-link" onClick={reload}>Try again</button></p>}
         {notice && <p className="notice" role="status">{notice}</p>}
         {children}
       </main>
-      <footer>
-        <div className="nav-inner">
-          <span className="logo small">Gym<span>Forge</span></span>
-          <span className="muted">Phase 3 · React</span>
+      <footer className="site-footer">
+        <div className="site-bar">
+          <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />Gym<span>Forge</span></Link>
+          <Link to="/exercises" className="nav-link">Exercise library <span aria-hidden="true">↗</span></Link>
         </div>
       </footer>
 
-      <div className={'modal-overlay' + (confirming ? ' open' : '')} onClick={e => e.target === e.currentTarget && setConfirming(false)}>
-        <div className="modal">
-          <h3 className="lg">Log out?</h3>
-          <p className="muted small">You'll need to log in again to get back to your account.</p>
-          <div className="btn-row" style={{ marginTop: 20 }}>
-            <button className="btn-primary grow" onClick={doLogout}>Yes, log out</button>
-            <button className="btn-ghost" onClick={() => setConfirming(false)}>Cancel</button>
-          </div>
+      <Modal open={confirming} titleId="logout-title" onClose={() => setConfirming(false)}>
+        <h3 className="lg" id="logout-title">Log out?</h3>
+        <p className="muted small">You'll need to log in again to get back to your account.</p>
+        <div className="btn-row">
+          <button className="btn-primary grow" onClick={doLogout}>Yes, log out</button>
+          <button className="btn-ghost" onClick={() => setConfirming(false)}>Cancel</button>
         </div>
-      </div>
+      </Modal>
 
-      {pendingImport && (
-        <div className="modal-overlay open">
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="local-import-title">
-            <h3 className="lg" id="local-import-title">Bring your saved data into this account?</h3>
-            <p className="muted small">Copy your profile, workouts and favourites from this browser. Your browser copy stays here.</p>
-            {importError && <p className="error" role="alert">{importError}</p>}
-            <div className="btn-row spaced">
-              <button className="btn-primary grow" disabled={importBusy} onClick={() => decideImport('import')}>Import my data</button>
-              <button className="btn-ghost" disabled={importBusy} onClick={() => decideImport('skip')}>Skip</button>
-            </div>
-          </div>
+      <Modal open={pendingImport} titleId="local-import-title">
+        <h3 className="lg" id="local-import-title">Bring your saved data into this account?</h3>
+        <p className="muted small">Copy your profile, workouts and favourites from this browser. Your browser copy stays here.</p>
+        {importError && <p className="error" role="alert">{importError}</p>}
+        <div className="btn-row">
+          <button className="btn-primary grow" disabled={importBusy} onClick={() => decideImport('import')}>Import my data</button>
+          <button className="btn-ghost" disabled={importBusy} onClick={() => decideImport('skip')}>Skip</button>
         </div>
-      )}
+      </Modal>
     </>
   )
 }

@@ -3,9 +3,10 @@ import { SPLITS, WARMUP, WORKOUT } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import { useAuth } from './AuthProvider.jsx'
 import { api } from './api.js'
+import { NUTRITION_FIELDS, nutritionTargets } from './nutrition.js'
 import { fetchExercises } from './library.js'
 import {
-  calcNutrition, getBrowserHistory, getBrowserImport, getFavourites, getProfile, read, sessionKey, write,
+  getBrowserHistory, getBrowserImport, getFavourites, getProfile, read, sessionKey, write,
 } from './storage.js'
 
 const AccountDataContext = createContext(null)
@@ -39,16 +40,23 @@ function profileView(profile) {
   if (!profile) return null
   const { goal, experience, days, equipment, unit, bodyweightKg, injuries } = profile
   return {
+    ...nutritionFields(profile),
     goal, experience, days, equipment, unit, bodyweightKg, injuries,
     bodyweight: unit === 'lbs' ? Number((bodyweightKg * 2.205).toFixed(2)) : bodyweightKg,
     split: SPLITS[days].name,
-    nutrition: calcNutrition(unit === 'lbs' ? Math.round(bodyweightKg) : bodyweightKg, goal),
+    planStartDate: profile.planStartDate ?? profile.createdAt?.slice(0, 10),
+    nutrition: profile.nutritionTarget ?? null,
   }
 }
 
-function profileInput({ goal, experience, days, equipment, unit, bodyweight, bodyweightKg, injuries }) {
+function nutritionFields(profile) {
+  return Object.fromEntries(NUTRITION_FIELDS.map(key => [key, profile[key]]))
+}
+
+function profileInput(profile) {
+  const { goal, experience, days, equipment, unit, bodyweight, bodyweightKg, injuries } = profile
   const kg = unit === 'lbs' && Number.isFinite(bodyweight) ? bodyweight / 2.205 : bodyweightKg
-  return { goal, experience, days, equipment, unit, bodyweightKg: kg, injuries }
+  return { ...nutritionFields(profile), goal, experience, days, equipment, unit, bodyweightKg: kg, injuries }
 }
 
 function listFavourites(favourites, query) {
@@ -72,8 +80,9 @@ const guestData = {
   },
   async history() { return getBrowserHistory() },
   async saveProfile(profile) {
-    write('gf_profile', profile)
-    return profile
+    const saved = { ...profile, nutrition: nutritionTargets(profile) }
+    write('gf_profile', saved)
+    return saved
   },
   async saveFavourite(slug, saved) {
     const favourites = getFavourites()
@@ -121,10 +130,15 @@ export function AccountDataProvider({ children }) {
   return <AccountData key={scope} loading={loading} user={user}>{children}</AccountData>
 }
 
+function guestProfile() {
+  const profile = getProfile()
+  return profile && { ...profile, nutrition: nutritionTargets(profile) }
+}
+
 function AccountData({ children, loading, user }) {
   const data = user ? serverData : guestData
   const [snapshot, setSnapshot] = useState(() => loading || user ? null : {
-    profile: getProfile(), favourites: getFavourites(), pendingImport: null,
+    profile: guestProfile(), favourites: getFavourites(), pendingImport: null,
   })
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')

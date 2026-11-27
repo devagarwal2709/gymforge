@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { SPLITS, DAYS } from '../data.js'
-import { getStreak, calcNutrition, dateKey } from '../lib/storage.js'
+import { getStreak, dateKey } from '../lib/storage.js'
+import { planWeek, nutritionStatus } from '../lib/nutrition.js'
 import { useAccountData } from '../lib/accountData.jsx'
 
 const GOALS = { lose_fat: 'losing fat', build_muscle: 'building muscle', get_stronger: 'getting stronger' }
@@ -30,7 +31,8 @@ export default function Plan() {
 
   if (!ready) return <Layout>{!error && <p className="muted">Loading your plan…</p>}</Layout>
   const S = SPLITS[p?.days || 3]
-  const n = p?.nutrition || calcNutrition(75, 'build_muscle')
+  const n = p?.nutrition
+  const week = planWeek(p?.planStartDate, dateKey())
   const { streak, done, todayDone } = getStreak(history ?? [])
   const todayIdx = (new Date().getDay() + 6) % 7
   const last7 = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return dateKey(d) })
@@ -39,17 +41,14 @@ export default function Plan() {
   const streakSub = streak === 0 ? "Complete today's workout to start your streak" : todayDone ? 'Trained today — keep it going' : 'Train today to keep your streak alive'
 
   return (
-        <Layout right={
-      <div className="nav-links">
-        <Link to="/onboarding" className="nav-link">Edit answers</Link>
-        <Link to="/exercises" className="nav-link">Exercises</Link>
-        <Link to="/nutrition" className="nav-cta">Nutrition</Link>
-      </div>
-    }>
-      <div className="page-header">
+    <Layout right={<Link to="/onboarding" className="nav-link">Edit answers <span aria-hidden="true">↗</span></Link>}>
+      <div className="page-header plan-intro">
         <div className="eyebrow">Your Plan — Week 1 of 12</div>
         <h1>{S.h1[0]}<br /><em>{S.h1[1]}</em></h1>
         <p className="muted">Built for someone focused on {GOALS[p?.goal] || 'building muscle'} with access to {EQUIP[p?.equipment] || 'a full gym'}.</p>
+        <div className="btn-row">
+          <Link to="/workout" className="btn-primary">{todayDone ? 'Review today’s workout' : 'Start today’s workout'} <span className="link-arrow" aria-hidden="true">↗</span></Link>
+        </div>
       </div>
 
       {historyError && <p className="error" role="alert">
@@ -57,7 +56,7 @@ export default function Plan() {
       </p>}
       {!history && !historyError && <p className="muted">Loading your streak…</p>}
       {history && <div className={'streak-card' + (streak >= 7 ? ' fire' : '')}>
-        <div className="streak-icon">{streakIcon}</div>
+        <div className="streak-icon" aria-hidden="true">{streakIcon}</div>
         <div className="grow">
           <div className="mono-label tight">Current streak</div>
           <div className="streak-num">{streak} {streak === 1 ? 'day' : 'days'}</div>
@@ -88,7 +87,7 @@ export default function Plan() {
       <div className="week-grid">
         {DAYS.map((d, i) => {
           const rest = S.schedule[i] === 'Rest'
-          return <div key={d} className={'day-cell' + (rest ? ' rest' : ' active') + (i === todayIdx ? ' today' : '')}><div className="day-name">{d}</div><div className="day-type">{S.schedule[i]}</div></div>
+          return <div key={d} aria-current={i === todayIdx ? 'date' : undefined} className={'day-cell' + (rest ? ' rest' : ' active') + (i === todayIdx ? ' today' : '')}><div className="day-name">{d}</div><div className="day-type">{S.schedule[i]}</div></div>
         })}
       </div>
 
@@ -104,14 +103,16 @@ export default function Plan() {
 
       <div className="card spaced">
         <div className="between"><h3 className="lg">Nutrition targets</h3><Link to="/nutrition" className="amber-link">Full breakdown →</Link></div>
-        <div className="macro-row">
+        {n ? <div className="macro-row">
           {[['calories', n.calories.toLocaleString(), 'Calories', 'kcal / day'], ['protein', n.protein, 'Protein', 'g / day'], ['carbs', n.carbs, 'Carbs', 'g / day'], ['fat', n.fat, 'Fat', 'g / day']].map(([c, v, l, u]) => (
             <div className="macro-cell" key={l}><div className={'macro-num ' + c}>{v}</div><div className="cell-label">{l}</div><div className="muted small">{u}</div></div>
           ))}
-        </div>
+        </div> : <p className="muted para">{nutritionStatus(p) === 'restricted'
+          ? 'For nutrition targets, consult a qualified healthcare professional.'
+          : <Link className="amber-link" to="/onboarding">Complete your nutrition profile</Link>}</p>}
       </div>
 
-      <h3 className="section-heading">Rules for week 1</h3>
+      <h3 className="section-heading">Training guidelines</h3>
       <div className="stack">
         {RULES.map(([b, t]) => <div className="card rule" key={b}><p className="muted"><strong>{b}</strong>{t}</p></div>)}
       </div>

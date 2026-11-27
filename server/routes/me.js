@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { prisma } from '../db.js'
+import { nutritionTargets } from '../../src/lib/nutrition.js'
 import { requireAuth } from '../auth/middleware.js'
 import {
   accountError, exerciseSlug, localDate, MAX_SESSION_SETS, profileInput, setInput, setValues, validSetSlot, writeAccount,
@@ -29,7 +30,7 @@ const importInput = z.discriminatedUnion('action', [
 
 const accountSelect = {
   id: true, email: true, createdAt: true, localImportDecidedAt: true,
-  profile: true,
+  profile: { include: { nutritionTarget: true } },
   _count: { select: { sessions: true, favourites: true } },
 }
 const canImport = account => !account.localImportDecidedAt && !account.profile &&
@@ -47,11 +48,30 @@ router.patch('/', wrap(async (req, res) => {
   const userId = req.userId
   const profile = await writeAccount(userId, async tx => {
     const current = await tx.profile.findUnique({ where: { userId } })
-    if (current) return tx.profile.update({ where: { userId }, data: update })
-    return tx.profile.create({ data: { ...profileInput.parse(update), userId } })
+    return saveProfile(tx, userId, current ? update : profileInput.parse(update), current)
   })
   res.json({ profile })
 }))
+
+async function saveProfile(tx, userId, update, current = null) {
+  const { planStartDate, ...fields } = update
+  const start = current?.planStartDate ?? planStartDate ?? (current?.createdAt ?? new Date()).toISOString().slice(0, 10)
+  const data = { ...fields, planStartDate: start }
+  const profile = current
+    ? await tx.profile.update({ where: { userId }, data })
+    : await tx.profile.create({ data: { ...data, userId } })
+  const target = nutritionTargets(profile)
+  if (target) {
+    await tx.nutritionTarget.upsert({
+      where: { profileId: profile.id },
+      create: { profileId: profile.id, ...target },
+      update: target,
+    })
+  } else {
+    await tx.nutritionTarget.deleteMany({ where: { profileId: profile.id } })
+  }
+  return { ...profile, nutritionTarget: target }
+}
 
 async function importData(tx, userId, data) {
   const slugs = new Set(data.favourites)
@@ -63,7 +83,7 @@ async function importData(tx, userId, data) {
   })
   const exerciseIds = new Map(exercises.map(({ slug, id }) => [slug, id]))
   const sessions = data.sessions.map(session => ({ ...session, id: randomUUID() }))
-  if (data.profile) await tx.profile.create({ data: { ...data.profile, userId } })
+  if (data.profile) await saveProfile(tx, userId, data.profile)
   if (sessions.length) {
     await tx.workoutSession.createMany({
       data: sessions.map(({ id, date }) => ({ id, userId, date, startedAt: null })),

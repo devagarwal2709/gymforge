@@ -5,7 +5,7 @@ Read this first. Longer material lives in two files you must also use:
 - `docs/PROGRESS.md` — current status, known gaps, decisions made, and the backlog of the owner's custom requests.
 
 Keep all three files accurate. When you finish a checkpoint, update `docs/PROGRESS.md`.
-Last updated: Nov 2026, after checkpoint 5 implementation.
+Last updated: Nov 2026, after checkpoint 6 implementation.
 
 ---
 
@@ -35,13 +35,13 @@ The owner is based in India: Indian foods and veg / non-veg / eggetarian diets a
 
 | Layer | Choice |
 |---|---|
-| Frontend | React 18, Vite 5, React Router 6 with **HashRouter** (URLs look like `/#/plan`), plain JavaScript (no TypeScript yet) |
+| Frontend | React 18, Vite 7, React Router 7 with **HashRouter** (URLs look like `/#/plan`), plain JavaScript (no TypeScript yet) |
 | Styling | One global stylesheet `src/styles.css` using CSS variables. No Tailwind, no CSS-in-JS |
-| Backend | Node (ESM), **Express 4** (not 5), Zod **3** for validation |
+| Backend | Node (ESM), **Express 4** (not 5), Zod **4** for validation |
 | Database | PostgreSQL + **Prisma 6** (`prisma` and `@prisma/client` pinned to `^6`; Prisma 7 changed config and is deliberately NOT used) |
 | Auth | Own implementation: argon2id password hashes, JWT access token (15 min) + rotating opaque refresh token (30 days), both in httpOnly cookies |
 | Dev runner | `concurrently` runs Vite and `node --watch --env-file=.env server/index.js` |
-| Tests | None yet. Vitest arrives at checkpoint 6 for the calorie/BMR engine |
+| Tests | Vitest covers the nutrition engine (npm test) |
 
 Deviations from the original TRD (documented, intentional): JavaScript instead of TypeScript; no TanStack Query yet;
 backend lives in `server/` inside the same repo; Prisma pinned to 6. Revisit only if the owner asks.
@@ -102,7 +102,7 @@ GymForge/
     data/exercises.json 876 exercises (seed source; not imported by the frontend)
     data/videos.js      slug -> YouTube/mp4 URL map (owner fills this in)
     data/workoutExercises.js maps workout guide IDs to library slugs
-    components/         Layout.jsx (nav, logout-confirm modal, footer)  Video.jsx
+    components/         Layout.jsx (nav, account actions, footer)  Modal.jsx (shared dialog)  Video.jsx
     lib/                api.js (authed fetch + auto refresh)  AuthProvider.jsx (useAuth)  library.js (exercise API client)  accountData.jsx (guest/account data)  storage.js (localStorage, date, nutrition and streak helpers)
     pages/              Home Onboarding Plan Workout Exercises Exercise Nutrition Auth
 ```
@@ -136,7 +136,7 @@ Auth facts (already built, don't re-derive)
 - Refresh tokens are stored hashed (sha256), rotate on every use, and reuse after >10 s revokes all of that user's tokens.
 - Passwords: min 8, must contain upper, lower, number, symbol (enforced in `server/routes/auth.js`, mirrored by a live checklist in `Auth.jsx`). Login does not re-check strength.
 - Reset tokens: random 32 bytes, stored hashed, valid 1 hour, single use; a reset revokes all sessions. `/auth/forgot` always answers `{ok:true}`.
-- Not built yet: email delivery, Google sign-in, email verification, rate limiting, account deletion / export.
+- Production password-reset delivery uses Resend. Google sign-in, email verification, broader rate limiting, and account deletion or export remain planned.
 
 ## 8. Design system (follow exactly)
 
@@ -145,7 +145,8 @@ Tokens (CSS variables in `:root`): `--bg #111314`, `--surface #1C1F21`, `--surfa
 `--danger #E05A5A`, `--green #4CAF7D`, `--blue #6AB4F5`, `--purple #B4A8F5`, `--radius 12px`, `--max-w 720px`.
 Fonts (Google Fonts): Barlow Condensed 700/800 uppercase for headlines, Inter for body, JetBrains Mono for labels/numbers/stats.
 
-Rules: mobile-first, content max 720px centered. Cards = 12px radius + 1px border, **no box-shadows, borders only**.
+Rules: mobile-first, training pages max 720px centered. The landing page and shared navigation can use up to 1200px.
+Cards = 12px radius + 1px border, **no box-shadows, borders only**. Respect the user's reduced-motion setting.
 Sticky nav with blur and 88% opacity. Microcopy: active voice; never "Submit" or "Welcome".
 Highlighted card = amber border + `--amber-dim` background. Colour roles: amber = primary/active, green = done/success,
 blue = protein, purple = carbs, green = fat, red = errors/mistakes.
