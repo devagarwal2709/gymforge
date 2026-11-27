@@ -45,8 +45,8 @@ jobs:
           NODE_ENV: production
           APP_URL: https://gymforge.example
           JWT_SECRET: isolated-test-secret
-          RESEND_API_KEY: unused-in-ci
-          RESET_EMAIL_FROM: GymForge <test@gymforge.example>
+          BREVO_API_KEY: unused-in-ci
+          BREVO_SENDER_EMAIL: test@gymforge.example
         run: |
           npm start &
           app_pid=$!

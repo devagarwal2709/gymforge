@@ -40,7 +40,7 @@ Non-goals for v1: payments/subscriptions, social feed, native apps, wearables, c
 ## A4. Functional requirements (P0 = needed for a credible v1, P1 = important, P2 = later) → checkpoint
 | ID | Requirement | Pri | CP |
 |---|---|---|---|
-| A1 | Register, login, logout with email + password; Google sign-in | P0 | 4 (email/password done), Google later |
+| A1 | Register, login, logout with email + password | P0 | 4 (done) |
 | A2 | Session refresh, password reset by email, account deletion and data export | P0 | 4 (refresh, reset done), email 7, deletion/export 20 |
 | A3 | Offer a one-time browser data import for any signed-in account with no server data | P1 | 5 |
 | O1 | Onboarding v2: age, sex, height, weight, optional body fat, goal, experience, days, session length, equipment, injuries, diet type, allergies, cuisine, meals per day | P0 | 6 |
@@ -76,7 +76,7 @@ Background jobs (reminders, weekly reviews) via `node-cron` first, a queue (Bull
 | Database | PostgreSQL + Prisma | Prisma **6** |
 | Search | Postgres `pg_trgm` + full text | `contains` for now; trigram when needed |
 | AI storage | `pgvector` | at checkpoint 19 |
-| Auth | Own email+password (argon2id), short-lived access + rotating refresh in httpOnly cookies, Google OAuth | built (no Google yet) |
+| Auth | Own email+password (argon2id), short-lived access + rotating refresh in httpOnly cookies | built |
 | Jobs | node-cron first | checkpoint 18 |
 | CI/CD | GitHub Actions: lint, typecheck, test, build, deploy | checkpoint 7 |
 | Observability | Sentry, pino logs, health checks | health exists; rest at 20 |
@@ -88,7 +88,7 @@ AI integration rules: the browser never talks to the LLM or holds keys. The serv
 
 ## A6. Data model (indicative; all tables have id, created_at, updated_at; ★ = exists today)
 ```
-★ users(email, password_hash, ...)          — later add: google_id, role, deleted_at
+★ users(email, password_hash, ...)          — later add: role, deleted_at
 ★ refresh_tokens, ★ password_resets
 profiles(user_id, sex, birth_date, height_cm, activity_level, goal, experience, days_per_week, session_minutes,
          diet_type, allergies[], injuries[], unit_pref)
@@ -144,7 +144,7 @@ weekly review (wins, misses, one suggested change). Rule-based so every nudge is
 topics → referral message, plan changes are proposals the user must approve. Quality: fixed evaluation set of ~50 prompts re-run on every prompt/model change; log conversations; per-user rate limits and token caps.
 
 ## A8. API outline (REST, JSON, `/api/v1`, Zod-validated, one error format; ★ = exists)
-- Auth: ★`POST /auth/register|login|refresh|logout|forgot|reset`; `GET /auth/google` (later)
+- Auth: ★`POST /auth/register|login|refresh|logout|forgot|reset`
 - Profile: ★`GET /me`; `PATCH /me`, `DELETE /me`, `GET /me/export`
 - Exercises: ★`GET /exercises`, ★`GET /exercises/:slug` (+similar), ★`GET /exercises/meta`; `GET /exercises/:slug/alternatives`; `POST|DELETE /exercises/:slug/favourite`
 - Plans: `POST /plans/generate`, `GET /plans/current`, `POST /plans/:id/swap`

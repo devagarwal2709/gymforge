@@ -12,7 +12,7 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after c
 | 4 | Login and accounts (register, login, logout, password reset) | DONE (+ polish: strong passwords, logout confirmation) |
 | 5 | Server-side data (profile, workouts, favourites synced to account) | Implemented, live verification pending |
 | 6 | Onboarding and nutrition engine | Implemented, database migration pending locally |
-| 7 | Go live (deploy API, DB, frontend; real emails; CI) | Deployment setup implemented. Public URL and live email verification pending. |
+| 7 | Go live (deploy API, DB, frontend; real emails; CI) | Public deployment working. Brevo integration ready for deployment and an inbox test. |
 | 8 | AI coach (lite) — after this the project is "resume-ready" | todo |
 | 9 | Smart workout generator | todo |
 | 10 | Progression, PRs, deloads, mid-session swaps | todo |
@@ -74,7 +74,7 @@ account import checks are pending.
 
 ### Checkpoint 7 deployment
 
-- The Render Blueprint serves the frontend and API on one HTTPS origin and provisions a service health check. Neon supplies PostgreSQL and Resend supplies email delivery.
+- The Render Blueprint serves the frontend and API on one HTTPS origin and provisions a service health check. Neon supplies PostgreSQL and Brevo supplies email delivery.
 - Startup applies Prisma migrations and seeds a fresh library. GitHub Actions verifies the build, tests, and production API against disposable PostgreSQL.
 - See [Deployment](DEPLOYMENT.md) for service setup and the public smoke checks.
 
@@ -85,7 +85,7 @@ account import checks are pending.
 - Only the squat has a hand-written guide (steps, cues, mistakes, alternative); the other four workout lifts link into the library search → ongoing / **#9** (curate ~60 core movements).
 - Production exercise photos are omitted pending individual rights verification.
 - Deployed URLs retain HashRouter links such as `/#/plan`.
-- Production password resets use Resend. A verified sender and delivery check are pending.
+- Brevo replaces the Resend test sender. Verify an existing sender email in Brevo and test delivery to a different inbox after deploying.
 - No rate limiting, helmet, CSRF hardening beyond SameSite=Lax + JSON-only bodies → **#20**.
 - No tests yet → Vitest at **#6**; Playwright for the core journey later.
 - `npm audit` reports vulnerabilities in dev tooling (Vite dev server) → review at **#7**; do not use `npm audit fix --force`.

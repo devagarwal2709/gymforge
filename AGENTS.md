@@ -136,7 +136,7 @@ Auth facts (already built, don't re-derive)
 - Refresh tokens are stored hashed (sha256), rotate on every use, and reuse after >10 s revokes all of that user's tokens.
 - Passwords: min 8, must contain upper, lower, number, symbol (enforced in `server/routes/auth.js`, mirrored by a live checklist in `Auth.jsx`). Login does not re-check strength.
 - Reset tokens: random 32 bytes, stored hashed, valid 1 hour, single use; a reset revokes all sessions. `/auth/forgot` always answers `{ok:true}`.
-- Production password-reset delivery uses Resend. Google sign-in, email verification, broader rate limiting, and account deletion or export remain planned.
+- Production password-reset delivery uses Brevo. GymForge accounts use email and password. Signup email verification, broader rate limiting, and account deletion or export remain planned.
 
 ## 8. Design system (follow exactly)
 

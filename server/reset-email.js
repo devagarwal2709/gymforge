@@ -12,7 +12,7 @@ export function appOrigin(env = process.env) {
 export function checkProductionConfig(env = process.env) {
   if (env.NODE_ENV !== 'production') return
   appOrigin(env)
-  for (const key of ['DATABASE_URL', 'JWT_SECRET', 'RESEND_API_KEY', 'RESET_EMAIL_FROM']) {
+  for (const key of ['DATABASE_URL', 'JWT_SECRET', 'BREVO_API_KEY', 'BREVO_SENDER_EMAIL']) {
     if (!env[key]?.trim()) throw new Error('Missing production configuration: ' + key)
   }
 }
@@ -20,19 +20,19 @@ export function checkProductionConfig(env = process.env) {
 export async function sendPasswordReset(email, token, env = process.env) {
   const link = new URL('/#/reset-password', appOrigin(env))
   link.hash += '?token=' + encodeURIComponent(token)
-  if (!env.RESEND_API_KEY && env.NODE_ENV !== 'production') {
+  if (!env.BREVO_API_KEY && env.NODE_ENV !== 'production') {
     console.log('[development password reset] ' + link.href)
     return
   }
-  const response = await fetch('https://api.resend.com/emails', {
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
-    headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+    headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(5000),
     body: JSON.stringify({
-      from: env.RESET_EMAIL_FROM,
-      to: [email],
+      sender: { name: 'GymForge', email: env.BREVO_SENDER_EMAIL },
+      to: [{ email }],
       subject: 'Reset your GymForge password',
-      text: 'Open this link to set a new GymForge password:\n\n' + link.href +
+      textContent: 'Open this link to set a new GymForge password:\n\n' + link.href +
         '\n\nThe link expires after one hour. If you did not request it, you can ignore this email.',
     }),
   })
