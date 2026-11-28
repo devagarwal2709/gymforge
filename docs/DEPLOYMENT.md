@@ -1,5 +1,17 @@
 # Deploy GymForge
 
+## Trial deployment on Vercel
+
+1. Push the Vercel configuration and API entry point to GitHub. Keep Render live while testing.
+2. In Vercel, select **Add New → Project** and import `devagarwal2709/gymforge`. Use the repository root and the **Vite** preset. The included configuration builds assets into `dist` and packages the API as a Node function. Use Node.js 22.x or a supported newer LTS. [Import repository](https://vercel.com/docs/git) · [Vite hosting](https://vercel.com/docs/frameworks/frontend/vite)
+3. Add `DATABASE_URL` from the same Neon project, `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` from the existing Brevo setup, and a fresh randomly generated `JWT_SECRET`. Add these for the **Production** environment. Keep Vercel's system variables exposed and leave `APP_URL` unset to use the stable Vercel project domain. [Vercel environment variables](https://vercel.com/docs/environment-variables)
+4. Deploy. On the stable `.vercel.app` URL, check `/api/v1/health`, log in to an existing account, and verify saved workouts and Exercises. Request a reset and check that the link opens the Vercel URL.
+5. After verification, disable the GymForge Blueprint's Auto Sync on Render and suspend the GymForge web service for a reversible cutover. Once the Vercel URL is in use and the rollback is no longer needed, disconnect the GymForge Blueprint and delete only the old GymForge web service. Neon and Brevo still support the Vercel deployment. [Render Blueprints](https://render.com/docs/infrastructure-as-code) · [Suspend a service](https://render.com/changelog/suspend-and-resume-services-in-bulk-from-the-render-dashboard)
+
+The trial uses the already migrated Neon database. After retiring Render, apply future migrations to Neon before deploying code that needs them. A custom domain can be attached to the Vercel project. Use the chosen public domain consistently for login and reset links. [Vercel domains](https://vercel.com/docs/domains/working-with-domains/add-a-domain)
+
+## Render deployment
+
 Render runs the Vite build and Express API on one HTTPS origin. Neon hosts PostgreSQL, and Brevo delivers password-reset email. App links continue to use the existing hash routes.
 
 ## First deployment

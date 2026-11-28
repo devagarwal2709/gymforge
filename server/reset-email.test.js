@@ -16,6 +16,28 @@ it('requires a public HTTPS origin and configured sender in production', () => {
   expect(() => checkProductionConfig({ ...env, BREVO_SENDER_EMAIL: '' })).toThrow('BREVO_SENDER_EMAIL')
 })
 
+it('uses the stable Vercel project URL in production and the deployment URL for previews', () => {
+  const vercel = {
+    ...env,
+    VERCEL_PROJECT_PRODUCTION_URL: 'gymforge.vercel.app',
+    VERCEL_URL: 'gymforge-preview.vercel.app',
+    VERCEL_ENV: 'production',
+  }
+  expect(appOrigin(vercel)).toBe('https://gymforge.vercel.app')
+  expect(appOrigin({ ...vercel, VERCEL_ENV: 'preview' })).toBe('https://gymforge-preview.vercel.app')
+  expect(appOrigin({ ...vercel, APP_URL: 'https://gym.example.com' })).toBe('https://gym.example.com')
+})
+
+it('uses the Vercel project host for a password-reset link', async () => {
+  const request = vi.fn().mockResolvedValue({ ok: true })
+  vi.stubGlobal('fetch', request)
+  await sendPasswordReset('athlete@example.com', 'sample-token', {
+    ...env, VERCEL_ENV: 'production', VERCEL_PROJECT_PRODUCTION_URL: 'gymforge.vercel.app',
+  })
+  expect(JSON.parse(request.mock.calls[0][1].body).textContent)
+    .toContain('https://gymforge.vercel.app/#/reset-password?token=sample-token')
+})
+
 it('sends a reset link to the stored address through the provider', async () => {
   const request = vi.fn().mockResolvedValue({ ok: true })
   vi.stubGlobal('fetch', request)

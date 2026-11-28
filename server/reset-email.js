@@ -1,5 +1,9 @@
 export function appOrigin(env = process.env) {
-  const value = env.APP_URL || env.RENDER_EXTERNAL_URL || (env.NODE_ENV !== 'production' ? 'http://localhost:5173' : '')
+  const vercelHost = env.VERCEL_ENV === 'preview'
+    ? env.VERCEL_URL
+    : env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL
+  const vercelOrigin = vercelHost && 'https://' + vercelHost
+  const value = env.APP_URL || vercelOrigin || env.RENDER_EXTERNAL_URL || (env.NODE_ENV !== 'production' ? 'http://localhost:5173' : '')
   let url
   try { url = new URL(value) } catch { throw new Error('Set APP_URL to the public application origin.') }
   if (!['http:', 'https:'].includes(url.protocol) || (env.NODE_ENV === 'production' && url.protocol !== 'https:') ||
