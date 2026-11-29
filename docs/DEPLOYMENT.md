@@ -71,7 +71,7 @@ The dependency audit prompted updates to Zod, React Router, Vite, and Vitest. Fo
 
 ## Checkpoint 12 food catalogue
 
-The isolated PostgreSQL database used about 82 MB after import. Check available storage in Neon before importing. Run this once from the project folder in VS Code PowerShell. It uses your installed Python 3 and PostgreSQL command-line tools, downloads two public USDA archives, applies the Prisma migration and imports the catalogue. The script asks for the **direct Neon production URL** with pooling off. Paste it at the hidden prompt. It does not write the connection string to a file.
+The isolated PostgreSQL database used about 82 MB after import. Check available storage in Neon before importing. Run this once from the project folder in VS Code PowerShell. It uses your installed Python 3 and PostgreSQL command-line tools, downloads two public USDA archives, applies the Prisma migration and imports the catalogue. The script asks for the **direct Neon production URL** with pooling off. After the prompt appears, copy the connection string in Neon, return to the terminal and press Enter. It does not write the connection string to a file.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\deploy-foods.ps1
