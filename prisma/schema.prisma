@@ -33,6 +33,7 @@ model Exercise {
 }
 
 model User {
+  mealPlans MealPlan[]
   mealLogs MealLog[]
   mealPresets MealPreset[]
   id                   String    @id @default(cuid())
@@ -339,4 +340,24 @@ model MealPreset {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([userId, id])
   @@map("meal_presets")
+}
+model MealPlan {
+  id Int @id @default(autoincrement())
+  userId String @map("user_id")
+  week String
+  signature String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items MealPlanItem[]
+  @@unique([userId, week])
+  @@map("meal_plans")
+}
+
+model MealPlanItem {
+  planId Int @map("plan_id")
+  day Int
+  slot Int
+  meal Json
+  plan MealPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  @@id([planId, day, slot])
+  @@map("meal_plan_items")
 }

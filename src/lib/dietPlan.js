@@ -1,0 +1,124 @@
+import ingredients from '../data/dietIngredients.json' with { type: 'json' }
+import { nutritionTargets } from './nutrition.js'
+
+// The first two ingredients have adjustable portions. The rest are fixed grams.
+const recipes = [
+  ['Jeera tofu rice', 'indian', 'tofu', 'rice', { spinach: 65, oil: 5, cumin: 1 }],
+  ['Moong millet khichdi', 'indian', 'moong', 'millet', { carrot: 60, oil: 4, cumin: 1 }],
+  ['Rajma chawal', 'indian', 'rajma', 'rice', { carrot: 50, oil: 4, cumin: 1 }],
+  ['Chana and aloo', 'indian', 'chana', 'potato', { spinach: 60, oil: 5, cumin: 1 }],
+  ['Masoor dal rice', 'indian', 'lentils', 'rice', { spinach: 60, cumin: 1 }],
+  ['Tofu matar pulao', 'indian', 'tofu', 'brownRice', { peas: 65, cumin: 1 }],
+  ['Dahi rice with dal', 'indian', 'yogurt', 'rice', { lentils: 80, cumin: 1 }],
+  ['Egg and potato jeera bowl', 'indian', 'egg', 'potato', { spinach: 60, yogurt: 70, cumin: 1 }],
+  ['Chicken pulao', 'indian', 'chicken', 'rice', { peas: 60, oil: 5, cumin: 1 }],
+  ['Fish and jeera rice', 'indian', 'fish', 'brownRice', { carrot: 60, oil: 5, cumin: 1 }],
+  ['Chicken and gobi rice', 'indian', 'chicken', 'brownRice', { gobi: 75, cumin: 1 }],
+  ['Tofu and millet bowl', 'mixed', 'tofu', 'millet', { carrot: 75 }],
+  ['Spinach lentil bowl', 'mixed', 'lentils', 'brownRice', { spinach: 75 }],
+  ['Greek yogurt with banana and almonds', 'mixed', 'yogurt', 'banana', { almonds: 15 }],
+  ['Roast chicken and potatoes', 'mixed', 'chicken', 'potato', { carrot: 80 }],
+  ['Tilapia and millet', 'mixed', 'fish', 'millet', { spinach: 70 }],
+  ['Egg and brown rice bowl', 'mixed', 'egg', 'brownRice', { tofu: 80, spinach: 50 }],
+]
+
+const aliases = {
+  dairy: 'milk', lactose: 'milk', paneer: 'milk', ghee: 'milk', curd: 'milk', yogurt: 'milk',
+  soya: 'soy', soybean: 'soy', tofu: 'soy', eggs: 'egg', lentils: 'lentil', dal: 'legume',
+  beans: 'legume', legumes: 'legume', pulses: 'legume', moong: 'mung bean', rajma: 'kidney bean',
+  chana: 'chickpea', chickpeas: 'chickpea', peas: 'pea', nuts: 'tree nut', almonds: 'almond',
+  seafood: 'fish', tilapia: 'fish', jeera: 'cumin', aloo: 'potato', gobi: 'cauliflower',
+  palak: 'spinach', potatoes: 'potato', carrots: 'carrot', nightshades: 'nightshade',
+}
+const recognized = new Set([...Object.values(ingredients).flatMap(f => f.tags),
+  'peanut','peanuts','gluten','wheat','sesame','shellfish','shrimp','cashew','cashews','walnut','walnuts'])
+const diets = { vegan: ['milk','egg','chicken','fish'], veg: ['egg','chicken','fish'], eggetarian: ['chicken','fish'], non_veg: [] }
+
+export function weekStart(date) {
+  const day = new Date(date + 'T12:00:00Z')
+  day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7)
+  return day.toISOString().slice(0, 10)
+}
+
+export function dietInputs(profile) {
+  const target = nutritionTargets(profile)
+  if (!target || !Object.hasOwn(diets, profile.dietType) || !Number.isInteger(profile.mealsPerDay) ||
+      profile.mealsPerDay < 1 || profile.mealsPerDay > 8) throw new Error('Complete your eligible nutrition profile and meal preferences first.')
+  const text = (profile.allergies ?? '').trim().toLowerCase()
+  const tokens = ['', 'none', 'no allergies'].includes(text) ? [] : text.split(/[,;/\n]|\s+and\s+/).map(s => s.trim()).filter(Boolean)
+  if (text && !tokens.length && !['none','no allergies'].includes(text)) throw new Error('Enter each allergy by name.')
+  const allergies = tokens.map(t => Object.hasOwn(aliases, t) ? aliases[t] : t)
+  if (allergies.some(t => !recognized.has(t))) throw new Error('An allergy in your profile is unrecognized. Check its spelling or list individual ingredients before generating a plan.')
+  return { version: 1, calories: target.calories, protein: target.protein, floor: profile.sex === 'male' ? 1500 : 1200,
+    diet: profile.dietType, meals: profile.mealsPerDay, cuisine: (profile.cuisine ?? '').trim().toLowerCase(), allergies: [...new Set(allergies)].sort() }
+}
+
+function portions(recipe, calories, protein) {
+  const [name, cuisine, main, side, fixed] = recipe
+  const a = ingredients[main], b = ingredients[side]
+  let fixedKcal = 0, fixedProtein = 0
+  for (const [id, grams] of Object.entries(fixed)) {
+    fixedKcal += ingredients[id].calories * grams / 100
+    fixedProtein += ingredients[id].protein * grams / 100
+  }
+  let best
+  for (let g = 40; g <= (main === 'egg' ? 200 : 350); g += 5) {
+    const h = Math.max(30, Math.min(450, 5 * Math.round((calories - fixedKcal - a.calories * g / 100) * 20 / b.calories)))
+    const kcal = fixedKcal + (a.calories * g + b.calories * h) / 100
+    const prot = fixedProtein + (a.protein * g + b.protein * h) / 100
+    const score = Math.abs(kcal / calories - 1) * 2 + Math.abs(prot / protein - 1)
+    if (!best || score < best.score) best = { name, cuisine, score, calories: kcal, protein: prot,
+      ingredients: { [main]: g, [side]: h, ...fixed } }
+  }
+  return best
+}
+
+export function generateDiet(inputs, week) {
+  const excluded = new Set([...diets[inputs.diet], ...inputs.allergies])
+  const allowed = recipes.filter(([, , main, side, fixed]) =>
+    [main, side, ...Object.keys(fixed)].every(id => ingredients[id].tags.every(tag => !excluded.has(tag))))
+  const count = inputs.meals
+  const candidates = allowed.map(r => portions(r, Math.max(inputs.calories, inputs.floor * 1.012) / count, inputs.protein / count))
+  const within = (cal, prot) => Math.abs(cal / inputs.calories - 1) <= .05 &&
+    cal >= inputs.floor && Math.abs(prot / inputs.protein - 1) <= .1
+  const offset = candidates.length ? Math.floor(Date.parse(week) / 86400000) % candidates.length : 0
+  const ordered = [...candidates.slice(offset), ...candidates.slice(0, offset)]
+  // A higher-protein meal can balance a lower-protein meal on the same day.
+  let seed, bestScore = Infinity
+  for (const a of ordered) for (const b of ordered) {
+    for (let n = 1; n <= count; n++) {
+      const cal = n * a.calories + (count - n) * b.calories
+      const prot = n * a.protein + (count - n) * b.protein
+      const score = Math.abs(cal / inputs.calories - 1) + Math.abs(prot / inputs.protein - 1)
+      if (score < bestScore && within(cal, prot)) {
+        bestScore = score
+        seed = [...Array(n).fill(a), ...Array(count - n).fill(b)]
+      }
+    }
+  }
+  if (!seed) throw new Error('The current recipes could not meet your targets with these preferences and meal count.')
+  const schedule = []
+  const frequency = new Map()
+  for (let day = 0; day < 7; day++) {
+    const meals = [...seed]
+    let calories = meals.reduce((v, m) => v + m.calories, 0)
+    let protein = meals.reduce((v, m) => v + m.protein, 0)
+    for (let slot = 0; slot < count; slot++) {
+      const original = meals[slot]
+      const rank = m => (frequency.get(m.name) ?? 0) +
+        meals.filter((other, i) => i !== slot && other.name === m.name).length * 4 +
+        (inputs.cuisine && !inputs.cuisine.includes(m.cuisine) ? 1.5 : 0) + m.score
+      let best = original
+      for (const candidate of ordered) {
+        if (within(calories - original.calories + candidate.calories, protein - original.protein + candidate.protein) &&
+            rank(candidate) < rank(best)) best = candidate
+      }
+      calories += best.calories - original.calories
+      protein += best.protein - original.protein
+      meals[slot] = best
+      frequency.set(best.name, (frequency.get(best.name) ?? 0) + 1)
+    }
+    schedule.push(meals.map(({ name, calories, protein, ingredients }) => ({ name, calories: +calories.toFixed(6), protein: +protein.toFixed(6), ingredients })))
+  }
+  return { week, inputs, days: schedule }
+}

@@ -657,3 +657,10 @@ body:has(.modal[open]) { overflow: hidden; }
 .daily-nutrients th, .daily-nutrients td { padding: 9px 4px; text-align: right; vertical-align: top; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 .daily-nutrients th:first-child { text-align: left; }
 .daily-nutrients td small { display: block; color: var(--text-2); }
+
+/* checkpoint 15: weekly meal plan */
+.diet-week { display: grid; gap: 12px; margin: 20px 0; }
+.diet-week label { display: grid; gap: 6px; }
+.diet-week select { padding: 9px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 6px; }
+.diet-week summary { cursor: pointer; padding: 8px 0; }
+.diet-week ul { padding-left: 20px; }

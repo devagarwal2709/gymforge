@@ -4,6 +4,7 @@ import { appOrigin, checkProductionConfig } from './reset-email.js'
 import { z } from 'zod'
 import { prisma } from './db.js'
 import cookieParser from 'cookie-parser'
+import dietPlans from './routes/diet-plans.js'
 import meals from './routes/meals.js'
 import foods from './routes/foods.js'
 import exercises from './routes/exercises.js'
@@ -52,6 +53,7 @@ export function createApp({ serveFrontend = false } = {}) {
   app.use('/api/v1/sessions', sessions)
   app.use('/api/v1/coach', coach)
   app.use('/api/v1/plans', plans)
+  app.use('/api/v1/diet-plans', dietPlans)
 
   // Anything else under /api is an unknown endpoint
   app.use('/api', (req, res) => {

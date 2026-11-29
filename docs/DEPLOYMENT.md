@@ -106,3 +106,19 @@ git push origin main
 ```
 
 Open Nutrition on Vercel. Search for rajma, choose grams or a listed household portion and log it to lunch. Refresh to verify persistence. Save lunch under a name and add it to dinner. For an account, sign in from a second browser and check the same date. Packet lookup uses public Open Food Facts product data. Importing and searching the checkpoint 12 catalogue requires no changes for this release.
+
+## Checkpoint 15 weekly meal plans
+
+In the project folder run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\deploy-foods.ps1 -MigrationOnly
+```
+
+At the prompt copy the direct Neon URL with pooling off and press Enter. After Prisma reports success, run:
+
+```powershell
+git push origin main
+```
+
+Once Vercel is ready, open Nutrition with a complete eligible profile, choose **Build my meal plan**, select a day and expand a meal to see ingredient weights. Reload to check persistence. This checkpoint uses the existing nutrition targets and has no external service or seed step.

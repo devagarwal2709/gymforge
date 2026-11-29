@@ -1,6 +1,6 @@
 # GymForge — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 14.
+Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 15.
 
 ## Checkpoint status
 
@@ -20,7 +20,7 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 | 12 | Food database (USDA + curated Indian foods) | Owner reported deployment complete. |
 | 13 | Food search and meal logging | Implemented and tested locally. Production migration and deployment pending. |
 | 14 | Daily nutrient breakdown (micronutrients) | Implemented locally. Vercel deployment pending. |
-| 15 | Custom diet plans (veg / non-veg / allergies) | todo |
+| 15 | Custom diet plans (veg / non-veg / allergies) | Implemented and verified locally. Production migration and deployment pending. |
 | 16 | Meal swaps and shopping list | todo |
 | 17 | Body progress tracking + adaptive calorie targets | todo |
 | 18 | Behavioural coaching (adherence, reminders, weekly review) | todo |
@@ -73,7 +73,7 @@ account import checks are pending.
 - Signed-in targets are calculated on the server and saved with the profile. Guests calculate targets from the same engine on their device. Existing profiles can be updated in place.
 - The adult target calculator uses Mifflin–St Jeor or Katch–McArdle. It withholds estimates for minors, pregnancy, breastfeeding, and users who decline the safety question or need professional support.
 - The plan and workout show the week calculated from the saved start date. Automated nutrition tests cover both equations, activity and goals, the calorie floor, and eligibility.
-- Diet preferences and allergies are saved for future meal planning. The current food examples still require individual ingredient checks.
+- Diet preferences and allergies are used by the checkpoint 15 meal planner. The current food examples still require individual ingredient checks.
 
 ### Checkpoint 7 deployment
 
@@ -98,6 +98,12 @@ account import checks are pending.
 - New signed-in plans use `workout_plans`, `plan_days`, `plan_day_exercises` and `exercise_alternatives`. Each started session stores its exact exercise list and set targets. Legacy workouts and guest imports still work. Rest days offer read-only previews.
 - Plans use general healthy-adult training principles and simple starter ranges. [ACSM 2026 resistance training position stand](https://pubmed.ncbi.nlm.nih.gov/41843416/)
 - Verified the build, automated checks, plan generation and session logging with disposable PostgreSQL, and the guest flows and responsive layout in Chromium.
+
+### Checkpoint 15 weekly meal plans
+
+Nutrition generates a Monday–Sunday plan using the saved profile, requested number of meals and existing calorie/protein targets. Each day must meet the calorie floor and stay within 5% of calories and 10% of protein. A shared generator adjusts weighed recipe ingredients and balances meals across the day. Nutrition values are from the checkpoint 12 USDA SR Legacy release (CC0); each ingredient includes its FDC ID. The pool includes Indian and mixed-cuisine dishes. Cuisine is a preference. An unrecognized allergy, restricted profile or infeasible combination prevents generation. Self-reported allergies filter listed ingredients; packaged products still need individual label checks.
+
+Account weeks and their portions are saved in meal_plans and meal_plan_items. The guest keeps the current week in browser storage. Changing targets or diet constraints invalidates a saved plan. Meal swaps and groceries remain in checkpoint 16.
 
 ### Checkpoint 14 daily nutrients
 
