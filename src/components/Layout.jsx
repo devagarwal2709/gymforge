@@ -58,7 +58,7 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
 
       <Modal open={pendingImport} titleId="local-import-title">
         <h3 className="lg" id="local-import-title">Bring your saved data into this account?</h3>
-        <p className="muted small">Copy your profile, workouts and favourites from this browser. Your browser copy stays here.</p>
+        <p className="muted small">Copy your profile, workouts, meals and favourites from this browser. Your browser copy stays here.</p>
         {importError && <p className="error" role="alert">{importError}</p>}
         <div className="btn-row">
           <button className="btn-primary grow" disabled={importBusy} onClick={() => decideImport('import')}>Import my data</button>

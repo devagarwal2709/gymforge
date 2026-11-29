@@ -5,7 +5,7 @@ Read this first. Longer material lives in two files you must also use:
 - `docs/PROGRESS.md` — current status, known gaps, decisions made, and the backlog of the owner's custom requests.
 
 Keep all three files accurate. When you finish a checkpoint, update `docs/PROGRESS.md`.
-Last updated: Nov 2026, after checkpoint 12 implementation.
+Last updated: Nov 2026, after checkpoint 13 implementation.
 
 ---
 
@@ -90,6 +90,7 @@ GymForge/
     account-data.js     shared account validation, workout rules and write transactions
     auth/tokens.js      JWT + cookie helpers, sha256, random tokens
     auth/middleware.js  requireAuth -> sets req.userId
+    routes/meals.js     private meal diary, custom foods, saved meals and guest diary import
     routes/foods.js     food search, with optional USDA results cached in PostgreSQL
     foods/              FDC adapter and Indian recipe/ingredient source records
     routes/exercises.js library search, meta, detail+similar, account favourites
@@ -170,7 +171,7 @@ Streak = consecutive local days whose session has every working set in its saved
 
 ## 10. Status snapshot
 
-GymForge is running on Vercel with Neon and Brevo. Checkpoint 10 is live per the owner. Checkpoint 11 workout history and checkpoint 12 food data are implemented. The food catalogue needs a production import.
+GymForge is running on Vercel with Neon and Brevo. Checkpoint 10 is live per the owner. The owner reported checkpoint 12 complete. Checkpoint 13 meal logging is implemented locally and needs a production migration.
 Details, known gaps and backlog: `docs/PROGRESS.md`. Spec for every checkpoint: `docs/TRD.md` part B.
 
 ## 11. Definition of done for every checkpoint

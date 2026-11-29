@@ -635,3 +635,18 @@ body:has(.modal[open]) { overflow: hidden; }
 .history-page summary { cursor: pointer; padding: 12px 0; }
 .history-page details { border-top: 1px solid var(--border); }
 .history-page details ul { padding-left: 20px; }
+
+/* checkpoint 13: meal diary */
+.meal-diary { display: grid; gap: 14px; margin: 24px 0; }
+.meal-fields, .meal-diary label { display: grid; gap: 8px; min-width: 0; }
+.meal-fields { gap: 12px; }
+.meal-diary input, .meal-diary select { width: 100%; min-width: 0; padding: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); }
+.meal-pair, .meal-totals { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.meal-totals > div { display: grid; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+.meal-results { max-height: 230px; overflow-y: auto; }
+.meal-results button { display: grid; text-align: left; width: 100%; color: var(--text); padding: 10px; border-bottom: 1px solid var(--border); }
+.meal-results button:hover { background: var(--amber-dim); }
+.meal-results small { color: var(--text-2); }
+.meal-line { display: flex; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
+.meal-diary summary { padding: 8px 0; cursor: pointer; }
+@media (min-width: 600px) { .meal-totals { grid-template-columns: repeat(4,minmax(0,1fr)); } }

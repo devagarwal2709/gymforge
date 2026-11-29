@@ -90,3 +90,19 @@ When Vercel shows Ready, open `/api/v1/foods?q=rajma` and `/api/v1/foods?q=apple
 **Data sources and reuse.** U.S. Department of Agriculture, Agricultural Research Service, FoodData Central. SR Legacy (April 2018) and Foundation (April 2025) are CC0. The importer verifies each archive's SHA-256 before use. Short Indian names refer to specific USDA records. The prepared dishes use original GymForge ingredient weights with USDA nutrient values. They are estimates for the listed recipe including only its specified ingredients. Recipe source v1 is recorded per value, and the ingredient IDs and gram weights are in `server/foods/indian-recipes.txt`. No IFCT or Indian Nutrient Databank material is distributed. [USDA releases](https://fdc.nal.usda.gov/download-datasets/) · [USDA licensing](https://fdc.nal.usda.gov/api-guide/#bkmk-6)
 
 Each USDA nutrient keeps its reported unit. Unknown and invalid negative values are omitted. Recipe values require a measurement for every ingredient. The importer flags macro-energy differences over both 20 kcal and 20% per 100 g and retains the reported energy because fibre, alcohol and specific Atwater factors can affect it. Each import runs in one transaction and preserves existing food IDs.
+
+## Checkpoint 13 meal diary
+
+From the project folder run the migration-only option. When the prompt appears, copy the direct Neon connection string with pooling off, return to the terminal and press Enter.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\deploy-foods.ps1 -MigrationOnly
+```
+
+After Prisma reports success, deploy the code with:
+
+```powershell
+git push origin main
+```
+
+Open Nutrition on Vercel. Search for rajma, choose grams or a listed household portion and log it to lunch. Refresh to verify persistence. Save lunch under a name and add it to dinner. For an account, sign in from a second browser and check the same date. Packet lookup uses public Open Food Facts product data. Importing and searching the checkpoint 12 catalogue requires no changes for this release.

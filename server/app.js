@@ -4,6 +4,7 @@ import { appOrigin, checkProductionConfig } from './reset-email.js'
 import { z } from 'zod'
 import { prisma } from './db.js'
 import cookieParser from 'cookie-parser'
+import meals from './routes/meals.js'
 import foods from './routes/foods.js'
 import exercises from './routes/exercises.js'
 import auth from './routes/auth.js'
@@ -29,6 +30,7 @@ export function createApp({ serveFrontend = false } = {}) {
     })
   }
   app.use('/api/v1/me/local-import', express.json({ limit: '8mb' }))
+  app.use('/api/v1/meals', express.json({ limit: '1mb' }))
   app.use(express.json())
   app.use(cookieParser())
 
@@ -42,6 +44,7 @@ export function createApp({ serveFrontend = false } = {}) {
     }
   })
 
+  app.use('/api/v1/meals', meals)
   app.use('/api/v1/foods', foods)
   app.use('/api/v1/exercises', exercises)
   app.use('/api/v1/auth', auth)

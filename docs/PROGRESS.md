@@ -1,6 +1,6 @@
 # GymForge — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 12.
+Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 13.
 
 ## Checkpoint status
 
@@ -17,8 +17,8 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 | 9 | Smart workout generator | Shipped. Live deployment confirmed by the owner. |
 | 10 | Progression, PRs, deloads, mid-session swaps | Shipped per owner confirmation. |
 | 11 | Workout history and charts | Implemented locally. Production deployment pending. |
-| 12 | Food database (USDA + curated Indian foods) | Implemented locally. Production import and deployment pending. |
-| 13 | Food search and meal logging | todo |
+| 12 | Food database (USDA + curated Indian foods) | Owner reported deployment complete. |
+| 13 | Food search and meal logging | Implemented and tested locally. Production migration and deployment pending. |
 | 14 | Daily nutrient breakdown (micronutrients) | todo |
 | 15 | Custom diet plans (veg / non-veg / allergies) | todo |
 | 16 | Meal swaps and shopping list | todo |
@@ -98,6 +98,10 @@ account import checks are pending.
 - New signed-in plans use `workout_plans`, `plan_days`, `plan_day_exercises` and `exercise_alternatives`. Each started session stores its exact exercise list and set targets. Legacy workouts and guest imports still work. Rest days offer read-only previews.
 - Plans use general healthy-adult training principles and simple starter ranges. [ACSM 2026 resistance training position stand](https://pubmed.ncbi.nlm.nih.gov/41843416/)
 - Verified the build, automated checks, plan generation and session logging with disposable PostgreSQL, and the guest flows and responsive layout in Chromium.
+
+### Checkpoint 13 meal diary
+
+Nutrition now supports breakfast, lunch, dinner and snacks for a chosen local date. Gram amounts and household portions feed daily calorie and macro totals. Unknown values are flagged individually. Saved meals and custom foods stay private to the browser or account, and guest diaries participate in the one-time import. Logged food snapshots preserve their original nutrient values. The optional packet lookup uses Open Food Facts (ODbL), with manual barcode entry and photo scanning where the browser supports it. Camera hardware and live packet coverage require device verification. The production database needs only the meal diary migration.
 
 ### Checkpoint 12 food database
 

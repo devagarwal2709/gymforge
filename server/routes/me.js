@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { diaryImport, importDiary } from './meals.js'
 import { prisma } from '../db.js'
 import { nutritionTargets } from '../../src/lib/nutrition.js'
 import { requireAuth } from '../auth/middleware.js'
@@ -57,6 +58,7 @@ const importInput = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('import'),
     profile: profileInput.nullable(),
+    diary: diaryImport.optional(),
     sessions: z.array(importSession),
     favourites: z.array(exerciseSlug).max(2000),
   }),
@@ -66,10 +68,10 @@ const importInput = z.discriminatedUnion('action', [
 const accountSelect = {
   id: true, email: true, createdAt: true, localImportDecidedAt: true,
   profile: { include: { nutritionTarget: true } },
-  _count: { select: { sessions: true, favourites: true } },
+  _count: { select: { sessions: true, favourites: true, mealLogs: true, mealPresets: true } },
 }
 const canImport = account => !account.localImportDecidedAt && !account.profile &&
-  account._count.sessions === 0 && account._count.favourites === 0
+  account._count.sessions === 0 && account._count.favourites === 0 && account._count.mealLogs === 0 && account._count.mealPresets === 0
 
 router.get('/', wrap(async (req, res) => {
   const account = await prisma.user.findUnique({ where: { id: req.userId }, select: accountSelect })
@@ -109,6 +111,7 @@ async function saveProfile(tx, userId, update, current = null) {
 }
 
 async function importData(tx, userId, data) {
+  await importDiary(tx, userId, data.diary)
   const slugs = new Set(data.favourites)
   for (const { sets } of data.sessions) {
     for (const set of sets) slugs.add(set.exerciseSlug)

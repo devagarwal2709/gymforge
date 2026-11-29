@@ -1,4 +1,5 @@
 import { legacyWorkout, workoutComplete } from './workoutPlan.js'
+import { browserDiaryImport } from './mealData.js'
 import { librarySlug } from '../data/workoutExercises.js'
 
 export const read = (k, fallback = null) => {
@@ -74,7 +75,8 @@ export function getBrowserImport() {
   const profile = getProfile()
   const favourites = getFavourites()
   const sessions = getBrowserWorkoutSessions()
-  return profile || favourites.length || sessions.length ? { profile, favourites, sessions } : null
+  const diary = browserDiaryImport()
+  return profile || favourites.length || sessions.length || diary ? { profile, favourites, sessions, diary } : null
 }
 
 export function getStreak(sessions, today = new Date()) {

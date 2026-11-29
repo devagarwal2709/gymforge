@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import MealDiary from '../components/MealDiary.jsx'
 import Layout from '../components/Layout.jsx'
 import { FOODS } from '../data.js'
 import { nutritionStatus } from '../lib/nutrition.js'
@@ -26,6 +27,7 @@ export default function Nutrition() {
             : 'Complete your nutrition profile to see your energy and macro estimates.'}</p>
         </div>
         <Link className="btn-primary" to="/onboarding">Edit profile</Link>
+        <MealDiary />
       </Layout>
     )
   }
@@ -38,6 +40,7 @@ export default function Nutrition() {
         <p className="muted">Estimates from your profile for general fitness. For personal medical guidance, talk with a qualified healthcare professional.</p>
       </div>
 
+      <MealDiary />
       <div className="plan-card">
         <div className="between top">
           <div><div className="mono-label amber-text tight">Daily calorie target</div><div className="big-num">{n.calories.toLocaleString()}</div><div className="muted small">kcal / day</div></div>

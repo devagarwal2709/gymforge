@@ -24,6 +24,32 @@ async function longTail(query, key) {
   } finally { pending.delete(query) }
 }
 
+router.get('/barcode/:code', async (req, res, next) => {
+  try {
+    const code = z.string().regex(/^(?:\d{8}|\d{12,14})$/).parse(req.params.code)
+    let product
+    try {
+      const response = await fetch('https://world.openfoodfacts.org/api/v2/product/' + code + '.json?fields=product_name,nutriments,nutrition_data_per,serving_quantity_unit,product_quantity_unit', {
+        headers: { 'User-Agent': 'GymForge/1.0 (https://github.com/devagarwal2709/gymforge)' }, signal: AbortSignal.timeout(5000),
+      })
+      if (response.status !== 404 && !response.ok) throw new Error()
+      if (response.ok) product = (await response.json()).product
+    } catch {
+      return res.status(503).json({ error: { code: 'UNAVAILABLE', message: 'Packet lookup is unavailable. Try again or enter the label as a custom food.' } })
+    }
+    if (!product?.product_name) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Packet not found. You can add it as a custom food.' } })
+    if ([product.serving_quantity_unit, product.product_quantity_unit, product.nutrition_data_per].some(v => /ml|litre|liter/i.test(v ?? ''))) {
+      return res.status(422).json({ error: { code: 'VOLUME_PORTION', message: 'This packet uses volume. Logging needs a weight in grams.' } })
+    }
+    const values = {}
+    for (const [id, key] of [['1008','energy-kcal'], ['1003','proteins'], ['1005','carbohydrates'], ['1004','fat']]) {
+      const amount = product.nutriments?.[key + '_100g']
+      if (Number.isFinite(amount) && amount >= 0) values[id] = amount
+    }
+    res.json({ food: { name: product.product_name.slice(0, 512), source: 'Open Food Facts', sourceId: code, values } })
+  } catch (err) { next(err) }
+})
+
 router.get('/', async (req, res, next) => {
   try {
     const { q, online } = querySchema.parse(req.query)

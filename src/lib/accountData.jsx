@@ -2,6 +2,7 @@ import { createContext, Fragment, useCallback, useContext, useEffect, useState }
 import { SPLITS } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import { useAuth } from './AuthProvider.jsx'
+import { guestMeals, accountMeals } from './mealData.js'
 import { api } from './api.js'
 import { NUTRITION_FIELDS, nutritionTargets } from './nutrition.js'
 import { fetchExercises } from './library.js'
@@ -105,6 +106,7 @@ function listFavourites(favourites, query) {
 }
 
 const guestData = {
+  ...guestMeals,
   async getPlan(profile, favourites) {
     return profile ? generatePlan(planInputs(profile, favourites)) : null
   },
@@ -157,6 +159,7 @@ const guestData = {
 }
 
 const serverData = {
+  ...accountMeals,
   async getPlan() {
     const result = await api('GET', '/plans/current')
     return result.needsGeneration ? (await api('POST', '/plans/generate')).plan : result.plan
@@ -237,10 +240,14 @@ function AccountData({ children, loading, user }) {
     setError('')
     try {
       const [me, favourites] = await Promise.all([api('GET', '/me'), api('GET', '/exercises/favourites')])
+      let pendingImport = null
+      if (me.canImport) {
+        try { pendingImport = getBrowserImport() } catch { setNotice('Browser data could not be read for import.') }
+      }
       setSnapshot({
         profile: profileView(me.profile),
         favourites: favourites.slugs,
-        pendingImport: me.canImport ? getBrowserImport() : null,
+        pendingImport,
       })
     } catch (err) {
       setError(err.message)
