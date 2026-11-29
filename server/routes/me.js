@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { metricInput } from './body-progress.js'
 import { diaryImport, importDiary } from './meals.js'
 import { prisma } from '../db.js'
 import { nutritionTargets } from '../../src/lib/nutrition.js'
@@ -59,6 +60,7 @@ const importInput = z.discriminatedUnion('action', [
     action: z.literal('import'),
     profile: profileInput.nullable(),
     diary: diaryImport.optional(),
+    metrics: z.array(metricInput).optional(),
     sessions: z.array(importSession),
     favourites: z.array(exerciseSlug).max(2000),
   }),
@@ -68,10 +70,10 @@ const importInput = z.discriminatedUnion('action', [
 const accountSelect = {
   id: true, email: true, createdAt: true, localImportDecidedAt: true,
   profile: { include: { nutritionTarget: true } },
-  _count: { select: { sessions: true, favourites: true, mealLogs: true, mealPresets: true } },
+  _count: { select: { sessions: true, favourites: true, mealLogs: true, mealPresets: true, bodyMetrics: true } },
 }
 const canImport = account => !account.localImportDecidedAt && !account.profile &&
-  account._count.sessions === 0 && account._count.favourites === 0 && account._count.mealLogs === 0 && account._count.mealPresets === 0
+  account._count.sessions === 0 && account._count.favourites === 0 && account._count.mealLogs === 0 && account._count.mealPresets === 0 && account._count.bodyMetrics === 0
 
 router.get('/', wrap(async (req, res) => {
   const account = await prisma.user.findUnique({ where: { id: req.userId }, select: accountSelect })
@@ -93,7 +95,7 @@ router.patch('/', wrap(async (req, res) => {
 async function saveProfile(tx, userId, update, current = null) {
   const { planStartDate, ...fields } = update
   const start = current?.planStartDate ?? planStartDate ?? (current?.createdAt ?? new Date()).toISOString().slice(0, 10)
-  const data = { ...fields, planStartDate: start }
+  const data = { ...fields, planStartDate: start, adaptiveMaintenance: null }
   const profile = current
     ? await tx.profile.update({ where: { userId }, data })
     : await tx.profile.create({ data: { ...data, userId } })
@@ -111,6 +113,7 @@ async function saveProfile(tx, userId, update, current = null) {
 }
 
 async function importData(tx, userId, data) {
+  if (data.metrics?.length) await tx.bodyMetric.createMany({ data: data.metrics.map(row => ({ ...row, userId })) })
   await importDiary(tx, userId, data.diary)
   const slugs = new Set(data.favourites)
   for (const { sets } of data.sessions) {

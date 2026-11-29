@@ -33,6 +33,7 @@ model Exercise {
 }
 
 model User {
+  bodyMetrics BodyMetric[]
   mealPlans MealPlan[]
   mealLogs MealLog[]
   mealPresets MealPreset[]
@@ -84,6 +85,7 @@ model PasswordReset {
 }
 
 model Profile {
+  adaptiveMaintenance Int? @map("adaptive_maintenance")
   id              String           @id @default(cuid())
   userId          String           @unique
   goal            String
@@ -360,4 +362,16 @@ model MealPlanItem {
   plan MealPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
   @@id([planId, day, slot])
   @@map("meal_plan_items")
+}
+
+model BodyMetric {
+  userId String @map("user_id")
+  date String
+  weightKg Float? @map("weight_kg")
+  waistCm Float? @map("waist_cm")
+  bodyFatPct Float? @map("body_fat_pct")
+  intakeComplete Boolean @default(false) @map("intake_complete")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, date])
+  @@map("body_metrics")
 }

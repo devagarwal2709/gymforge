@@ -1,4 +1,5 @@
 import { legacyWorkout, workoutComplete } from './workoutPlan.js'
+import { browserMetrics } from './bodyData.js'
 import { browserDiaryImport } from './mealData.js'
 import { librarySlug } from '../data/workoutExercises.js'
 
@@ -76,7 +77,8 @@ export function getBrowserImport() {
   const favourites = getFavourites()
   const sessions = getBrowserWorkoutSessions()
   const diary = browserDiaryImport()
-  return profile || favourites.length || sessions.length || diary ? { profile, favourites, sessions, diary } : null
+  const metrics = browserMetrics()
+  return profile || favourites.length || sessions.length || diary || metrics.length ? { profile, favourites, sessions, diary, metrics } : null
 }
 
 export function getStreak(sessions, today = new Date()) {

@@ -28,6 +28,7 @@ export default function Nutrition() {
             : 'Complete your nutrition profile to see your energy and macro estimates.'}</p>
         </div>
         <Link className="btn-primary" to="/onboarding">Edit profile</Link>
+        <Link className="btn-ghost" to="/body-progress">Body progress</Link>
         <MealDiary />
       </Layout>
     )
@@ -41,6 +42,7 @@ export default function Nutrition() {
         <p className="muted">Estimates from your profile for general fitness. For personal medical guidance, talk with a qualified healthcare professional.</p>
       </div>
 
+      <Link className="btn-ghost" to="/body-progress">Body progress</Link>
       <DietPlan />
       <MealDiary />
       <div className="plan-card">
@@ -48,7 +50,7 @@ export default function Nutrition() {
           <div><div className="mono-label amber-text tight">Daily calorie target</div><div className="big-num">{n.calories.toLocaleString()}</div><div className="muted small">kcal / day</div></div>
           <div className="card calc">
             <div className="mono-label tight">{n.formula}</div>
-            <p className="muted small">Resting energy {n.bmr.toLocaleString()} kcal × {n.activityFactor} activity factor. Estimated maintenance is {n.tdee.toLocaleString()} kcal/day.</p>
+            <p className="muted small">{p.adaptiveMaintenance ? 'Your weight trend and logged intake adjusted this estimate.' : `Resting energy ${n.bmr.toLocaleString()} kcal × ${n.activityFactor} activity factor.`} Estimated maintenance is {n.tdee.toLocaleString()} kcal/day.</p>
           </div>
         </div>
         <p className="muted para">{n.floorApplied ? 'GymForge applied its adult calorie minimum.' : 'GymForge adjusts estimated maintenance based on your goal.'}</p>

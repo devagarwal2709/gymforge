@@ -31,7 +31,7 @@ export function nutritionTargets(profile) {
   if (nutritionStatus(profile) !== 'ready') return null
   const activityFactor = ACTIVITY[profile.activity][1]
   const estimate = estimateBmr(profile)
-  const maintenance = estimate * activityFactor
+  const maintenance = profile.adaptiveMaintenance ?? estimate * activityFactor
   const adjustment = { lose_fat: -.15, build_muscle: .075, get_stronger: 0 }[profile.goal] ?? 0
   // Lower ends of the NHLBI adult weight-loss ranges, used as product minimums.
   // https://pmc.ncbi.nlm.nih.gov/articles/PMC5819889/

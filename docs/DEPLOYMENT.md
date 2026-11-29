@@ -122,3 +122,13 @@ git push origin main
 ```
 
 Once Vercel is ready, open Nutrition with a complete eligible profile, choose **Build my meal plan**, select a day and expand a meal to see ingredient weights. Reload to check persistence. This checkpoint uses the existing nutrition targets and has no external service or seed step.
+
+## Checkpoint 17 body progress
+
+From the project folder run the migration-only command below. When prompted, copy the direct Neon connection string with pooling off and press Enter.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\deploy-foods.ps1 -MigrationOnly
+```
+
+After Prisma reports success, run `git push origin main`. Once Vercel shows Ready, open Nutrition → Body progress. Save a measurement, select another date, then return to check the saved value and chart. The review uses completed days, with complete food diaries confirmed on the Body progress form. A new diary will show how much history it needs. Applying a suggestion updates Nutrition and the targets for meal planning.

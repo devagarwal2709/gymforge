@@ -10,6 +10,7 @@ import Auth from './pages/Auth.jsx'
 import Exercises from './pages/Exercises.jsx'
 import Coach from './pages/Coach.jsx'
 
+const BodyProgress = lazy(() => import('./pages/BodyProgress.jsx'))
 const History = lazy(() => import('./pages/History.jsx'))
 
 // Scroll to top on every page change
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/plan" element={<Plan />} />
+          <Route path="/body-progress" element={<Suspense fallback={<p role="status">Loading progress…</p>}><BodyProgress /></Suspense>} />
           <Route path="/history" element={<Suspense fallback={<p role="status">Loading history…</p>}><History /></Suspense>} />
           <Route path="/workout" element={<Workout />} />
           <Route path="/exercises" element={<Exercises />} />

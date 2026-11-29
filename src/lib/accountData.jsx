@@ -3,6 +3,7 @@ import { SPLITS } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import { useAuth } from './AuthProvider.jsx'
 import { applyMealSwap, dietInputs, generateDiet, weekStart } from './dietPlan.js'
+import { guestBody } from './bodyData.js'
 import { guestMeals, accountMeals } from './mealData.js'
 import { api } from './api.js'
 import { NUTRITION_FIELDS, nutritionTargets } from './nutrition.js'
@@ -81,7 +82,7 @@ function profileView(profile) {
   if (!profile) return null
   const { goal, experience, days, equipment, unit, bodyweightKg, injuries } = profile
   return {
-    ...nutritionFields(profile),
+    ...nutritionFields(profile), adaptiveMaintenance: profile.adaptiveMaintenance,
     goal, experience, days, equipment, unit, bodyweightKg, injuries,
     bodyweight: unit === 'lbs' ? Number((bodyweightKg * 2.205).toFixed(2)) : bodyweightKg,
     split: SPLITS[days].name,
@@ -108,6 +109,7 @@ function listFavourites(favourites, query) {
 
 const guestData = {
   ...guestMeals,
+  ...guestBody,
   async swapMeal(_profile, date, change) {
     const update = () => {
       const plan = read('gf_diet_plan')
@@ -170,7 +172,8 @@ const guestData = {
   async sessionRange(from, to) { return getBrowserWorkoutSessions().filter(s => s.date >= from && s.date <= to) },
   async history() { return getBrowserHistory() },
   async saveProfile(profile) {
-    const saved = { ...profile, nutrition: nutritionTargets(profile) }
+    const updated = { ...profile, adaptiveMaintenance: null }
+    const saved = { ...updated, nutrition: nutritionTargets(updated) }
     write('gf_profile', saved)
     return saved
   },
@@ -183,6 +186,9 @@ const guestData = {
 
 const serverData = {
   ...accountMeals,
+  progress: today => api('GET', '/body-progress?today=' + today),
+  saveMetric: row => api('PUT', '/body-progress', row),
+  changeTarget: (today, reset) => api('POST', '/body-progress/target', { today, reset }),
   async swapMeal(_profile, date, change) {
     return (await api('POST', '/diet-plans/swap', { ...change, date })).plan
   },
@@ -293,6 +299,12 @@ function AccountData({ children, loading, user }) {
     setSnapshot(current => ({ ...current, profile: saved, pendingImport: null }))
   }
 
+  async function changeTarget(today, reset) {
+    await data.changeTarget(today, reset)
+    if (user) await reload()
+    else setSnapshot(current => ({ ...current, profile: guestProfile() }))
+  }
+
   async function saveFavourite(id, saved) {
     const slug = librarySlug(id)
     await data.saveFavourite(slug, saved)
@@ -330,7 +342,7 @@ function AccountData({ children, loading, user }) {
   return (
     <AccountDataContext.Provider value={{
       data, ready: snapshot !== null, profile: snapshot?.profile, favourites: snapshot?.favourites,
-      error, reload, saveProfile, saveFavourite, notice, pendingImport: Boolean(snapshot?.pendingImport),
+      error, reload, changeTarget, saveProfile, saveFavourite, notice, pendingImport: Boolean(snapshot?.pendingImport),
       decideImport, importBusy, importError,
     }}>
       <Fragment key={revision}>{children}</Fragment>

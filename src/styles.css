@@ -669,3 +669,7 @@ body:has(.modal[open]) { overflow: hidden; }
 .diet-swap { display: grid; gap: 8px; margin: 12px 0; }
 .diet-swap select { min-width: 0; max-width: 100%; }
 .diet-shopping { border-top: 1px solid var(--border); padding-top: 8px; }
+
+/* checkpoint 17: body measurements */
+.meal-diary label.body-check { display: flex; align-items: center; gap: 8px; }
+.body-check input[type="checkbox"] { width: auto; }

@@ -5,7 +5,7 @@ Read this first. Longer material lives in two files you must also use:
 - `docs/PROGRESS.md` — current status, known gaps, decisions made, and the backlog of the owner's custom requests.
 
 Keep all three files accurate. When you finish a checkpoint, update `docs/PROGRESS.md`.
-Last updated: Nov 2026, after checkpoint 16 implementation.
+Last updated: Nov 2026, after checkpoint 17 implementation.
 
 ---
 
@@ -171,7 +171,7 @@ Streak = consecutive local days whose session has every working set in its saved
 
 ## 10. Status snapshot
 
-GymForge is running on Vercel with Neon and Brevo. Checkpoint 10 is live per the owner. The owner reported checkpoint 12 complete. Checkpoint 13 meal logging requires the diary migration. Checkpoint 14 adds daily micronutrients. Checkpoint 15 weekly meal plans require the diet-plan migration. Checkpoint 16 meal swaps and shopping lists use those same tables.
+GymForge is running on Vercel with Neon and Brevo. Checkpoint 10 is live per the owner. The owner reported checkpoint 12 complete. Checkpoint 13 meal logging requires the diary migration. Checkpoint 14 adds daily micronutrients. Checkpoint 15 weekly meal plans require the diet-plan migration. Checkpoint 16 uses the same tables. Checkpoint 17 adds body metrics and optional adaptive nutrition targets, with its own migration.
 Details, known gaps and backlog: `docs/PROGRESS.md`. Spec for every checkpoint: `docs/TRD.md` part B.
 
 ## 11. Definition of done for every checkpoint
