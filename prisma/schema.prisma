@@ -33,6 +33,9 @@ model Exercise {
 }
 
 model User {
+  behaviourEvents BehaviourEvent[]
+  reminderSettings ReminderSettings?
+  notifications Notification[]
   bodyMetrics BodyMetric[]
   mealPlans MealPlan[]
   mealLogs MealLog[]
@@ -374,4 +377,35 @@ model BodyMetric {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([userId, date])
   @@map("body_metrics")
+}
+
+model BehaviourEvent {
+  id Int @id @default(autoincrement())
+  userId String @map("user_id")
+  type String
+  key String
+  payload Json
+  occurredAt DateTime @default(now()) @map("occurred_at")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId,type,key])
+  @@map("events")
+}
+
+model ReminderSettings {
+  userId String @id @map("user_id")
+  zone String
+  minute Int
+  weekdays Int[]
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("reminder_settings")
+}
+
+model Notification {
+  userId String @map("user_id")
+  date String
+  minute Int
+  dismissed Boolean @default(false)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId,date])
+  @@map("notifications")
 }

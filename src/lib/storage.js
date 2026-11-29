@@ -78,7 +78,10 @@ export function getBrowserImport() {
   const sessions = getBrowserWorkoutSessions()
   const diary = browserDiaryImport()
   const metrics = browserMetrics()
-  return profile || favourites.length || sessions.length || diary || metrics.length ? { profile, favourites, sessions, diary, metrics } : null
+  const coaching = { freezes: read('gf_freezes', []), schedules: read('gf_training_schedules', []),
+    reminders: read('gf_reminders', false), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }
+  return profile || favourites.length || sessions.length || diary || metrics.length || coaching.freezes.length || coaching.reminders
+    ? { profile, favourites, sessions, diary, metrics, coaching } : null
 }
 
 export function getStreak(sessions, today = new Date()) {

@@ -3,6 +3,7 @@ import { SPLITS } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import { useAuth } from './AuthProvider.jsx'
 import { applyMealSwap, dietInputs, generateDiet, weekStart } from './dietPlan.js'
+import { guestBehaviour, rememberSchedule } from './guestBehaviour.js'
 import { guestBody } from './bodyData.js'
 import { guestMeals, accountMeals } from './mealData.js'
 import { api } from './api.js'
@@ -12,7 +13,7 @@ import { generatePlan, legacyWorkout, planInputs, scheduledWorkout } from './wor
 import { adjustWorkout } from './workoutAdjustments.js'
 import { progressWindow, workoutProgress } from './workoutProgress.js'
 import {
-  browserEntry, getBrowserHistory, getBrowserImport, getBrowserWorkoutSessions, getFavourites, getProfile, read, sessionKey, write,
+  browserEntry, dateKey, getBrowserHistory, getBrowserImport, getBrowserWorkoutSessions, getFavourites, getProfile, read, sessionKey, write,
 } from './storage.js'
 
 const AccountDataContext = createContext(null)
@@ -63,7 +64,7 @@ function currentGuestWorkout(date, session) {
 
 function saveGuestWorkout(date, session) {
   const { prescription, entries, skipped, adjustmentVersion } = session
-  write(sessionKey(date), { prescription, entries, skipped, adjustmentVersion })
+  write(sessionKey(date), { prescription, entries, skipped, adjustmentVersion, startedAt: read(sessionKey(date))?.startedAt ?? new Date().toISOString() })
   return session
 }
 
@@ -110,6 +111,7 @@ function listFavourites(favourites, query) {
 const guestData = {
   ...guestMeals,
   ...guestBody,
+  ...guestBehaviour,
   async swapMeal(_profile, date, change) {
     const update = () => {
       const plan = read('gf_diet_plan')
@@ -133,7 +135,9 @@ const guestData = {
     return plan
   },
   async getPlan(profile, favourites) {
-    return profile ? generatePlan(planInputs(profile, favourites)) : null
+    const plan = profile ? generatePlan(planInputs(profile, favourites)) : null
+    rememberSchedule(plan)
+    return plan
   },
   async loadWorkout(date, profile, favourites) {
     const saved = read(sessionKey(date))
@@ -186,6 +190,8 @@ const guestData = {
 
 const serverData = {
   ...accountMeals,
+  coaching: (today, zone) => api('GET', '/behaviour?' + new URLSearchParams({ today, zone })),
+  coachAction: (today, zone, _plan, action, date) => api('POST', '/behaviour', { today, zone, action, date }),
   progress: today => api('GET', '/body-progress?today=' + today),
   saveMetric: row => api('PUT', '/body-progress', row),
   changeTarget: (today, reset) => api('POST', '/body-progress/target', { today, reset }),
@@ -198,7 +204,7 @@ const serverData = {
   },
   async getPlan() {
     const result = await api('GET', '/plans/current')
-    return result.needsGeneration ? (await api('POST', '/plans/generate')).plan : result.plan
+    return result.needsGeneration ? (await api('POST', '/plans/generate', { date: dateKey() })).plan : result.plan
   },
   async loadWorkout(date) {
     const { sessions } = await api('GET', `/sessions?from=${date}&to=${date}`)

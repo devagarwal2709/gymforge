@@ -4,6 +4,7 @@ import { appOrigin, checkProductionConfig } from './reset-email.js'
 import { z } from 'zod'
 import { prisma } from './db.js'
 import cookieParser from 'cookie-parser'
+import behaviour from './routes/behaviour.js'
 import bodyProgress from './routes/body-progress.js'
 import dietPlans from './routes/diet-plans.js'
 import meals from './routes/meals.js'
@@ -54,6 +55,7 @@ export function createApp({ serveFrontend = false } = {}) {
   app.use('/api/v1/sessions', sessions)
   app.use('/api/v1/coach', coach)
   app.use('/api/v1/plans', plans)
+  app.use('/api/v1/behaviour', behaviour)
   app.use('/api/v1/body-progress', bodyProgress)
   app.use('/api/v1/diet-plans', dietPlans)
 

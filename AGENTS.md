@@ -5,7 +5,7 @@ Read this first. Longer material lives in two files you must also use:
 - `docs/PROGRESS.md` — current status, known gaps, decisions made, and the backlog of the owner's custom requests.
 
 Keep all three files accurate. When you finish a checkpoint, update `docs/PROGRESS.md`.
-Last updated: Nov 2026, after checkpoint 17 implementation.
+Last updated: Nov 2026, after checkpoint 18 implementation.
 
 ---
 
@@ -167,11 +167,11 @@ Guests use localStorage. Signed-in users use the server. An eligible empty accou
 - `gf_favorites` → array of library slugs. Map old workout IDs to library slugs when reading or importing. New saves use library slugs, and the next guest favourites edit writes the normalised list.
 
 Account data lives in `profiles`, `workout_sessions`, `session_sets`, and `user_favourites`. Sets record actual reps and optional weight in kilograms. Reseeding preserves exercise IDs for slugs still in the dataset. When a slug is removed, the set log keeps the slug and its recorded values.
-Streak = consecutive local days whose session has every working set in its saved prescription done. A skipped session does not count. Older sessions use the original workout. Account plans live in `workout_plans`, `plan_days` and `plan_day_exercises`. Guests generate from their saved browser profile using the same rules.
+The Plan streak counts consecutive completed scheduled sessions. Rest days preserve it. One freeze per Monday–Sunday week bridges a missed day without adding a completion. Older sessions use the original workout. Account plans live in `workout_plans`, `plan_days` and `plan_day_exercises`. Guests generate from their saved browser profile using the same rules.
 
 ## 10. Status snapshot
 
-GymForge is running on Vercel with Neon and Brevo. Checkpoint 10 is live per the owner. The owner reported checkpoint 12 complete. Checkpoint 13 meal logging requires the diary migration. Checkpoint 14 adds daily micronutrients. Checkpoint 15 weekly meal plans require the diet-plan migration. Checkpoint 16 uses the same tables. Checkpoint 17 adds body metrics and optional adaptive nutrition targets, with its own migration.
+GymForge is running on Vercel with Neon and Brevo. Checkpoint 10 is live per the owner. The owner reported checkpoint 12 complete. Checkpoint 13 meal logging requires the diary migration. Checkpoint 14 adds daily micronutrients. Checkpoint 15 weekly meal plans require the diet-plan migration. Checkpoint 16 uses the same tables. Checkpoint 17 adds body metrics and optional adaptive nutrition targets, with its own migration. Checkpoint 18 training check-ins use events, reminder settings and notifications.
 Details, known gaps and backlog: `docs/PROGRESS.md`. Spec for every checkpoint: `docs/TRD.md` part B.
 
 ## 11. Definition of done for every checkpoint

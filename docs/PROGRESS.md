@@ -1,6 +1,6 @@
 # GymForge — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 17.
+Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 18.
 
 ## Checkpoint status
 
@@ -23,7 +23,7 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 | 15 | Custom diet plans (veg / non-veg / allergies) | Implemented and verified locally. Production migration and deployment pending. |
 | 16 | Meal swaps and shopping list | Implemented and verified locally. Vercel deployment pending. |
 | 17 | Body progress tracking + adaptive calorie targets | Implemented and tested locally. Production migration and deployment pending. |
-| 18 | Behavioural coaching (adherence, reminders, weekly review) | todo |
+| 18 | Behavioural coaching (adherence, reminders, weekly review) | Implemented and tested locally. Production migration and deployment pending. |
 | 19 | AI coach (full) | todo |
 | 20 | Security, monitoring, backups, offline logging | todo |
 
@@ -98,6 +98,14 @@ account import checks are pending.
 - New signed-in plans use `workout_plans`, `plan_days`, `plan_day_exercises` and `exercise_alternatives`. Each started session stores its exact exercise list and set targets. Legacy workouts and guest imports still work. Rest days offer read-only previews.
 - Plans use general healthy-adult training principles and simple starter ranges. [ACSM 2026 resistance training position stand](https://pubmed.ncbi.nlm.nih.gov/41843416/)
 - Verified the build, automated checks, plan generation and session logging with disposable PostgreSQL, and the guest flows and responsive layout in Chromium.
+
+### Checkpoint 18 training check-in
+
+Plan shows rolling 14-day adherence, a training-session streak and a review of the previous Monday–Sunday week. Rest days and an unfinished current day do not count as misses. One freeze per calendar week can bridge a missed session without adding a completion. Before schedule snapshots are available, historical adherence uses the earliest known schedule and saved sessions.
+
+After two consecutive missed scheduled workouts, the next available training day offers an easy return: warm-up if prescribed, then one set of up to two planned lifts. The saved workout opens in the usual logger. Three comparable sessions with an identical best weight and reps trigger a lift check-in.
+
+Account activity is recorded transactionally in events without copying free-text notes or measurement values. Opt-in reminders appear on Plan. Recent workout start times determine the usual local time after three sessions. Vercel runs one daily scheduler in place of a continuously running Node cron process, with on-open catch-up. Production scheduler requires CRON_SECRET. Guests use browser data. Device push and email delivery are outside this checkpoint.
 
 ### Checkpoint 17 body progress and adaptive targets
 

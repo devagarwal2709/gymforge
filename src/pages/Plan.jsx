@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { DAYS } from '../data.js'
-import { getStreak, dateKey } from '../lib/storage.js'
+import TrainingReview from '../components/TrainingReview.jsx'
 import { planWeek, nutritionStatus } from '../lib/nutrition.js'
 import { useAccountData } from '../lib/accountData.jsx'
 import { dayIndex, equipmentLabel } from '../lib/workoutPlan.js'
@@ -44,16 +44,10 @@ export default function Plan() {
     }}>Try again</button></p> : <p className="muted">Building your plan…</p>}</Layout>
   const n = p.nutrition
   const week = planWeek(p.planStartDate, today)
-  const current = new Date(today + 'T12:00:00')
-  const { streak, done, todayDone } = getStreak(history ?? [], current)
+  const todayDone = history?.some(s => s.date === today && s.completed)
   const todaySkipped = history?.some(session => session.date === today && session.skipped)
   const todayIdx = dayIndex(today)
-  const last7 = Array.from({ length: 7 }, (_, i) => { const d = new Date(current); d.setDate(d.getDate() - (6 - i)); return dateKey(d) })
   const sessions = plan.days.filter(day => day.exercises.length)
-
-  const streakIcon = streak === 0 ? '💪' : streak >= 7 ? '🔥' : '⚡'
-  const streakSub = todaySkipped ? 'Today’s workout was skipped.' : streak === 0
-    ? "Complete today's workout to start your streak" : todayDone ? 'Trained today — keep it going' : 'Train today to keep your streak alive'
 
   return (
     <Layout right={<Link to="/onboarding" className="nav-link">Edit answers <span aria-hidden="true">↗</span></Link>}>
@@ -70,16 +64,7 @@ export default function Plan() {
       {historyError && <p className="error" role="alert">
         {historyError} <button className="amber-link" onClick={() => { setHistoryError(''); setRetry(value => value + 1) }}>Try again</button>
       </p>}
-      {!history && !historyError && <p className="muted">Loading your streak…</p>}
-      {history && <div className={'streak-card' + (streak >= 7 ? ' fire' : '')}>
-        <div className="streak-icon" aria-hidden="true">{streakIcon}</div>
-        <div className="grow">
-          <div className="mono-label tight">Current streak</div>
-          <div className="streak-num">{streak} {streak === 1 ? 'day' : 'days'}</div>
-          <div className="muted small">{streakSub}</div>
-        </div>
-        <div className="streak-dots">{last7.map(d => <span key={d} className={done.has(d) ? (d === today ? 'today' : 'done') : ''} />)}</div>
-      </div>}
+      <TrainingReview key={today} today={today} plan={plan} />
 
       <div className="plan-card">
         <div className="between">

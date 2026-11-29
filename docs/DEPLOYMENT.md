@@ -132,3 +132,12 @@ powershell -ExecutionPolicy Bypass -File .\scripts\deploy-foods.ps1 -MigrationOn
 ```
 
 After Prisma reports success, run `git push origin main`. Once Vercel shows Ready, open Nutrition → Body progress. Save a measurement, select another date, then return to check the saved value and chart. The review uses completed days, with complete food diaries confirmed on the Body progress form. A new diary will show how much history it needs. Applying a suggestion updates Nutrition and the targets for meal planning.
+
+## Checkpoint 18 training check-ins
+
+1. Run `powershell -ExecutionPolicy Bypass -File .\scripts\deploy-foods.ps1 -MigrationOnly` in the project terminal. At the prompt, copy the direct Neon URL with pooling off and press Enter.
+2. Generate a scheduler secret into the Windows clipboard with `node -p "require('crypto').randomBytes(32).toString('hex')" | Set-Clipboard`. In Vercel → GymForge → Settings → Environment Variables add `CRON_SECRET` for Production and paste the clipboard value. Save it before the next deploy.
+3. Run `git push origin main`. When Vercel shows Ready, open Plan → Training check-in. Enable reminders and check the displayed local time. Check the daily invocation in the Vercel cron logs. Plan also checks for a due reminder when opened.
+4. To verify recovery on an eligible account, open Plan on a scheduled training day after two missed sessions. Choose Start easy return, finish the shortened workout and revisit Plan to check adherence.
+
+The daily cron prepares in-app notifications. Reminders are visible on Plan at or after the user's training time. [Vercel cron authentication](https://vercel.com/docs/cron-jobs/manage-cron-jobs)

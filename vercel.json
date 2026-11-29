@@ -3,6 +3,7 @@
   "framework": "vite",
   "buildCommand": "npx prisma generate && npm run build",
   "outputDirectory": "dist",
+  "crons": [{ "path": "/api/v1/behaviour/schedule", "schedule": "0 0 * * *" }],
   "rewrites": [
     { "source": "/api/v1/:__gymforge_path(.*)", "destination": "/api/index" }
   ]

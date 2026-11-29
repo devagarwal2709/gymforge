@@ -304,7 +304,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
       <header className="workout-heading">
         <p className="eyebrow">{weekday} · Week {planWeek(profile?.planStartDate, date)}</p>
         <h1>{prescription.name}</h1>
-        <p className="muted">{main.length} exercises · {totalSets} working sets{prescription.shortened && ' · Shortened'}</p>
+        <p className="muted">{main.length} exercises · {totalSets} working sets{prescription.recovery ? ' · Keep the effort easy' : prescription.shortened && ' · Shortened'}</p>
         {doneCount < main.length && <div className="btn-row workout-actions">
           {canShorten && <button type="button" className="btn-ghost sm" disabled={saving}
             onClick={() => openAdjustment({ type: 'shorten' })}>Shorten workout</button>}
@@ -349,7 +349,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
           return <div key={ex.id} className="contents">
             {i > 0 && <div className="rest-row"><span>Rest</span><i /><span>{main[i - 1].restSeconds}s</span></div>}
             <Card ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} onEdit={editSet} saving={saving}
-              progress={progress?.[ex.id]} onSwap={options.length ? () => openAdjustment({ type: 'swap', from: ex.id, options }) : null} />
+              progress={prescription.recovery ? null : progress?.[ex.id]} onSwap={options.length ? () => openAdjustment({ type: 'swap', from: ex.id, options }) : null} />
           </div>
         })}
       </div>
