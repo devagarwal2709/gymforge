@@ -1,6 +1,6 @@
 # GymForge — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 13.
+Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 14.
 
 ## Checkpoint status
 
@@ -19,7 +19,7 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 | 11 | Workout history and charts | Implemented locally. Production deployment pending. |
 | 12 | Food database (USDA + curated Indian foods) | Owner reported deployment complete. |
 | 13 | Food search and meal logging | Implemented and tested locally. Production migration and deployment pending. |
-| 14 | Daily nutrient breakdown (micronutrients) | todo |
+| 14 | Daily nutrient breakdown (micronutrients) | Implemented locally. Vercel deployment pending. |
 | 15 | Custom diet plans (veg / non-veg / allergies) | todo |
 | 16 | Meal swaps and shopping list | todo |
 | 17 | Body progress tracking + adaptive calorie targets | todo |
@@ -98,6 +98,10 @@ account import checks are pending.
 - New signed-in plans use `workout_plans`, `plan_days`, `plan_day_exercises` and `exercise_alternatives`. Each started session stores its exact exercise list and set targets. Legacy workouts and guest imports still work. Rest days offer read-only previews.
 - Plans use general healthy-adult training principles and simple starter ranges. [ACSM 2026 resistance training position stand](https://pubmed.ncbi.nlm.nih.gov/41843416/)
 - Verified the build, automated checks, plan generation and session logging with disposable PostgreSQL, and the guest flows and responsive layout in Chromium.
+
+### Checkpoint 14 daily nutrients
+
+The diary shows nine vitamins and minerals for the selected date using saved quantities and FDC nutrient IDs. Percentages use general U.S. FDA food-label Daily Values. Restricted profiles see logged amounts alone. Partial totals show coverage, measured zero stays zero, and missing values display as unknown. Existing diary entries work without a migration or food import.
 
 ### Checkpoint 13 meal diary
 

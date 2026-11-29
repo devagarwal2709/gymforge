@@ -650,3 +650,10 @@ body:has(.modal[open]) { overflow: hidden; }
 .meal-line { display: flex; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
 .meal-diary summary { padding: 8px 0; cursor: pointer; }
 @media (min-width: 600px) { .meal-totals { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+
+/* checkpoint 14: daily nutrient breakdown */
+.daily-nutrients summary { font-weight: 700; }
+.daily-nutrients table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.daily-nutrients th, .daily-nutrients td { padding: 9px 4px; text-align: right; vertical-align: top; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.daily-nutrients th:first-child { text-align: left; }
+.daily-nutrients td small { display: block; color: var(--text-2); }

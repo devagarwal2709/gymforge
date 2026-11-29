@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import DailyNutrients from './DailyNutrients.jsx'
 import BarcodeFood from './BarcodeFood.jsx'
 import { api } from '../lib/api.js'
 import { useAccountData } from '../lib/accountData.jsx'
@@ -120,6 +121,7 @@ function Day({ date }) {
     <div className="meal-totals">{totals.map(({ total, missing }, i) => <div key={i}><small>{macros[i].label}</small>
       <strong>{diary.entries.length && missing === diary.entries.length ? '—' : +total.toFixed(1)} {macros[i].unit}</strong>
       {missing > 0 && <small>{missing} {missing === 1 ? 'item' : 'items'} missing data</small>}</div>)}</div>
+    <DailyNutrients entries={diary.entries} />
     <div className="card meal-fields"><label>Log to<select value={type} disabled={busy} onChange={e => setType(e.target.value)}>
       {mealTypes.map(m => <option key={m}>{m}</option>)}</select></label>
       <FoodPicker custom={diary.presets.filter(p => p.kind === 'food')} add={add} busy={busy} />
