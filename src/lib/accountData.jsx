@@ -2,7 +2,7 @@ import { createContext, Fragment, useCallback, useContext, useEffect, useState }
 import { SPLITS } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import { useAuth } from './AuthProvider.jsx'
-import { dietInputs, generateDiet, weekStart } from './dietPlan.js'
+import { applyMealSwap, dietInputs, generateDiet, weekStart } from './dietPlan.js'
 import { guestMeals, accountMeals } from './mealData.js'
 import { api } from './api.js'
 import { NUTRITION_FIELDS, nutritionTargets } from './nutrition.js'
@@ -108,6 +108,18 @@ function listFavourites(favourites, query) {
 
 const guestData = {
   ...guestMeals,
+  async swapMeal(_profile, date, change) {
+    const update = () => {
+      const plan = read('gf_diet_plan')
+      if (!plan || plan.week !== weekStart(date) || JSON.stringify(plan.inputs) !== JSON.stringify(dietInputs(getProfile()))) {
+        throw new Error('Your plan changed. Reload the meal plan.')
+      }
+      const updated = applyMealSwap(plan, change)
+      localStorage.setItem('gf_diet_plan', JSON.stringify(updated))
+      return updated
+    }
+    return navigator.locks ? navigator.locks.request('gf_diet_plan', update) : update()
+  },
   async dietPlan(profile, date, save) {
     const inputs = dietInputs(profile)
     const week = weekStart(date)
@@ -171,6 +183,9 @@ const guestData = {
 
 const serverData = {
   ...accountMeals,
+  async swapMeal(_profile, date, change) {
+    return (await api('POST', '/diet-plans/swap', { ...change, date })).plan
+  },
   async dietPlan(_profile, date, save) {
     const result = save ? await api('POST', '/diet-plans/generate', { date }) : await api('GET', '/diet-plans/current?date=' + date)
     return result.plan

@@ -73,14 +73,26 @@ function portions(recipe, calories, protein) {
   return best
 }
 
-export function generateDiet(inputs, week) {
+function allowedRecipes(inputs) {
   const excluded = new Set([...diets[inputs.diet], ...inputs.allergies])
-  const allowed = recipes.filter(([, , main, side, fixed]) =>
+  return recipes.filter(([, , main, side, fixed]) =>
     [main, side, ...Object.keys(fixed)].every(id => ingredients[id].tags.every(tag => !excluded.has(tag))))
+}
+
+function meetsTargets(inputs, calories, protein) {
+  return calories >= Math.max(inputs.floor, inputs.calories * .95) && calories <= inputs.calories * 1.05 &&
+    protein >= inputs.protein * .9 && protein <= inputs.protein * 1.1
+}
+
+function savedMeal({ name, calories, protein, ingredients }) {
+  return { name, calories: +calories.toFixed(6), protein: +protein.toFixed(6), ingredients }
+}
+
+export function generateDiet(inputs, week) {
+  const allowed = allowedRecipes(inputs)
   const count = inputs.meals
   const candidates = allowed.map(r => portions(r, Math.max(inputs.calories, inputs.floor * 1.012) / count, inputs.protein / count))
-  const within = (cal, prot) => Math.abs(cal / inputs.calories - 1) <= .05 &&
-    cal >= inputs.floor && Math.abs(prot / inputs.protein - 1) <= .1
+  const within = (cal, prot) => meetsTargets(inputs, cal, prot)
   const offset = candidates.length ? Math.floor(Date.parse(week) / 86400000) % candidates.length : 0
   const ordered = [...candidates.slice(offset), ...candidates.slice(0, offset)]
   // A higher-protein meal can balance a lower-protein meal on the same day.
@@ -118,7 +130,41 @@ export function generateDiet(inputs, week) {
       meals[slot] = best
       frequency.set(best.name, (frequency.get(best.name) ?? 0) + 1)
     }
-    schedule.push(meals.map(({ name, calories, protein, ingredients }) => ({ name, calories: +calories.toFixed(6), protein: +protein.toFixed(6), ingredients })))
+    schedule.push(meals.map(savedMeal))
   }
   return { week, inputs, days: schedule }
+}
+
+export function mealAlternatives(plan, day, slot) {
+  const meals = plan.days[day]
+  if (!meals?.[slot]) return []
+  const others = meals.filter((_, i) => i !== slot)
+  const calories = others.reduce((n, m) => n + m.calories, 0)
+  const protein = others.reduce((n, m) => n + m.protein, 0)
+  const { inputs } = plan
+  const options = []
+  for (const recipe of allowedRecipes(inputs)) {
+    if (recipe[0] === meals[slot].name) continue
+    const candidate = savedMeal(portions(recipe, Math.max(1, inputs.calories - calories), Math.max(1, inputs.protein - protein)))
+    if (meetsTargets(inputs, calories + candidate.calories, protein + candidate.protein)) options.push(candidate)
+  }
+  return options
+}
+
+export function applyMealSwap(plan, { day, slot, from, to }) {
+  const current = plan?.days[day]?.[slot]
+  if (!current) throw new Error('Your plan changed. Reload the meal plan.')
+  if (current.name === to) return plan
+  const next = mealAlternatives(plan, day, slot).find(m => m.name === to)
+  if (current.name !== from || !next) throw new Error('That swap is no longer available. Reload the meal plan.')
+  return { ...plan, days: plan.days.map((meals, d) => d === day ? meals.map((m, i) => i === slot ? next : m) : meals) }
+}
+
+export function weeklyShoppingList(plan) {
+  const totals = new Map()
+  for (const meals of plan.days) for (const meal of meals) {
+    for (const [id, grams] of Object.entries(meal.ingredients)) totals.set(id, (totals.get(id) ?? 0) + grams)
+  }
+  return [...totals].map(([id, grams]) => ({ id, name: ingredients[id].name, grams }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 }

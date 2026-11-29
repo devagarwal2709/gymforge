@@ -1,8 +1,9 @@
+import { z } from 'zod'
 import { Router } from 'express'
 import { prisma } from '../db.js'
 import { requireAuth } from '../auth/middleware.js'
 import { accountError, localDate, writeAccount } from '../account-data.js'
-import { dietInputs, generateDiet, weekStart } from '../../src/lib/dietPlan.js'
+import { applyMealSwap, dietInputs, generateDiet, weekStart } from '../../src/lib/dietPlan.js'
 
 const router = Router()
 router.use(requireAuth)
@@ -38,6 +39,27 @@ router.post('/generate', async (req, res, next) => {
   try {
     const week = weekStart(localDate.parse(req.body?.date))
     res.json({ plan: await writeAccount(req.userId, tx => current(tx, req.userId, week, true)) })
+  } catch (err) { next(err) }
+})
+const swapInput = z.object({ date: localDate, day: z.number().int().min(0).max(6), slot: z.number().int().min(0).max(7),
+  from: z.string().min(1).max(120), to: z.string().min(1).max(120) })
+
+router.post('/swap', async (req, res, next) => {
+  try {
+    const change = swapInput.parse(req.body)
+    const userId = req.userId, week = weekStart(change.date)
+    const plan = await writeAccount(userId, async tx => {
+      const stored = await current(tx, userId, week, false)
+      let updated
+      try { updated = applyMealSwap(stored, change) }
+      catch (err) { throw accountError(409, 'PLAN_CHANGED', err.message) }
+      if (updated !== stored) {
+        await tx.mealPlanItem.updateMany({ where: { plan: { userId, week }, day: change.day, slot: change.slot },
+          data: { meal: updated.days[change.day][change.slot] } })
+      }
+      return updated
+    })
+    res.json({ plan })
   } catch (err) { next(err) }
 })
 export default router

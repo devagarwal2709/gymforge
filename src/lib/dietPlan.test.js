@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dietInputs, generateDiet, weekStart } from './dietPlan.js'
+import { applyMealSwap, mealAlternatives, weeklyShoppingList, dietInputs, generateDiet, weekStart } from './dietPlan.js'
 import foods from '../data/dietIngredients.json' with { type: 'json' }
 
 const profile = { age: 28, sex: 'female', heightCm: 165, bodyweightKg: 65, activity: 'moderate',
@@ -34,4 +34,31 @@ describe('weekly meal plans', () => {
   it('anchors a local date to Monday across calendar years', () => {
     expect(weekStart('2027-01-01')).toBe('2026-12-28')
   })
+})
+
+it('checks every offered replacement against the full day and updates the seven-day quantities', () => {
+  const inputs = dietInputs({ ...profile, dietType: 'vegan', allergies: 'mustard' })
+  const plan = generateDiet(inputs, week)
+  let count = 0
+  for (const [day, meals] of plan.days.entries()) for (const [slot, original] of meals.entries()) {
+    for (const candidate of mealAlternatives(plan, day, slot)) {
+      const change = { day, slot, from: original.name, to: candidate.name }
+      const next = applyMealSwap(plan, change)
+      expect(applyMealSwap(next, change)).toBe(next)
+      const kcal = next.days[day].reduce((n, m) => n + m.calories, 0)
+      const protein = next.days[day].reduce((n, m) => n + m.protein, 0)
+      expect(kcal).toBeGreaterThanOrEqual(Math.max(inputs.floor, inputs.calories * .95))
+      expect(kcal).toBeLessThanOrEqual(inputs.calories * 1.05)
+      expect(Math.abs(protein / inputs.protein - 1)).toBeLessThanOrEqual(.1)
+      const tags = Object.keys(candidate.ingredients).flatMap(id => foods[id].tags)
+      expect(tags.some(t => ['mustard', 'milk', 'egg', 'fish', 'chicken'].includes(t))).toBe(false)
+      const expected = new Map(weeklyShoppingList(plan).map(row => [row.id, row.grams]))
+      for (const [id, grams] of Object.entries(original.ingredients)) expected.set(id, expected.get(id) - grams)
+      for (const [id, grams] of Object.entries(candidate.ingredients)) expected.set(id, (expected.get(id) ?? 0) + grams)
+      expect(Object.fromEntries(weeklyShoppingList(next).map(row => [row.id, row.grams]))).toEqual(Object.fromEntries([...expected].filter(([, grams]) => grams)))
+      count++
+    }
+  }
+  expect(count).toBeGreaterThan(0)
+  expect(() => applyMealSwap(plan, { day: 0, slot: 0, from: 'old meal', to: 'unknown' })).toThrow()
 })

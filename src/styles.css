@@ -664,3 +664,8 @@ body:has(.modal[open]) { overflow: hidden; }
 .diet-week select { padding: 9px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 6px; }
 .diet-week summary { cursor: pointer; padding: 8px 0; }
 .diet-week ul { padding-left: 20px; }
+
+/* checkpoint 16: planned meal swaps and shopping list */
+.diet-swap { display: grid; gap: 8px; margin: 12px 0; }
+.diet-swap select { min-width: 0; max-width: 100%; }
+.diet-shopping { border-top: 1px solid var(--border); padding-top: 8px; }
