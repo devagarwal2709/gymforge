@@ -621,3 +621,17 @@ body:has(.modal[open]) { overflow: hidden; }
 .workout-suggestion strong { color: var(--amber); font-size: .85rem; }
 .workout-options { display: grid; gap: 8px; margin-top: 14px; }
 .workout-options .btn-ghost { justify-content: flex-start; text-align: left; white-space: normal; }
+
+/* checkpoint 11: workout history */
+.history-page .card { margin: 16px 0; }
+.history-pager, .history-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.history-pager { justify-content: space-between; }
+.history-filters label { display: grid; gap: 4px; max-width: 100%; }
+.history-filters select { max-width: 100%; padding: 8px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
+.history-bars { list-style: none; padding: 0; margin: 12px 0 20px; }
+.history-bars li { display: grid; grid-template-columns: minmax(90px, 1fr) 2fr auto; align-items: center; gap: 10px; margin: 8px 0; }
+.history-track { height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.history-track i { display: block; height: 100%; background: var(--amber); }
+.history-page summary { cursor: pointer; padding: 12px 0; }
+.history-page details { border-top: 1px solid var(--border); }
+.history-page details ul { padding-left: 20px; }

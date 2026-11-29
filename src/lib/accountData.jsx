@@ -142,6 +142,7 @@ const guestData = {
     const records = sessions.flatMap(session => session.sets.filter(set => set.done && slugs.includes(set.exerciseSlug)))
     return workoutProgress(slugs, sessions.filter(session => session.date >= progressWindow(date)), records, date, profile?.planStartDate)
   },
+  async sessionRange(from, to) { return getBrowserWorkoutSessions().filter(s => s.date >= from && s.date <= to) },
   async history() { return getBrowserHistory() },
   async saveProfile(profile) {
     const saved = { ...profile, nutrition: nutritionTargets(profile) }
@@ -191,6 +192,7 @@ const serverData = {
     const params = new URLSearchParams({ before: date, slugs: slugs.join(',') })
     return (await api('GET', '/sessions/progress?' + params)).progress
   },
+  async sessionRange(from, to) { return (await api('GET', `/sessions?from=${from}&to=${to}`)).sessions },
   async history() {
     const { sessions } = await api('GET', '/sessions?summary=1')
     return sessions

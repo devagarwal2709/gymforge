@@ -1,4 +1,4 @@
-import { Component, useLayoutEffect } from 'react'
+import { Component, lazy, Suspense, useLayoutEffect } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Home from './pages/Home.jsx'
 import Onboarding from './pages/Onboarding.jsx'
@@ -9,6 +9,8 @@ import Nutrition from './pages/Nutrition.jsx'
 import Auth from './pages/Auth.jsx'
 import Exercises from './pages/Exercises.jsx'
 import Coach from './pages/Coach.jsx'
+
+const History = lazy(() => import('./pages/History.jsx'))
 
 // Scroll to top on every page change
 function ScrollTop() {
@@ -50,6 +52,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/plan" element={<Plan />} />
+          <Route path="/history" element={<Suspense fallback={<p role="status">Loading history…</p>}><History /></Suspense>} />
           <Route path="/workout" element={<Workout />} />
           <Route path="/exercises" element={<Exercises />} />
           <Route path="/exercises/:slug" element={<Exercise />} />

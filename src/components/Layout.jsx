@@ -4,7 +4,7 @@ import { useAuth } from '../lib/AuthProvider.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
 import Modal from './Modal.jsx'
 
-const LINKS = [['/plan', 'Plan'], ['/workout', 'Workout'], ['/exercises', 'Exercises'], ['/nutrition', 'Nutrition'], ['/coach', 'Coach']]
+const LINKS = [['/plan', 'Plan'], ['/workout', 'Workout'], ['/history', 'History'], ['/exercises', 'Exercises'], ['/nutrition', 'Nutrition'], ['/coach', 'Coach']]
 
 export default function Layout({ back, backLabel, right, pageClass = '', children }) {
   const { user, logout } = useAuth()

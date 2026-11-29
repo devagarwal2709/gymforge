@@ -1,6 +1,6 @@
 # GymForge — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 10.
+Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 11.
 
 ## Checkpoint status
 
@@ -15,8 +15,8 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 | 7 | Go live (deploy API, DB, frontend; real emails; CI) | Done. Public deployment and Brevo reset email delivery confirmed by the owner. |
 | 8 | AI coach (lite) | Live with training summaries. Optional AI provider activation pending. |
 | 9 | Smart workout generator | Shipped. Live deployment confirmed by the owner. |
-| 10 | Progression, PRs, deloads, mid-session swaps | Implemented and verified locally. Live migration and deployment pending. |
-| 11 | Workout history and charts | todo |
+| 10 | Progression, PRs, deloads, mid-session swaps | Shipped per owner confirmation. |
+| 11 | Workout history and charts | Implemented locally. Production deployment pending. |
 | 12 | Food database (USDA + curated Indian foods) | todo |
 | 13 | Food search and meal logging | todo |
 | 14 | Daily nutrient breakdown (micronutrients) | todo |
@@ -98,6 +98,10 @@ account import checks are pending.
 - New signed-in plans use `workout_plans`, `plan_days`, `plan_day_exercises` and `exercise_alternatives`. Each started session stores its exact exercise list and set targets. Legacy workouts and guest imports still work. Rest days offer read-only previews.
 - Plans use general healthy-adult training principles and simple starter ranges. [ACSM 2026 resistance training position stand](https://pubmed.ncbi.nlm.nih.gov/41843416/)
 - Verified the build, automated checks, plan generation and session logging with disposable PostgreSQL, and the guest flows and responsive layout in Chromium.
+
+### Checkpoint 11 workout history
+
+History pages through four calendar weeks at a time. Exercise charts show the heaviest set or best reps for each logged day. Weekly muscle volume counts completed working sets, including bodyweight exercises. Timed warm-ups are excluded. Guest and account histories share the same calculations and use the existing session data. No migration or chart dependency.
 
 ### Checkpoint 10 progression and workout adjustments
 

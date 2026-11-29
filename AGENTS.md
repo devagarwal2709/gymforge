@@ -5,7 +5,7 @@ Read this first. Longer material lives in two files you must also use:
 - `docs/PROGRESS.md` — current status, known gaps, decisions made, and the backlog of the owner's custom requests.
 
 Keep all three files accurate. When you finish a checkpoint, update `docs/PROGRESS.md`.
-Last updated: Nov 2026, after checkpoint 10 implementation.
+Last updated: Nov 2026, after checkpoint 11 implementation.
 
 ---
 
@@ -121,7 +121,7 @@ Frontend
 - Auth state comes from `useAuth()` → `{ user, loading, login, register, logout }`.
 - Pages use `useAccountData()` for saved data. The data layer chooses local storage for guests and the API for signed-in accounts.
 - Reuse existing CSS classes before adding new ones; append new CSS at the bottom of `src/styles.css` under a comment `/* checkpoint N: ... */`.
-- Route list: `/`, `/onboarding`, `/plan`, `/workout`, `/exercises`, `/exercises/:slug`, `/nutrition`, `/coach`, `/login`, `/register`, `/forgot-password`, `/reset-password`.
+- Route list: `/`, `/onboarding`, `/plan`, `/workout`, `/history`, `/exercises`, `/exercises/:slug`, `/nutrition`, `/coach`, `/login`, `/register`, `/forgot-password`, `/reset-password`.
 - Use the user's local calendar date for per-day keys. Recompute `dateKey()` when loading or saving a workout and refresh the view at local midnight.
 
 Backend
@@ -168,7 +168,7 @@ Streak = consecutive local days whose session has every working set in its saved
 
 ## 10. Status snapshot
 
-GymForge is running on Vercel with Neon and Brevo. Checkpoint 9 is live. Checkpoint 10 is implemented, with the production migration and deployment pending.
+GymForge is running on Vercel with Neon and Brevo. Checkpoint 10 is live per the owner. Checkpoint 11 workout history is implemented locally.
 Details, known gaps and backlog: `docs/PROGRESS.md`. Spec for every checkpoint: `docs/TRD.md` part B.
 
 ## 11. Definition of done for every checkpoint
