@@ -24,7 +24,7 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 | 16 | Meal swaps and shopping list | Implemented and verified locally. Vercel deployment pending. |
 | 17 | Body progress tracking + adaptive calorie targets | Implemented and tested locally. Production migration and deployment pending. |
 | 18 | Behavioural coaching (adherence, reminders, weekly review) | Implemented and tested locally. Production migration and deployment pending. |
-| 19 | AI coach (full) | todo |
+| 19 | Full Coach | Implemented locally. Neon migration and Vercel deployment pending. |
 | 20 | Security, monitoring, backups, offline logging | todo |
 
 ## What exists today
@@ -193,3 +193,7 @@ History pages through four calendar weeks at a time. Exercise charts show the he
 4. Exercise images: dataset images vs own/commissioned (before public launch).
 5. Languages: English only at launch, or Hindi too.
 6. Public launch vs portfolio-only (affects privacy and health-guidance obligations).
+
+### Checkpoint 19 Coach
+
+Coach reads the signed-in user's diet plan, diary and adherence, searches catalogue foods and retrieves short GymForge guidance notes by topic. Workout duration changes require an explicit approval. A stale suggestion expires if the saved duration has changed. The 50-prompt regression set runs with the regular tests alongside the calorie-floor and provider checks.

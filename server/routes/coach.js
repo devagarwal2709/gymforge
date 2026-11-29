@@ -1,10 +1,12 @@
+import { nutritionStatus } from '../../src/lib/nutrition.js'
 import { Router } from 'express'
 import { z } from 'zod'
 import { prisma } from '../db.js'
 import { requireAuth } from '../auth/middleware.js'
 import { accountError, recordId, writeAccount } from '../account-data.js'
-import { coachBoundary, reviewCoachReply } from '../coach/safety.js'
-import { coachConfig, REPLY_RESERVE_MICROS } from '../coach/provider.js'
+import { coachBoundary, recentWindow, reviewCoachReply } from '../coach/safety.js'
+import { coachConfig } from '../coach/provider.js'
+import { adherence, coachIntent, knowledge, nutritionAnswer, nutritionContext, proposePlanChange, searchFoods } from '../coach/tools.js'
 import { getProfile, getPlan, getRecentLogs, searchExercises, localCoachReply } from '../coach/context.js'
 
 const router = Router()
@@ -24,7 +26,7 @@ const replyLimit = z.object({
   timezone: timezoneField.optional(),
 })
 const summary = { id: true, title: true, updatedAt: true }
-const messageFields = { id: true, role: true, text: true }
+const messageFields = { id: true, role: true, text: true, proposal: true }
 
 router.use(requireAuth)
 
@@ -45,10 +47,11 @@ router.get('/conversations/:id', wrap(async (req, res) => {
   res.json({ ...conversation, messages: conversation.messages.reverse() })
 }))
 
-async function reserveReply(tx, cap, now) {
+async function reserveReply(tx, cap, reserve, now) {
+  if (cap < reserve) return false
   const month = now.toISOString().slice(0, 7)
   const reserved = await tx.$queryRaw`
-    INSERT INTO "ai_budgets" ("month", "reservedMicros") VALUES (${month}, ${REPLY_RESERVE_MICROS})
+    INSERT INTO "ai_budgets" ("month", "reservedMicros") VALUES (${month}, ${reserve})
     ON CONFLICT ("month") DO UPDATE
       SET "reservedMicros" = "ai_budgets"."reservedMicros" + EXCLUDED."reservedMicros"
       WHERE "ai_budgets"."reservedMicros" + EXCLUDED."reservedMicros" <= ${cap}
@@ -78,7 +81,7 @@ router.post('/messages', wrap(async (req, res) => {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 8,
     })
     const boundary = coachBoundary(text, profile, history.length > 0)
-    const useAI = !boundary && provider && await reserveReply(tx, provider.monthlyMicros, now)
+    const useAI = !boundary && coachIntent(text) === 'training' && provider && await reserveReply(tx, provider.monthlyMicros, provider.reserveMicros, now)
     const message = await tx.coachMessage.create({
       data: { conversationId: conversation.id, role: 'user', text }, select: messageFields,
     })
@@ -96,29 +99,42 @@ router.post('/messages', wrap(async (req, res) => {
   emit('started', { conversationId: turn.id, message: turn.message })
   try {
     let answer = turn.boundary
-    let exercises = []
+    let exercises = [], proposal
     if (!answer) {
-      const [plan, logs, matches] = await Promise.all([
-        getPlan(prisma, userId), getRecentLogs(prisma, userId, timezone), searchExercises(prisma, text),
-      ])
-      exercises = matches
-      const context = { plan, logs, exercises }
-      if (turn.useAI) {
-        // Exclude sensitive or out-of-scope turns and constrain the history sent to the provider.
-        const history = turn.history
-          .filter(message => !coachBoundary(message.text, turn.profile, true))
-          .map(message => ({ role: message.role, text: message.text.slice(0, 500) }))
-        try {
-          const modelContext = {
-            ...context,
-            logs: logs.map(log => ({ ...log, sets: log.sets.slice(0, 5) })),
-          }
-          answer = reviewCoachReply(await provider.answer(modelContext, history, text))
-        } catch {
-          answer = localCoachReply(text, context)
-        }
+      const intent = coachIntent(text)
+      const today = recentWindow(now, timezone).lte
+      if (intent === 'proposal') {
+        const result = proposePlanChange(text, turn.profile)
+        answer = result.answer
+        proposal = result.proposal
+      } else if (intent === 'food') {
+        answer = nutritionAnswer(intent, null, await searchFoods(prisma, text))
+      } else if (intent === 'diet' || intent === 'intake') {
+        answer = nutritionAnswer(intent, await nutritionContext(prisma, userId, turn.profile, today))
       } else {
-        answer = localCoachReply(text, context)
+        const [plan, logs, matches, notes] = await Promise.all([
+          getPlan(prisma, userId), getRecentLogs(prisma, userId, timezone), searchExercises(prisma, text), knowledge(prisma, text),
+        ])
+        const review = await adherence(prisma, userId, today, logs, turn.profile)
+        if (intent === 'adherence') {
+          answer = review.planned ? `Across the last 14 days you completed ${review.completed} of ${review.planned} scheduled sessions (${Math.round(100 * review.completed / review.planned)}%). Rest days are excluded.` : 'There are no scheduled sessions to score yet.'
+        } else {
+          exercises = matches
+          const context = { plan, logs, exercises }
+          if (turn.useAI) {
+            const history = turn.history.filter(m => !coachBoundary(m.text, turn.profile, true)).map(m => ({role:m.role, text:m.text.slice(0,500)}))
+            try {
+              const nutrition = /meal|food|fuel|intake|protein|carbs?/i.test(text) && nutritionStatus(turn.profile) === 'ready'
+                ? await nutritionContext(prisma, userId, turn.profile, today) : undefined
+              answer = reviewCoachReply(await provider.answer({ ...context, notes, nutrition, adherence: { completed: review.completed, planned: review.planned },
+                logs: logs.map(log => ({ ...log, sets: log.sets.slice(0, 5) })) }, history, text))
+            } catch { /* A local answer is available when the provider is unavailable. */ }
+          }
+          if (!answer) {
+            const facts = localCoachReply(text, context)
+            answer = notes.length ? ([...( /logs?|history|schedule/i.test(text) ? [facts] : []), ...notes.map(n => n.text + ' (' + n.source + ')')]).join('\n\n') : facts
+          }
+        }
       }
     }
     const reply = await writeAccount(userId, async tx => {
@@ -128,7 +144,7 @@ router.post('/messages', wrap(async (req, res) => {
       })
       if (claimed.count !== 1) return null
       return tx.coachMessage.create({
-        data: { conversationId: turn.id, role: 'assistant', text: answer }, select: messageFields,
+        data: { conversationId: turn.id, role: 'assistant', text: answer, ...(proposal ? { proposal } : {}) }, select: messageFields,
       })
     })
     if (reply) emit('reply', { message: reply, exercises })
@@ -146,6 +162,24 @@ router.post('/messages', wrap(async (req, res) => {
     }
     res.end()
   }
+}))
+
+router.post('/proposals/:id', wrap(async (req, res) => {
+  const id = recordId.parse(req.params.id)
+  const { approve } = z.object({ approve: z.boolean() }).parse(req.body)
+  const message = await writeAccount(req.userId, async tx => {
+    const row = await tx.coachMessage.findFirst({ where: { id, role:'assistant', conversation: {userId:req.userId} }, select: messageFields })
+    const p = row?.proposal
+    if (p?.kind !== 'sessionMinutes') throw accountError(404, 'NOT_FOUND', 'Proposal not found')
+    if (p.status !== 'pending') return row
+    let status = 'declined'
+    if (approve) {
+      const changed = await tx.profile.updateMany({ where: { userId:req.userId, sessionMinutes:p.from }, data: { sessionMinutes:p.to } })
+      status = changed.count ? 'approved' : 'expired'
+    }
+    return tx.coachMessage.update({ where:{id}, data:{proposal:{...p,status}}, select:messageFields })
+  })
+  res.json({message})
 }))
 
 export default router

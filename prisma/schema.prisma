@@ -256,6 +256,7 @@ model CoachConversation {
 }
 
 model CoachMessage {
+  proposal Json?
   id             String            @id @default(cuid())
   conversationId String
   role           String
@@ -408,4 +409,12 @@ model Notification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([userId,date])
   @@map("notifications")
+}
+
+model KnowledgeChunk {
+  id String @id
+  source String
+  text String
+  embedding Float[] @db.Real
+  @@map("kb_chunks")
 }

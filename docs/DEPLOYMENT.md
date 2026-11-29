@@ -141,3 +141,14 @@ After Prisma reports success, run `git push origin main`. Once Vercel shows Read
 4. To verify recovery on an eligible account, open Plan on a scheduled training day after two missed sessions. Choose Start easy return, finish the shortened workout and revisit Plan to check adherence.
 
 The daily cron prepares in-app notifications. Reminders are visible on Plan at or after the user's training time. [Vercel cron authentication](https://vercel.com/docs/cron-jobs/manage-cron-jobs)
+
+### Checkpoint 19
+
+From the project folder, run the migration helper below. At its prompt, copy the direct Neon connection string with pooling off, return to PowerShell and press Enter. After Prisma reports success, push main for Vercel to deploy.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\deploy-foods.ps1 -MigrationOnly
+git push origin main
+```
+
+The migration includes the guidance notes. On PostgreSQL installations offering pgvector it enables the extension. Stock PostgreSQL uses SQL cosine similarity. No food import is needed. The built-in Coach works without a model key. Optionally set COACH_GROQ_API_KEY in the Vercel production environment for conversational replies and redeploy. Groq takes priority over an existing OpenAI key. COACH_MONTHLY_BUDGET_CENTS caps model reservations across accounts. Groq defaults to 100 cents of reservation capacity (50 calls), and each user can submit 12 questions per rolling 24 hours. The application cap does not change your provider billing plan.

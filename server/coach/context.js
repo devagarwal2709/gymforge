@@ -8,7 +8,7 @@ export async function getProfile(db, userId) {
     select: {
       goal: true, experience: true, days: true, equipment: true, sessionMinutes: true,
       age: true, sex: true, heightCm: true, bodyweightKg: true, activity: true,
-      bodyFatPercent: true, nutritionSafety: true, nutritionTarget: { select: { calories: true } },
+      bodyFatPercent: true, nutritionSafety: true, adaptiveMaintenance: true, dietType: true, allergies: true, cuisine: true, mealsPerDay: true, planStartDate: true, createdAt: true, nutritionTarget: { select: { calories: true } },
     },
   })
 }
@@ -71,5 +71,5 @@ export function localCoachReply(question, { plan, logs, exercises }) {
   if (exercises.length) {
     return 'Here are matching exercises from GymForge. Open a result to see its instructions and equipment.'
   }
-  return 'AI replies are unavailable. I can still summarise your plan and training logs or find exercises in the library.'
+  return 'Try asking about your weekly plan, your food diary today, or how to log workout effort.'
 }

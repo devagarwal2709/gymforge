@@ -83,3 +83,21 @@ describe('optional coach provider', () => {
     expect(request).not.toHaveBeenCalled()
   })
 })
+
+it('bounds the optional Groq request and removes emails from context', async () => {
+  const fetcher = vi.fn().mockResolvedValue({
+    ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: 'Review your workout log.' } }] }),
+  })
+  vi.stubGlobal('fetch', fetcher)
+  try {
+    const provider = coachConfig({ COACH_GROQ_API_KEY: 'test' })
+    expect(provider.monthlyMicros / provider.reserveMicros).toBe(50)
+    await expect(provider.answer({ note: 'me@example.com' }, [], 'Explain RPE')).resolves.toContain('workout')
+    const [url, options] = fetcher.mock.calls[0]
+    expect(url).toBe('https://api.groq.com/openai/v1/chat/completions')
+    expect(JSON.parse(options.body).max_completion_tokens).toBe(384)
+    expect(options.body).not.toContain('me@example.com')
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

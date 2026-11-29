@@ -201,3 +201,5 @@ This app gives diet and exercise guidance to the public.
 - Don't hot-link or bundle datasets whose licence is unverified (see TRD Appendix A: IFCT / Indian Nutrient Databank terms unclear; exercise images need a rights check before commercial launch).
 - Don't commit `.env`, `node_modules`, `dist`, or generated Prisma client.
 - Don't rewrite working pages for style reasons. Make the smallest change that satisfies the task.
+
+Checkpoint 19 extends Coach with food and plan tools. Only the authenticated proposal decision endpoint may apply a suggested duration. Run the Coach evaluations whenever prompts or models change.

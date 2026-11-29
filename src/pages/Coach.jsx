@@ -4,10 +4,15 @@ import Layout from '../components/Layout.jsx'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { api, authenticatedFetch } from '../lib/api.js'
 
+import { useAccountData } from '../lib/accountData.jsx'
 const STARTERS = [
   ['My training plan', 'Show my current workout plan.'],
   ['Recent progress', 'Summarise my workout logs from the last two weeks.'],
   ['Exercise library', 'Find squat exercises in the library.'],
+  ['Food diary', 'What meals did I log today?'],
+  ['Meal plan', 'Show my meal plan for today.'],
+  ['Food search', 'Find food rajma.'],
+  ['Workout length', 'Propose a shorter workout.'],
   ['Nutrition targets', 'What are my saved calorie and macro targets?'],
 ]
 const LIMIT = 600
@@ -54,6 +59,21 @@ export default function Coach() {
 }
 
 function CoachChat() {
+  const { reload } = useAccountData()
+  const [deciding, setDeciding] = useState(false)
+  async function decide(id, approve) {
+    setDeciding(true)
+    setError('')
+    try {
+      const { message } = await api('POST', '/coach/proposals/' + encodeURIComponent(id), { approve })
+      setMessages(items => items.map(item => item.id === id ? message : item))
+      if (message.proposal.status === 'approved') await reload()
+    } catch (err) {
+      setError(err.message || 'Reopen this chat to check the decision.')
+    } finally {
+      setDeciding(false)
+    }
+  }
   const [chats, setChats] = useState([])
   const [aiEnabled, setAIEnabled] = useState(false)
   const [chatId, setChatId] = useState(null)
@@ -173,7 +193,7 @@ function CoachChat() {
         ))}
       </aside>
       <section className="coach-panel card" aria-label="Training conversation">
-        <div className="coach-mode"><span aria-hidden="true" />{aiEnabled ? 'AI coach enabled' : 'Training summaries'}</div>
+        <div className="coach-mode"><span aria-hidden="true" />{aiEnabled ? 'AI coach enabled' : 'GymForge guide'}</div>
         <div className="coach-thread" role="log" aria-label="Messages" aria-busy={loadingChat}>
           {loadingChat ? <p className="muted" role="status">Opening chat…</p> : !messages.length ? (
             <div className="coach-starters">
@@ -189,6 +209,12 @@ function CoachChat() {
           ) : messages.map(message => (
             <article className={'coach-message ' + (message.role === 'user' ? 'coach-user' : 'coach-answer')} key={message.id}>
               <strong>{message.role === 'user' ? 'You' : 'Coach'}</strong><p>{message.text}</p>
+              {message.proposal && (message.proposal.status === 'pending'
+                ? <div className="coach-actions">
+                    <button className="btn-primary" disabled={deciding || busy} onClick={() => decide(message.id, true)}>Approve change</button>
+                    <button className="btn-secondary" disabled={deciding || busy} onClick={() => decide(message.id, false)}>Keep current plan</button>
+                  </div>
+                : <p role="status">{{ approved: 'Change approved.', declined: 'Kept your current plan.', expired: 'Your plan changed since this suggestion. Ask for a new one.' }[message.proposal.status]}</p>)}
             </article>
           ))}
           {matches.length > 0 && <div className="coach-results">
@@ -206,7 +232,7 @@ function CoachChat() {
             <span className="muted small">{draft.length}/{LIMIT}</span>
             <button className="btn-primary" disabled={busy || loadingChat || !draft.trim()}>Send <span aria-hidden="true">↑</span></button>
           </div>
-          <p className="muted small">Chats are saved. When AI is enabled, relevant training data and your question go to the AI provider. For medical advice, speak with a qualified professional.</p>
+          <p className="muted small">Chats are saved. When AI is enabled, relevant training and nutrition data and your question go to the AI provider. For medical advice, speak with a qualified professional.</p>
         </form>
       </section>
     </div>
