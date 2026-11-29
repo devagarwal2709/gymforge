@@ -5,18 +5,40 @@ import { prisma } from '../db.js'
 import { nutritionTargets } from '../../src/lib/nutrition.js'
 import { requireAuth } from '../auth/middleware.js'
 import {
-  accountError, exerciseSlug, localDate, MAX_SESSION_SETS, profileInput, setInput, setValues, validSetSlot, writeAccount,
+  accountError, exerciseSlug, exerciseSlot, localDate, profileInput, setInput, setValues, writeAccount,
 } from '../account-data.js'
+import { plannedExercises } from '../../src/lib/workoutPlan.js'
 
 const router = Router()
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next)
 router.use(requireAuth)
 
+const importedWorkout = z.object({
+  name: z.string().min(1).max(80),
+  exercises: z.array(z.object({
+    id: exerciseSlug.refine(slug => plannedExercises.has(slug), 'Unknown workout exercise'),
+    sets: z.number().int().min(1).max(3),
+    reps: z.number().int().min(1).max(20),
+    repRange: z.string().max(12),
+    restSeconds: z.number().int().min(30).max(180),
+    cue: z.string().max(200),
+    mistake: z.string().max(200),
+    reason: z.string().max(240),
+  })).min(1).max(5).refine(exercises => new Set(exercises.map(exercise => exercise.id)).size === exercises.length, 'Duplicate exercise'),
+}).transform(({ name, exercises }) => ({
+  name, exercises: exercises.map(exercise => {
+    const { name, equipment, primary, pattern } = plannedExercises.get(exercise.id)
+    return { ...exercise, name, equipment, muscles: primary.join(' · '), pattern }
+  }),
+}))
 const importSession = z.object({
   date: localDate,
-  sets: z.array(setInput.refine(validSetSlot, 'Unknown workout exercise or set')).min(1).max(MAX_SESSION_SETS),
+  prescription: importedWorkout.optional(),
+  sets: z.array(setInput).min(1).max(16),
 }).refine(({ sets }) => new Set(sets.map(set => `${set.exerciseSlug}:${set.setNumber}`)).size === sets.length,
   { path: ['sets'], message: 'Duplicate set in session' })
+  .refine(({ sets, prescription }) => sets.every(set => exerciseSlot(prescription, set)),
+    { path: ['sets'], message: 'Unknown workout exercise or set' })
 const importInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('skip') }),
   z.object({
@@ -86,14 +108,14 @@ async function importData(tx, userId, data) {
   if (data.profile) await saveProfile(tx, userId, data.profile)
   if (sessions.length) {
     await tx.workoutSession.createMany({
-      data: sessions.map(({ id, date }) => ({ id, userId, date, startedAt: null })),
+      data: sessions.map(({ id, date, prescription }) => ({ id, userId, date, startedAt: null, prescription })),
     })
     await tx.sessionSet.createMany({
-      data: sessions.flatMap(({ id, sets }) => sets.map(set => ({
+      data: sessions.flatMap(({ id, sets, prescription }) => sets.map(set => ({
         sessionId: id,
         exerciseSlug: set.exerciseSlug,
         setNumber: set.setNumber,
-        ...setValues(set, exerciseIds.get(set.exerciseSlug) ?? null),
+        ...setValues(set, exerciseIds.get(set.exerciseSlug) ?? null, exerciseSlot(prescription, set).timed),
       }))),
     })
   }

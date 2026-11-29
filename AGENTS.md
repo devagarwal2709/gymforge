@@ -5,7 +5,7 @@ Read this first. Longer material lives in two files you must also use:
 - `docs/PROGRESS.md` — current status, known gaps, decisions made, and the backlog of the owner's custom requests.
 
 Keep all three files accurate. When you finish a checkpoint, update `docs/PROGRESS.md`.
-Last updated: Nov 2026, after checkpoint 6 implementation.
+Last updated: Nov 2026, after checkpoint 9 implementation.
 
 ---
 
@@ -94,6 +94,8 @@ GymForge/
     routes/auth.js      register, login, refresh, logout, forgot, reset
     routes/me.js        account profile and one-time browser data import
     routes/sessions.js  workout session and set reads/writes
+    routes/plans.js    current workout plans and plan generation
+    workout-plans.js   saves generated plans and reuses matching versions
   src/
     main.jsx            HashRouter > AuthProvider > App
     App.jsx             ScrollTop, error Boundary, all routes
@@ -102,6 +104,7 @@ GymForge/
     data/exercises.json 876 exercises (seed source; not imported by the frontend)
     data/videos.js      slug -> YouTube/mp4 URL map (owner fills this in)
     data/workoutExercises.js maps workout guide IDs to library slugs
+    data/planExercises.json curated exercises for the workout generator
     components/         Layout.jsx (nav, account actions, footer)  Modal.jsx (shared dialog)  Video.jsx
     lib/                api.js (authed fetch + auto refresh)  AuthProvider.jsx (useAuth)  library.js (exercise API client)  accountData.jsx (guest/account data)  storage.js (localStorage, date, nutrition and streak helpers)
     pages/              Home Onboarding Plan Workout Exercises Exercise Nutrition Auth
@@ -157,15 +160,15 @@ Guests use localStorage. Signed-in users use the server. An eligible empty accou
 
 - `gf_profile` → `{ goal, experience, days, equipment, unit, bodyweight, bodyweightKg, injuries, split, nutrition:{calories,protein,carbs,fat} }`
   (goal: lose_fat|build_muscle|get_stronger; experience: never|under_6mo|over_6mo; days: "3"|"4"|"5"; equipment: full_gym|home_gym|bodyweight)
-- `gf_session_YYYY-MM-DD` → workout entries keyed by exercise, each with `sets: [{ done, weight, reps }]`. Older sets have no recorded reps.
+- `gf_session_YYYY-MM-DD` → saved prescription and workout entries keyed by library slug, each with `sets: [{ done, weight, reps }]`. Older browser sessions still read their original short-ID entries and can have missing reps.
 - `gf_favorites` → array of library slugs. Map old workout IDs to library slugs when reading or importing. New saves use library slugs, and the next guest favourites edit writes the normalised list.
 
 Account data lives in `profiles`, `workout_sessions`, `session_sets`, and `user_favourites`. Sets record actual reps and optional weight in kilograms. Reseeding preserves exercise IDs for slugs still in the dataset. When a slug is removed, the set log keeps the slug and its recorded values.
-Streak = consecutive local days whose session has every main exercise's sets all done.
+Streak = consecutive local days whose session has every working set in its saved prescription done. Older sessions use the original workout. Account plans live in `workout_plans`, `plan_days` and `plan_day_exercises`. Guests generate from their saved browser profile using the same rules.
 
 ## 10. Status snapshot
 
-GymForge is running on Vercel with Neon and Brevo. Checkpoint 8 is implemented. The live Coach migration and real AI calls still need verification.
+GymForge is running on Vercel with Neon and Brevo. Checkpoint 8 is live with training summaries. Checkpoint 9 is implemented, with the production migration and deployment pending.
 Details, known gaps and backlog: `docs/PROGRESS.md`. Spec for every checkpoint: `docs/TRD.md` part B.
 
 ## 11. Definition of done for every checkpoint

@@ -3,6 +3,7 @@
 //   npm run db:seed
 import { readFile } from 'node:fs/promises'
 import { prisma } from './db.js'
+import { alternativeReason, plannedExercises } from '../src/lib/workoutPlan.js'
 
 const raw = JSON.parse(await readFile(new URL('../src/data/exercises.json', import.meta.url), 'utf8'))
 
@@ -26,6 +27,7 @@ try {
   } else {
     await seedExercises()
   }
+  await seedAlternatives()
 } finally {
   await prisma.$disconnect()
 }
@@ -39,4 +41,15 @@ async function seedExercises() {
     prisma.exercise.deleteMany({ where: { slug: { notIn: data.map(e => e.slug) } } }),
   ])
   console.log(`Seeded ${await prisma.exercise.count()} exercises`)
+}
+
+async function seedAlternatives() {
+  const rows = await prisma.exercise.findMany({
+    where: { slug: { in: [...plannedExercises.keys()] } }, select: { id: true, slug: true },
+  })
+  const pairs = rows.flatMap(from => rows.flatMap(to => {
+    const reason = alternativeReason(plannedExercises.get(from.slug), plannedExercises.get(to.slug))
+    return reason ? [{ exerciseId: from.id, alternativeId: to.id, reason }] : []
+  }))
+  await prisma.exerciseAlternative.createMany({ data: pairs, skipDuplicates: true })
 }

@@ -606,3 +606,7 @@ body:has(.modal[open]) { overflow: hidden; }
   .coach-sidebar { max-height: 200px; }
   .coach-thread { min-height: 250px; }
 }
+
+/* Checkpoint 9 generated workout names and alternatives */
+.plan-intro h1, .workout-heading h1 { font-size: clamp(34px, 7vw, 72px); overflow-wrap: anywhere; }
+.form-cue .amber-link { white-space: normal; }

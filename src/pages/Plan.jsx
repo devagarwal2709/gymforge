@@ -1,25 +1,29 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
-import { SPLITS, DAYS } from '../data.js'
+import { DAYS } from '../data.js'
 import { getStreak, dateKey } from '../lib/storage.js'
 import { planWeek, nutritionStatus } from '../lib/nutrition.js'
 import { useAccountData } from '../lib/accountData.jsx'
-
-const GOALS = { lose_fat: 'losing fat', build_muscle: 'building muscle', get_stronger: 'getting stronger' }
-const EQUIP = { full_gym: 'a full gym', home_gym: 'a home gym setup', bodyweight: 'bodyweight only' }
-const RULES = [
-  ['Progressive overload is the only rule that matters.', " Add a small amount of weight or one extra rep each session. If you do that, you're doing it right."],
-  ['Rest 2–3 minutes between sets.', ' You need the rest to perform the next set well — the rest is part of the training.'],
-  ['Technique before weight.', ' For the first two weeks, use weights that feel almost too easy. Build the movement pattern before you load it.'],
-  ['Hit your protein target every day,', ' including rest days. Muscle is built during recovery, not during the session.'],
-]
+import { dayIndex, equipmentLabel } from '../lib/workoutPlan.js'
+import { useLocalDate } from '../lib/useLocalDate.js'
 
 export default function Plan() {
-  const { data, ready, error, profile: p } = useAccountData()
+  const { data, ready, error, profile: p, favourites } = useAccountData()
+  const [today] = useLocalDate()
+  const [plan, setPlan] = useState(null)
+  const [planError, setPlanError] = useState('')
   const [history, setHistory] = useState(null)
   const [historyError, setHistoryError] = useState('')
   const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    if (!ready || !p) return
+    let active = true
+    data.getPlan(p, favourites)
+      .then(result => { if (active) setPlan(result) })
+      .catch(err => { if (active) setPlanError(err.message) })
+    return () => { active = false }
+  }, [data, ready, p, favourites, retry])
   useEffect(() => {
     if (!ready) return
     let active = true
@@ -30,12 +34,21 @@ export default function Plan() {
   }, [data, ready, retry])
 
   if (!ready) return <Layout>{!error && <p className="muted">Loading your plan…</p>}</Layout>
-  const S = SPLITS[p?.days || 3]
-  const n = p?.nutrition
-  const week = planWeek(p?.planStartDate, dateKey())
-  const { streak, done, todayDone } = getStreak(history ?? [])
-  const todayIdx = (new Date().getDay() + 6) % 7
-  const last7 = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return dateKey(d) })
+  if (!p) return <Layout><div className="card spaced"><h1>Build your plan</h1>
+    <p className="muted para">Tell GymForge what equipment you have and how often you can train.</p>
+    <Link to="/onboarding" className="btn-primary">Set up your plan</Link>
+  </div></Layout>
+  if (!plan || planError) return <Layout>{planError
+    ? <p className="error" role="alert">{planError} <button className="amber-link" onClick={() => {
+      setPlanError(''); setRetry(value => value + 1)
+    }}>Try again</button></p> : <p className="muted">Building your plan…</p>}</Layout>
+  const n = p.nutrition
+  const week = planWeek(p.planStartDate, today)
+  const current = new Date(today + 'T12:00:00')
+  const { streak, done, todayDone } = getStreak(history ?? [], current)
+  const todayIdx = dayIndex(today)
+  const last7 = Array.from({ length: 7 }, (_, i) => { const d = new Date(current); d.setDate(d.getDate() - (6 - i)); return dateKey(d) })
+  const sessions = plan.days.filter(day => day.exercises.length)
 
   const streakIcon = streak === 0 ? '💪' : streak >= 7 ? '🔥' : '⚡'
   const streakSub = streak === 0 ? "Complete today's workout to start your streak" : todayDone ? 'Trained today — keep it going' : 'Train today to keep your streak alive'
@@ -43,11 +56,12 @@ export default function Plan() {
   return (
     <Layout right={<Link to="/onboarding" className="nav-link">Edit answers <span aria-hidden="true">↗</span></Link>}>
       <div className="page-header plan-intro">
-        <div className="eyebrow">Your Plan — Week 1 of 12</div>
-        <h1>{S.h1[0]}<br /><em>{S.h1[1]}</em></h1>
-        <p className="muted">Built for someone focused on {GOALS[p?.goal] || 'building muscle'} with access to {EQUIP[p?.equipment] || 'a full gym'}.</p>
+        <div className="eyebrow">Your Plan — Week {week} of 12</div>
+        <h1>{plan.name}</h1>
+        <p className="muted">{equipmentLabel[plan.equipment]} · {plan.minutes} min available per workout</p>
         <div className="btn-row">
-          <Link to="/workout" className="btn-primary">{todayDone ? 'Review today’s workout' : 'Start today’s workout'} <span className="link-arrow" aria-hidden="true">↗</span></Link>
+          <Link to="/workout" className="btn-primary">{todayDone ? 'Review today’s workout' : plan.days[todayIdx]?.exercises.length
+            ? 'Start today’s workout' : 'View today’s schedule'} <span className="link-arrow" aria-hidden="true">↗</span></Link>
         </div>
       </div>
 
@@ -62,16 +76,16 @@ export default function Plan() {
           <div className="streak-num">{streak} {streak === 1 ? 'day' : 'days'}</div>
           <div className="muted small">{streakSub}</div>
         </div>
-        <div className="streak-dots">{last7.map(d => <span key={d} className={done.has(d) ? (d === dateKey() ? 'today' : 'done') : ''} />)}</div>
+        <div className="streak-dots">{last7.map(d => <span key={d} className={done.has(d) ? (d === today ? 'today' : 'done') : ''} />)}</div>
       </div>}
 
       <div className="plan-card">
         <div className="between">
-          <div><div className="plan-name">{S.name}</div><div className="muted">{S.days}</div></div>
+          <div><div className="plan-name">{plan.name}</div><div className="muted">{sessions.map(day => DAYS[day.index]).join(' · ') || 'No training days scheduled'}</div></div>
           <span className="badge amber">{p?.experience === 'over_6mo' ? 'Intermediate' : 'Beginner'}</span>
         </div>
         <div className="hairline-grid three">
-          {[[p?.days || 3, 'Days / week'], ['45–60', 'Min / session'], [12, 'Week program']].map(([v, l]) => (
+          {[[sessions.length, 'Days / week'], [plan.minutes, 'Min / session'], [12, 'Week program']].map(([v, l]) => (
             <div key={l}><div className="cell-num">{v}</div><div className="cell-label">{l}</div></div>
           ))}
         </div>
@@ -79,27 +93,26 @@ export default function Plan() {
 
       <div className="card">
         <div className="mono-label">Why this plan</div>
-        <h3 className="lg">{S.whyTitle}</h3>
-        {S.why.map(t => <p className="muted para" key={t}>{t}</p>)}
+        {plan.reasons.map(t => <p className="muted para" key={t}>{t}</p>)}
       </div>
 
       <h3 className="section-heading">Your week</h3>
       <div className="week-grid">
-        {DAYS.map((d, i) => {
-          const rest = S.schedule[i] === 'Rest'
-          return <div key={d} aria-current={i === todayIdx ? 'date' : undefined} className={'day-cell' + (rest ? ' rest' : ' active') + (i === todayIdx ? ' today' : '')}><div className="day-name">{d}</div><div className="day-type">{S.schedule[i]}</div></div>
+        {plan.days.map(({ index, name, exercises }) => {
+          const rest = !exercises.length
+          return <div key={index} aria-current={index === todayIdx ? 'date' : undefined} className={'day-cell' + (rest ? ' rest' : ' active') + (index === todayIdx ? ' today' : '')}><div className="day-name">{DAYS[index]}</div><div className="day-type">{rest ? 'Rest' : name.split(' ')[0]}</div></div>
         })}
       </div>
 
-      <h3 className="section-heading">Sessions</h3>
+      {sessions.length > 0 && <><h3 className="section-heading">Sessions</h3>
       <div className="stack">
-        {S.sessions.map(([label, name, ex], i) => (
-          <Link to="/workout" key={label} className={'card row-link' + (i === 0 ? ' hot' : '')}>
-            <div className="grow"><div className="mono-label tight">{label}</div><div className="row-name">{name}</div><div className="muted small">{ex}</div></div>
-            {i === 0 && <span className="badge amber">Up next</span>}<span className="muted">→</span>
+        {sessions.map(({ index, name, exercises }) => (
+          <Link to={index === todayIdx ? '/workout' : '/workout?day=' + index} key={index} className={'card row-link' + (index === todayIdx ? ' hot' : '')}>
+            <div className="grow"><div className="mono-label tight">{DAYS[index]}</div><div className="row-name">{name}</div><div className="muted small">{exercises.map(ex => ex.name).join(' · ')}</div></div>
+            {index === todayIdx && <span className="badge amber">Today</span>}<span className="muted">→</span>
           </Link>
         ))}
-      </div>
+      </div></>}
 
       <div className="card spaced">
         <div className="between"><h3 className="lg">Nutrition targets</h3><Link to="/nutrition" className="amber-link">Full breakdown →</Link></div>
@@ -112,15 +125,6 @@ export default function Plan() {
           : <Link className="amber-link" to="/onboarding">Complete your nutrition profile</Link>}</p>}
       </div>
 
-      <h3 className="section-heading">Training guidelines</h3>
-      <div className="stack">
-        {RULES.map(([b, t]) => <div className="card rule" key={b}><p className="muted"><strong>{b}</strong>{t}</p></div>)}
-      </div>
-
-      <div className="btn-row spaced">
-        <Link to="/workout" className="btn-primary">Start today's workout →</Link>
-        <Link to="/nutrition" className="btn-ghost">View nutrition plan</Link>
-      </div>
     </Layout>
   )
 }

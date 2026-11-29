@@ -24,6 +24,12 @@ The trial uses the already migrated Neon database. After retiring Render, apply 
 3. For AI-generated answers, open **Vercel → GymForge → Settings → Environment Variables** and add `COACH_OPENAI_API_KEY` and `COACH_MONTHLY_BUDGET_CENTS` for Production. Use a dedicated OpenAI API key and a positive budget in USD cents, such as `100` for a $1 monthly app budget. Redeploy after saving. The budget counts reservations for attempted requests. It applies to requests sent through GymForge.
 4. Open **Coach** on the production URL. Look for **AI coach enabled** and send a new training question. Confirm the request appears in the OpenAI project usage dashboard.
 
+## Deploy checkpoint 9 on Vercel
+
+1. Apply `20261129120000_smart_workout_plans` to the production Neon database with `npm.cmd run db:deploy`, using the direct Neon URL as in checkpoint 8. The migration adds the plan tables and populates alternatives for the existing exercise library.
+2. Push the checkpoint commit to `main` and wait for Vercel's Production deployment to show Ready. Checkpoint 9 uses the existing Vercel settings and does not call a paid provider.
+3. Log in, open **Plan → Edit answers**, choose **Bodyweight** and **20 minutes**, then save. Open **Plan → Workout**. You should see a short equipment-free routine on training days, or a preview link on rest days. Open a lift's explanation, log a set on a training day, and reload to check the saved set.
+
 ## Render deployment
 
 Render runs the Vite build and Express API on one HTTPS origin. Neon hosts PostgreSQL, and Brevo delivers password-reset email. App links continue to use the existing hash routes.

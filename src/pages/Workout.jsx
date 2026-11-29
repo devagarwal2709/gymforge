@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import Modal from '../components/Modal.jsx'
-import { WARMUP, WORKOUT } from '../data.js'
+import { DAYS } from '../data.js'
 import { planWeek } from '../lib/nutrition.js'
 import { dateKey } from '../lib/storage.js'
 import { useAccountData } from '../lib/accountData.jsx'
-
-const ALL = [WARMUP, ...WORKOUT]
+import { dayIndex, workoutAlternatives } from '../lib/workoutPlan.js'
+import { useLocalDate } from '../lib/useLocalDate.js'
 
 function beep() {
   try {
@@ -22,13 +22,14 @@ function beep() {
   navigator.vibrate?.([200, 100, 200])
 }
 
-function Card({ ex, data, active, onTap, saving }) {
+function Card({ ex, data, active, onTap, saving, profile }) {
   const all = data.sets.every(s => s.done), any = data.sets.some(s => s.done)
+  const alternatives = workoutAlternatives(ex.id, profile)
   return (
     <div id={`lift-${ex.id}`} tabIndex={-1} aria-label={ex.name} className={'exercise-card' + (all ? ' done' : active || any ? ' active' : '')}>
       <div className="exercise-top">
         <div className="grow"><div className="exercise-name">{ex.name}</div><div className="muted small">{ex.muscles}</div></div>
-        {ex.tip && <Link to={`/exercises/${ex.id}`} className="amber-link small">How to →</Link>}
+        <Link to={`/exercises/${encodeURIComponent(ex.guide ?? ex.id)}`} state={{ fromWorkout: true }} className="amber-link small">How to →</Link>
       </div>
       <div className="sets-row">
         {data.sets.map((s, i) => {
@@ -36,46 +37,36 @@ function Card({ ex, data, active, onTap, saving }) {
           return (
             <button key={i} className={'set-box' + (s.done ? ' done-set' : next ? ' active-set' : '')} aria-label={`${ex.name}, ${ex.label || `set ${i + 1}`}`} aria-pressed={s.done} disabled={saving} onClick={() => onTap(ex.id, i)}>
               <div className="set-num">{ex.label || `Set ${i + 1}`}</div>
-              <div className="set-reps">{s.reps ?? ex.reps}{ex.id !== 'warmup' && ' reps'}</div>
+              <div className="set-reps">{s.reps ?? ex.repRange}{!ex.timed && ' reps'}</div>
               <div className="set-weight">{s.weight != null ? `${s.weight} kg` : '—'}</div>
             </button>
           )
         })}
       </div>
-      {ex.tip && <details className="form-cue"><summary>Form cue</summary><p>{ex.tip}</p></details>}
+      {ex.cue && <details className="form-cue"><summary>{ex.reason ? 'Why this lift and how to do it' : 'Form cue'}</summary>
+        {ex.reason && <p>{ex.reason}</p>}<p>{ex.cue}</p>{ex.mistake && <p>{ex.mistake}</p>}
+        {alternatives.length > 0 && <p>Alternatives{' '}{alternatives.map((option, i) =>
+          <span key={option.slug}>{i > 0 && ' · '}<Link className="amber-link" to={`/exercises/${encodeURIComponent(option.slug)}`} state={{ fromWorkout: true }}>{option.name}</Link></span>
+        )}</p>}
+      </details>}
       {all && <div className="done-check">✓ Done</div>}
     </div>
   )
 }
 
 export default function Workout() {
-  const { data, ready, error, profile } = useAccountData()
-  const [date, setDate] = useState(dateKey)
-
-  useEffect(() => {
-    let timeout
-    function refreshDay() {
-      const now = new Date()
-      setDate(dateKey(now))
-      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-      clearTimeout(timeout)
-      timeout = setTimeout(refreshDay, midnight - now)
-    }
-    refreshDay()
-    window.addEventListener('focus', refreshDay)
-    document.addEventListener('visibilitychange', refreshDay)
-    return () => {
-      clearTimeout(timeout)
-      window.removeEventListener('focus', refreshDay)
-      document.removeEventListener('visibilitychange', refreshDay)
-    }
-  }, [])
+  const { data, ready, error, profile, favourites } = useAccountData()
+  const [date, setDate] = useLocalDate()
+  const [params] = useSearchParams()
+  const rawDay = params.get('day')
+  const preview = rawDay && /^[0-6]$/.test(rawDay) && Number(rawDay) !== dayIndex(date) ? Number(rawDay) : null
 
   if (!ready) return <Layout back="/plan" backLabel="My plan">{!error && <p className="muted">Loading your workout…</p>}</Layout>
-  return <WorkoutDay key={date} date={date} data={data} planStartDate={profile?.planStartDate} onDayChange={setDate} />
+  return <WorkoutDay key={date + ':' + preview} date={date} preview={preview} data={data}
+    profile={profile} favourites={favourites} onDayChange={setDate} />
 }
 
-function WorkoutDay({ date, data, onDayChange, planStartDate }) {
+function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
   const [session, setSession] = useState(null)
   const [loadingError, setLoadingError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -93,11 +84,14 @@ function WorkoutDay({ date, data, onDayChange, planStartDate }) {
       return
     }
     let active = true
-    data.loadWorkout(today)
+    const load = preview === null
+      ? data.loadWorkout(today, profile, favourites)
+      : data.getPlan(profile, favourites).then(plan => ({ plan }))
+    load
       .then(saved => { if (active) setSession(saved) })
       .catch(err => { if (active) setLoadingError(err.message) })
     return () => { active = false }
-  }, [data, date, onDayChange, retry])
+  }, [data, date, onDayChange, preview, profile, favourites, retry])
 
   // countdown tick
   useEffect(() => {
@@ -124,10 +118,38 @@ function WorkoutDay({ date, data, onDayChange, planStartDate }) {
     )
   }
 
-  const entries = session.entries
+  if (preview !== null || !session.prescription) {
+    const day = preview === null ? null : session.plan?.days[preview]
+    const plannedDays = session.plan?.days.filter(item => item.exercises.length) ?? []
+    const next = plannedDays.find(item => item.index > dayIndex(date)) ?? plannedDays[0]
+    return <Layout back="/plan" backLabel="My plan">
+      <header className="workout-heading">
+        <p className="eyebrow">{preview === null ? 'Today' : DAYS[preview] + ' · Session preview'}</p>
+        <h1>{day?.exercises.length ? day.name : !session.plan ? 'Build your plan' : next ? 'Rest day' : 'No scheduled workout'}</h1>
+        {preview !== null && day?.exercises.length > 0 && <p className="muted">Open Workout on this day to log your sets.</p>}
+      </header>
+      {day?.exercises.length > 0 && <div className="stack">
+        {day.exercises.map(ex => <div className="card" key={ex.id}>
+          <div className="row-name">{ex.name}</div>
+          <p className="muted small">{ex.sets} sets × {ex.repRange} reps · {ex.restSeconds}s rest</p>
+          <p className="muted para">{ex.reason}</p>
+        </div>)}
+      </div>}
+      <div className="btn-row spaced">
+        {!session.plan && <Link className="btn-primary" to="/onboarding">Set up your plan</Link>}
+        {preview === null && next && <Link className="btn-primary" to={'/workout?day=' + next.index}>Preview {DAYS[next.index]}’s workout →</Link>}
+        {preview !== null && <Link className="btn-primary" to="/workout">Go to today</Link>}
+        <Link className="btn-ghost" to="/plan">View weekly plan</Link>
+      </div>
+    </Layout>
+  }
+
+  const { entries, prescription } = session
+  const exercises = prescription.exercises
+  const main = exercises.filter(ex => !ex.timed)
   const isDone = id => entries[id].sets.every(s => s.done)
-  const doneCount = WORKOUT.filter(e => isDone(e.id)).length
-  const firstUndone = ALL.find(e => !isDone(e.id))?.id
+  const doneCount = main.filter(e => isDone(e.id)).length
+  const firstUndone = exercises.find(e => !isDone(e.id))?.id
 
   async function update(id, idx, patch) {
     const today = dateKey()
@@ -157,19 +179,20 @@ function WorkoutDay({ date, data, onDayChange, planStartDate }) {
       return
     }
     const s = entries[id].sets[idx]
+    const ex = exercises.find(e => e.id === id)
     if (s.done) return update(id, idx, { done: false, weight: null, reps: null })
-    if (id === 'warmup') return update(id, idx, { done: true, weight: null, reps: null })
+    if (ex.timed) return update(id, idx, { done: true, weight: null, reps: null })
     const last = [...entries[id].sets].reverse().find(x => x.weight != null)
     setWeight(last ? String(last.weight) : '')
-    setReps(String(WORKOUT.find(ex => ex.id === id).reps))
+    setReps(String(ex.reps))
     setSaveError('')
     setPending({ id, idx })
   }
 
   function nextLabel(id, idx) {
-    const ex = ALL.find(e => e.id === id)
+    const ex = exercises.find(e => e.id === id)
     if (idx + 1 < ex.sets) return `${ex.name} · Set ${idx + 2}`
-    const later = ALL.slice(ALL.indexOf(ex) + 1).find(e => !isDone(e.id))
+    const later = exercises.slice(exercises.indexOf(ex) + 1).find(e => !isDone(e.id))
     return later ? `${later.name} · Set 1` : 'Session complete'
   }
 
@@ -187,15 +210,16 @@ function WorkoutDay({ date, data, onDayChange, planStartDate }) {
       return
     }
     if (!await update(id, idx, { done: true, weight: w, reps: completedReps })) return
-    setTimer({ show: true, left: 120, next: nextLabel(id, idx) })
+    const duration = exercises.find(e => e.id === id).restSeconds
+    setTimer({ show: true, left: duration, duration, next: nextLabel(id, idx) })
     setPending(null)
   }
 
-  const pendingName = pending ? ALL.find(e => e.id === pending.id).name : ''
+  const pendingName = pending ? exercises.find(e => e.id === pending.id).name : ''
   const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(new Date(`${date}T12:00:00`))
 
-  const totalSets = WORKOUT.reduce((sum, ex) => sum + ex.sets, 0)
-  const loggedSets = WORKOUT.reduce((sum, ex) => sum + entries[ex.id].sets.filter(set => set.done).length, 0)
+  const totalSets = main.reduce((sum, ex) => sum + ex.sets, 0)
+  const loggedSets = main.reduce((sum, ex) => sum + entries[ex.id].sets.filter(set => set.done).length, 0)
 
   function jumpToLift(id) {
     const card = document.getElementById(`lift-${id}`)
@@ -206,9 +230,9 @@ function WorkoutDay({ date, data, onDayChange, planStartDate }) {
   return (
     <Layout back="/plan" backLabel="My plan" pageClass="workout-page">
       <header className="workout-heading">
-        <p className="eyebrow">{weekday} · Week 1</p>
-        <h1>Full Body <em>A</em></h1>
-        <p className="muted">45–55 min · {WORKOUT.length} exercises · Full gym</p>
+        <p className="eyebrow">{weekday} · Week {planWeek(profile?.planStartDate, date)}</p>
+        <h1>{prescription.name}</h1>
+        <p className="muted">{main.length} exercises · {totalSets} working sets</p>
       </header>
       <div className="session-layout">
       <aside className="session-index" aria-label="Session overview">
@@ -216,11 +240,11 @@ function WorkoutDay({ date, data, onDayChange, planStartDate }) {
         <div className="session-tally"><strong>{loggedSets}<small> / {totalSets}</small></strong><span>sets logged</span></div>
         <progress aria-label="Main sets logged" value={loggedSets} max={totalSets} />
         <div className="lift-jumps">
-          {ALL.map(ex => {
+          {exercises.map(ex => {
             const sets = entries[ex.id].sets
             const count = sets.filter(set => set.done).length
             return <button type="button" key={ex.id} onClick={() => jumpToLift(ex.id)} className={count === sets.length ? 'finished' : ''}>
-              <span>{ex.id === 'warmup' ? 'Warm up' : ex.name}</span>
+              <span>{ex.timed ? 'Warm up' : ex.name}</span>
               <small>{count} / {sets.length}</small>
             </button>
           })}
@@ -229,25 +253,27 @@ function WorkoutDay({ date, data, onDayChange, planStartDate }) {
       <section className="session-log" aria-label="Workout log">
       {!pending && saveError && <p className="error" role="alert">{saveError}</p>}
 
-      <div className="mono-label">Warm up — 5 min</div>
-      <div className="exercise-list">
-        <Card ex={WARMUP} data={entries.warmup} active={firstUndone === 'warmup'} onTap={tap} saving={saving} />
-      </div>
+      <div className="mono-label">Warm up</div>
+      {exercises.some(ex => ex.timed) ? <div className="exercise-list">
+        {exercises.filter(ex => ex.timed).map(ex =>
+          <Card key={ex.id} ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} saving={saving} profile={profile} />
+        )}
+      </div> : <p className="muted para">Start with a few minutes of easy movement and practise each exercise lightly before your working sets.</p>}
 
       <div className="mono-label gap-top">Main work</div>
-      <div className="exercise-list" style={{ '--fill': doneCount / WORKOUT.length }}>
-        {WORKOUT.map((ex, i) => (
+      <div className="exercise-list" style={{ '--fill': doneCount / main.length }}>
+        {main.map((ex, i) => (
           <div key={ex.id} className="contents">
-            {i > 0 && <div className="rest-row"><span>Rest</span><i /><span>2–3 min</span></div>}
-            <Card ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} saving={saving} />
+            {i > 0 && <div className="rest-row"><span>Rest</span><i /><span>{main[i - 1].restSeconds}s</span></div>}
+            <Card ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} saving={saving} profile={profile} />
           </div>
         ))}
       </div>
 
-      {doneCount === WORKOUT.length && (
+      {doneCount === main.length && (
         <div className="cta-box">
           <h2>Session <em>Complete.</em></h2>
-          <p className="muted">Full Body A done. Rest tomorrow. Wednesday is Full Body B — different exercises, same effort.</p>
+          <p className="muted">You logged all {totalSets} working sets. Check your plan for your next session.</p>
           <div className="btn-row center">
             <Link to="/plan" className="btn-primary">Back to my plan →</Link>
             <Link to="/nutrition" className="btn-ghost">Check nutrition</Link>
@@ -257,7 +283,7 @@ function WorkoutDay({ date, data, onDayChange, planStartDate }) {
       </section>
       </div>
       <div className={'timer-bar' + (timer.show ? ' visible' : '')} aria-hidden={!timer.show}>
-        <div className="timer-track" aria-hidden="true"><div style={{ width: `${timer.left / 120 * 100}%` }} /></div>
+        <div className="timer-track" aria-hidden="true"><div style={{ width: `${timer.duration ? timer.left / timer.duration * 100 : 0}%` }} /></div>
         <div className="nav-inner">
           <div>
             <div className="mono-label tight">Rest timer</div>

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { prisma } from '../db.js'
 import { requireAuth } from '../auth/middleware.js'
 import { accountError, exerciseSlug, writeAccount } from '../account-data.js'
+import { catalogueTag } from '../../src/lib/workoutPlan.js'
 
 const router = Router()
 
@@ -13,7 +14,7 @@ const toListItem = e => ({
   slug: e.slug, name: e.name, level: e.level, equipment: e.equipment, primary: e.primaryMuscles,
 })
 const toDetail = e => ({
-  slug: e.slug, name: e.name, level: e.level, force: e.force, mechanic: e.mechanic,
+  slug: e.slug, name: e.name, level: e.level, force: e.force, mechanic: e.mechanic, movementPattern: catalogueTag(e),
   category: e.category, equipment: e.equipment, primary: e.primaryMuscles,
   secondary: e.secondaryMuscles, instructions: e.instructions, images: process.env.NODE_ENV === 'production' ? [] : e.images,
 })
@@ -112,6 +113,18 @@ router.post('/:slug/favourite', requireAuth, wrap(async (req, res) => {
 router.delete('/:slug/favourite', requireAuth, wrap(async (req, res) => {
   await changeFavourite(req.userId, exerciseSlug.parse(req.params.slug), false)
   res.json({ saved: false })
+}))
+
+router.get('/:slug/alternatives', wrap(async (req, res) => {
+  const slug = exerciseSlug.parse(req.params.slug)
+  const exercise = await prisma.exercise.findUnique({ where: { slug }, select: { id: true } })
+  if (!exercise) throw accountError(404, 'NOT_FOUND', 'Exercise not found')
+  const alternatives = await prisma.exerciseAlternative.findMany({
+    where: { exerciseId: exercise.id },
+    select: { reason: true, alternative: { select: { slug: true, name: true, equipment: true } } },
+    orderBy: { alternative: { name: 'asc' } },
+  })
+  res.json({ alternatives: alternatives.map(({ reason, alternative }) => ({ ...alternative, reason })) })
 }))
 
 // GET /api/v1/exercises/:slug  -> one exercise plus a few similar ones

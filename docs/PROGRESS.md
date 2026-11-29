@@ -1,6 +1,6 @@
 # GymForge — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 8.
+Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 9.
 
 ## Checkpoint status
 
@@ -13,8 +13,8 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 | 5 | Server-side data (profile, workouts, favourites synced to account) | Implemented, live verification pending |
 | 6 | Onboarding and nutrition engine | Implemented, database migration pending locally |
 | 7 | Go live (deploy API, DB, frontend; real emails; CI) | Done. Public deployment and Brevo reset email delivery confirmed by the owner. |
-| 8 | AI coach (lite) | Implemented. Live migration and provider verification pending. |
-| 9 | Smart workout generator | todo |
+| 8 | AI coach (lite) | Live with training summaries. Optional AI provider activation pending. |
+| 9 | Smart workout generator | Implemented and verified locally. Live migration and deployment pending. |
 | 10 | Progression, PRs, deloads, mid-session swaps | todo |
 | 11 | Workout history and charts | todo |
 | 12 | Food database (USDA + curated Indian foods) | todo |
@@ -29,8 +29,8 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 
 ## What exists today
 
-Frontend pages: Home, Onboarding (6 questions, saved through the account data layer), Plan (split by days/week, streak card, nutrition snapshot),
-Workout (tap and undo sets, reps and weight modal, rest timer, same-day resume), Exercises (server-side search,
+Frontend pages: Home, Onboarding (answers saved through the account data layer), Plan (generated weekly schedule, streak card, nutrition snapshot),
+Workout (today's routine, previews, tap and undo sets, reps and weight modal, time per lift, same-day resume), Exercises (server-side search,
 muscle/equipment/level filters, favourites filter, "show more"), Exercise (876 detail pages from the API with images + similar exercises;
 hand-written guide for squat; video slot), Nutrition (macros from profile, food guide, what-to-ignore), Auth (login / register /
 forgot / reset, live password checklist), and Coach (training questions, saved chats and suggested prompts). Nav shows Log in / Log out (with confirmation modal).
@@ -47,6 +47,7 @@ Backend: see `AGENTS.md` §6 for files. Endpoints:
 - `GET /api/v1/sessions?from&to` reads sessions by local date. `POST /api/v1/sessions` starts a session, `PATCH /api/v1/sessions/:id` saves notes, and `POST /api/v1/sessions/:id/sets` records a set or undoes it.
 - `GET /api/v1/exercises/favourites` lists saved exercises. `POST` and `DELETE /api/v1/exercises/:slug/favourite` save or remove one.
 - `GET /api/v1/coach/conversations` lists saved chats, `GET /api/v1/coach/conversations/:id` reads a chat, and `POST /api/v1/coach/messages` streams acceptance and the checked reply as newline-delimited JSON. All three require login.
+- `GET /api/v1/plans/current` reads or flags an out-of-date saved plan. `POST /api/v1/plans/generate` generates from account preferences. `GET /api/v1/exercises/:slug/alternatives` lists beginner alternatives by movement pattern.
 
 Database tables (Prisma): `exercises` (slug unique, name, level, force, mechanic, category, equipment, primaryMuscles[], secondaryMuscles[],
 instructions[], images[]), `users` (email unique, passwordHash), `refresh_tokens` (tokenHash unique, expiresAt, revokedAt),
@@ -88,16 +89,23 @@ account import checks are pending.
 - Signup and reset accept passwords without symbols. Eight characters, uppercase, lowercase, and a number are still required.
 - Verification covered the production build, disposable PostgreSQL migration and API, mocked AI budget and guardrails, reset with a symbol-free password, and Coach interaction in Chromium at seven widths.
 
+### Checkpoint 9 smart workout plans
+
+- Guests and signed-in accounts use the same rules for equipment, experience, schedule, session length, goal and favourites. New Plan and Workout screens show the resulting sessions and explain the exercise choices. Coach reads the same weekly plan.
+- The beginner catalogue uses 67 matched library exercises. They have reviewed movement and equipment tags, pattern-specific cues and mistakes, and same-pattern alternatives. Generic library exercises get a rule-based movement tag when viewed. No-equipment users get floor/bodyweight exercises and skip pulls that require a bar or weights.
+- Injury/avoid notes exclude recognized movement groups. Unclear or higher-risk notes pause plan generation and direct the user to a professional. The filters are conservative and do not prescribe rehabilitation.
+- New signed-in plans use `workout_plans`, `plan_days`, `plan_day_exercises` and `exercise_alternatives`. Each started session stores its exact exercise list and set targets. Legacy workouts and guest imports still work. Rest days offer read-only previews and active swaps arrive in checkpoint 10.
+- Plans use general healthy-adult training principles and simple starter ranges. [ACSM 2026 resistance training position stand](https://pubmed.ncbi.nlm.nih.gov/41843416/)
+- Verified the build, automated checks, plan generation and session logging with disposable PostgreSQL, and the guest flows and responsive layout in Chromium.
+
 ## Known gaps / tech debt (fix at the checkpoint noted)
 
-- Onboarding answers for equipment, experience and injuries are collected but unused → fix at **#6 / #9**.
-- Workout page uses the fixed "Full Body A" demo. Workouts come from the plan at **#9**.
-- Only the squat has a hand-written guide (steps, cues, mistakes, alternative); the other four workout lifts link into the library search → ongoing / **#9** (curate ~60 core movements).
+- The home page retains the sample split preview. Custom workout progression and active exercise swaps arrive at **#10**.
 - Production exercise photos are omitted pending individual rights verification.
 - Deployed URLs retain HashRouter links such as `/#/plan`.
 - Brevo replaced the Resend test sender. The owner confirmed reset email delivery from the live app.
 - No rate limiting, helmet, CSRF hardening beyond SameSite=Lax + JSON-only bodies → **#20**.
-- No tests yet → Vitest at **#6**; Playwright for the core journey later.
+- Vitest covers nutrition, Coach and workout rules. A persistent browser suite is still planned.
 - `npm audit` reports vulnerabilities in dev tooling (Vite dev server) → review at **#7**; do not use `npm audit fix --force`.
 - 401 lines in the network tab on page load when logged out are expected (the app asks `/me`, then tries `/auth/refresh`).
 

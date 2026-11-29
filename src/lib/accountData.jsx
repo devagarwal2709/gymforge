@@ -1,34 +1,36 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useState } from 'react'
-import { SPLITS, WARMUP, WORKOUT } from '../data.js'
+import { SPLITS } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import { useAuth } from './AuthProvider.jsx'
 import { api } from './api.js'
 import { NUTRITION_FIELDS, nutritionTargets } from './nutrition.js'
 import { fetchExercises } from './library.js'
+import { generatePlan, legacyWorkout, planInputs, scheduledWorkout } from './workoutPlan.js'
 import {
-  getBrowserHistory, getBrowserImport, getFavourites, getProfile, read, sessionKey, write,
+  browserEntry, getBrowserHistory, getBrowserImport, getFavourites, getProfile, read, sessionKey, write,
 } from './storage.js'
 
 const AccountDataContext = createContext(null)
 export const useAccountData = () => useContext(AccountDataContext)
 
-const workout = [WARMUP, ...WORKOUT]
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 const emptySet = () => ({ done: false, weight: null, reps: null })
 
-function workoutEntries(readSet) {
-  return Object.fromEntries(workout.map(ex => [
+function workoutEntries(prescription, readSet) {
+  return Object.fromEntries((prescription?.exercises ?? []).map(ex => [
     ex.id, { sets: Array.from({ length: ex.sets }, (_, i) => readSet(ex.id, i)) },
   ]))
 }
 
-function serverWorkout(session) {
+function serverWorkout(session, prescription, plan) {
+  if (session) prescription = session.prescription ?? legacyWorkout
   const stored = new Map((session?.sets ?? []).map(set => [`${set.exerciseSlug}:${set.setNumber}`, set]))
   return {
     id: session?.id ?? newId(),
     saved: Boolean(session),
-    entries: workoutEntries((id, i) => {
-      const set = stored.get(`${librarySlug(id)}:${i + 1}`)
+    prescription, plan,
+    entries: workoutEntries(prescription, (id, i) => {
+      const set = stored.get(`${id}:${i + 1}`)
       return set
         ? { id: set.id, done: set.done, weight: set.weightKg, reps: set.reps }
         : { ...emptySet(), id: newId() }
@@ -66,17 +68,27 @@ function listFavourites(favourites, query) {
 }
 
 const guestData = {
-  async loadWorkout(date) {
+  async getPlan(profile, favourites) {
+    return profile ? generatePlan(planInputs(profile, favourites)) : null
+  },
+  async loadWorkout(date, profile, favourites) {
     const saved = read(sessionKey(date))
-    return { entries: workoutEntries((id, i) => ({ ...emptySet(), ...saved?.[id]?.sets?.[i] })) }
+    const plan = saved ? null : await guestData.getPlan(profile, favourites)
+    const prescription = saved ? saved.prescription ?? legacyWorkout : scheduledWorkout(plan, date)
+    return { prescription, plan, legacy: Boolean(saved && !saved.prescription),
+      entries: workoutEntries(prescription, (id, i) => ({ ...emptySet(), ...browserEntry(saved, id)?.sets?.[i] })),
+    }
   },
   async saveSet(date, session, id, index, values) {
     const entries = {
       ...session.entries,
       [id]: { sets: session.entries[id].sets.map((set, i) => i === index ? { ...set, ...values } : set) },
     }
-    write(sessionKey(date), entries)
-    return { entries }
+    const saved = session.legacy
+      ? Object.fromEntries(legacyWorkout.exercises.map(ex => [ex.guide, entries[ex.id]]))
+      : { prescription: session.prescription, entries }
+    write(sessionKey(date), saved)
+    return { ...session, entries }
   },
   async history() { return getBrowserHistory() },
   async saveProfile(profile) {
@@ -92,17 +104,29 @@ const guestData = {
 }
 
 const serverData = {
+  async getPlan() {
+    const result = await api('GET', '/plans/current')
+    return result.needsGeneration ? (await api('POST', '/plans/generate')).plan : result.plan
+  },
   async loadWorkout(date) {
     const { sessions } = await api('GET', `/sessions?from=${date}&to=${date}`)
-    return serverWorkout(sessions[0])
+    if (sessions[0]) return serverWorkout(sessions[0])
+    const plan = await serverData.getPlan()
+    return serverWorkout(null, scheduledWorkout(plan, date), plan)
   },
   async saveSet(date, session, id, index, { done, weight, reps }) {
-    const sessionId = session.saved
-      ? session.id
-      : (await api('POST', '/sessions', { id: session.id, date })).session.id
+    let sessionId = session.id
+    if (!session.saved) {
+      const response = await api('POST', '/sessions', { id: session.id, date, planVersion: session.plan.version })
+      sessionId = response.session.id
+      const saved = response.session.prescription ?? legacyWorkout
+      if (!saved.exercises.some(ex => ex.id === id && index < ex.sets)) {
+        throw new Error('Another tab started a different workout. Reload to see the saved session.')
+      }
+    }
     const result = await api('POST', `/sessions/${encodeURIComponent(sessionId)}/sets`, {
       id: session.entries[id].sets[index].id,
-      exerciseSlug: librarySlug(id), setNumber: index + 1, done, weightKg: weight, reps,
+      exerciseSlug: id, setNumber: index + 1, done, weightKg: weight, reps,
     })
     return serverWorkout(result.session)
   },

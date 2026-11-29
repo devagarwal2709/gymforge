@@ -1,4 +1,4 @@
-import { WARMUP, WORKOUT } from '../data.js'
+import { legacyWorkout, workoutComplete } from './workoutPlan.js'
 import { librarySlug } from '../data/workoutExercises.js'
 
 export const read = (k, fallback = null) => {
@@ -40,24 +40,32 @@ function browserSessions() {
 
 export const getBrowserHistory = () => browserSessions().map(({ date, session }) => ({
   date,
-  completed: WORKOUT.every(ex => Array.from({ length: ex.sets }, (_, i) => session[ex.id]?.sets?.[i])
-    .every(set => set?.done === true)),
+  completed: workoutComplete(session.prescription, (slug, number) =>
+    browserEntry(session, slug)?.sets?.[number - 1]?.done === true),
 }))
+
+export function browserEntry(session, slug) {
+  if (!session) return undefined
+  if (session.prescription) return session.entries?.[slug]
+  const legacy = legacyWorkout.exercises.find(exercise => exercise.id === slug)
+  return legacy && session[legacy.guide]
+}
 
 export function getBrowserImport() {
   const profile = getProfile()
   const favourites = getFavourites()
   const sessions = browserSessions().flatMap(({ date, session }) => {
-    const sets = [WARMUP, ...WORKOUT].flatMap(ex => Array.from({ length: ex.sets }, (_, i) => {
-      const set = session[ex.id]?.sets?.[i]
+    const { prescription } = session
+    const sets = (prescription ?? legacyWorkout).exercises.flatMap(ex => Array.from({ length: ex.sets }, (_, i) => {
+      const set = browserEntry(session, ex.id)?.sets?.[i]
       if (typeof set?.done !== 'boolean') return null
       return {
-        exerciseSlug: librarySlug(ex.id), setNumber: i + 1, done: set.done,
+        exerciseSlug: ex.id, setNumber: i + 1, done: set.done,
         reps: Number.isInteger(set.reps) && set.reps >= 1 && set.reps <= 999 ? set.reps : null,
         weightKg: Number.isFinite(set.weight) && set.weight >= 0 ? set.weight : null,
       }
     }).filter(Boolean))
-    return sets.length ? [{ date, sets }] : []
+    return sets.length ? [{ date, prescription, sets }] : []
   })
   return profile || favourites.length || sessions.length ? { profile, favourites, sessions } : null
 }

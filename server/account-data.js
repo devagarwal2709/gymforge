@@ -1,8 +1,7 @@
 import { z } from 'zod'
 import { prisma } from './db.js'
-import { WARMUP, WORKOUT } from '../src/data.js'
 import { ACTIVITY } from '../src/lib/nutrition.js'
-import { librarySlug } from '../src/data/workoutExercises.js'
+import { legacyWorkout, workoutComplete } from '../src/lib/workoutPlan.js'
 
 export const localDate = z.string().refine(value => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -35,8 +34,6 @@ export const profileInput = z.object({
 export const recordId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/, 'Invalid record ID')
 export const exerciseSlug = z.string().min(1).max(200)
 
-const slotCounts = new Map([WARMUP, ...WORKOUT].map(ex => [librarySlug(ex.id), ex.sets]))
-const warmupSlug = librarySlug(WARMUP.id)
 export const setInput = z.object({
   exerciseSlug,
   setNumber: z.number().int().positive(),
@@ -44,21 +41,20 @@ export const setInput = z.object({
   reps: z.number().int().min(1).max(999).nullable(),
   weightKg: z.number().finite().nonnegative().nullable(),
 })
-export const validSetSlot = set => set.setNumber <= (slotCounts.get(set.exerciseSlug) ?? 0)
-export const MAX_SESSION_SETS = [...slotCounts.values()].reduce((total, count) => total + count, 0)
-
-export function isSessionComplete(sets) {
-  return WORKOUT.every(ex => {
-    const slug = librarySlug(ex.id)
-    return Array.from({ length: ex.sets }, (_, i) => i + 1)
-      .every(number => sets.some(set => set.exerciseSlug === slug && set.setNumber === number && set.done))
-  })
+export function exerciseSlot(prescription, set) {
+  return (prescription ?? legacyWorkout).exercises
+    .find(exercise => exercise.id === set.exerciseSlug && set.setNumber <= exercise.sets)
 }
 
-export const sessionView = session => ({ ...session, completed: isSessionComplete(session.sets) })
+export function isSessionComplete(sets, prescription) {
+  return workoutComplete(prescription, (slug, number) => sets.some(set =>
+    set.exerciseSlug === slug && set.setNumber === number && set.done))
+}
 
-export function setValues(set, exerciseId) {
-  const loggedLift = set.done && set.exerciseSlug !== warmupSlug
+export const sessionView = session => ({ ...session, completed: isSessionComplete(session.sets, session.prescription) })
+
+export function setValues(set, exerciseId, timed) {
+  const loggedLift = set.done && !timed
   return {
     exerciseId,
     reps: loggedLift ? set.reps : null,

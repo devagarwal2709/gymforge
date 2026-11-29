@@ -1,5 +1,5 @@
-import { SPLITS, WORKOUT } from '../../src/data.js'
 import { isSessionComplete } from '../account-data.js'
+import { accountWorkoutPlan } from '../workout-plans.js'
 import { recentWindow } from './safety.js'
 
 export async function getProfile(db, userId) {
@@ -13,13 +13,13 @@ export async function getProfile(db, userId) {
   })
 }
 
-export function getPlan(profile) {
-  const split = SPLITS[profile?.days]
-  if (!split) return null
-  return {
-    name: split.name, days: split.days, schedule: split.schedule, goal: profile.goal,
-    experience: profile.experience, equipment: profile.equipment, sessionMinutes: profile.sessionMinutes,
-    workoutScreen: { name: 'Full Body A', exercises: WORKOUT.map(({ name, sets, reps }) => ({ name, sets, reps })) },
+export async function getPlan(db, userId) {
+  const { plan } = await accountWorkoutPlan(db, userId, { draft: true })
+  return plan && {
+    name: plan.name, equipment: plan.equipment, sessionMinutes: plan.minutes,
+    days: plan.days.map(({ name, exercises, index }) => ({
+      index, name, exercises: exercises.map(({ name, sets, repRange }) => ({ name, sets, repRange })),
+    })),
   }
 }
 
@@ -28,13 +28,13 @@ export async function getRecentLogs(db, userId, timezone) {
     where: { userId, date: recentWindow(new Date(), timezone) },
     orderBy: { date: 'desc' },
     take: 14,
-    select: { date: true, sets: {
+    select: { date: true, prescription: true, sets: {
       where: { done: true },
       select: { exerciseSlug: true, setNumber: true, done: true, reps: true, weightKg: true },
     } },
   })
-  return sessions.map(({ date, sets }) => ({
-    date, completed: isSessionComplete(sets), loggedSetCount: sets.length,
+  return sessions.map(({ date, sets, prescription }) => ({
+    date, completed: isSessionComplete(sets, prescription), loggedSetCount: sets.length,
     sets: sets.slice(0, 20).map(({ exerciseSlug, reps, weightKg }) => ({ exerciseSlug, reps, weightKg })),
   }))
 }
@@ -62,8 +62,11 @@ export function localCoachReply(question, { plan, logs, exercises }) {
   }
   if (/\b(plan|week|schedule|next session|what should i train)\b/i.test(question)) {
     if (!plan) return 'Finish onboarding to see your weekly split here.'
-    return 'Your saved split is ' + plan.name + ' (' + plan.days +
-      '). The current Workout screen opens the Full Body A session. See Plan for your full weekly schedule.'
+    const week = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+    const days = plan.days.filter(day => day.exercises.length)
+    if (!days.length) return 'Your plan has no scheduled workouts. Open Plan to see which preferences or restrictions apply.'
+    return 'Your plan is ' + plan.name + ' (' + plan.sessionMinutes + ' min per session).\n\n' +
+      days.map(day => week[day.index] + ' · ' + day.exercises.map(ex => ex.name).join(', ')).join('\n')
   }
   if (exercises.length) {
     return 'Here are matching exercises from GymForge. Open a result to see its instructions and equipment.'

@@ -9,6 +9,7 @@ import auth from './routes/auth.js'
 import me from './routes/me.js'
 import sessions from './routes/sessions.js'
 import coach from './routes/coach.js'
+import plans from './routes/plans.js'
 
 export function createApp({ serveFrontend = false } = {}) {
   checkProductionConfig()
@@ -45,6 +46,7 @@ export function createApp({ serveFrontend = false } = {}) {
   app.use('/api/v1/me', me)
   app.use('/api/v1/sessions', sessions)
   app.use('/api/v1/coach', coach)
+  app.use('/api/v1/plans', plans)
 
   // Anything else under /api is an unknown endpoint
   app.use('/api', (req, res) => {

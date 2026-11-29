@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import Video from '../components/Video.jsx'
 import { EXERCISES, WORKOUT } from '../data.js'
@@ -13,6 +13,7 @@ const LEVEL_TAG = { beginner: 'amber', intermediate: 'blue', expert: 'muted' }
 
 export default function Exercise() {
   const { slug } = useParams()
+  const { state } = useLocation()
   const { ready, favourites, saveFavourite } = useAccountData()
   const curated = EXERCISES[slug]
   const meta = WORKOUT.find(e => e.id === slug)
@@ -63,7 +64,8 @@ export default function Exercise() {
       similar: ex.similar,
     }
   }
-  const back = isCurated ? ['/workout', 'Back to workout'] : ['/exercises', 'Library']
+  const fromWorkout = isCurated || state?.fromWorkout
+  const back = fromWorkout ? ['/workout', 'Back to workout'] : ['/exercises', 'Library']
 
   if (!view) {
     return (
@@ -89,21 +91,6 @@ export default function Exercise() {
         {saveError && <p className="error" role="alert">{saveError}</p>}
         <div className="tag-row">{view.tags.map(([c, t]) => <span key={t} className={'tag ' + c}>{t}</span>)}</div>
       </div>
-
-      {view.curated && (
-        <>
-          <div className="card in-plan">
-            <span className="dot amber" />
-            <p className="muted grow"><strong>In today's session</strong> — Full Body A · 3 sets · 10 reps each</p>
-            <Link to="/workout" className="amber-link small">Go to session →</Link>
-          </div>
-          <div className="hairline-grid three spaced">
-            {[['3 × 10', 'Sets × Reps'], ['2–3 min', 'Rest'], ['Moderate', 'Intensity']].map(([v, l]) => (
-              <div key={l}><div className="cell-num">{v}</div><div className="cell-label">{l}</div></div>
-            ))}
-          </div>
-        </>
-      )}
 
       {view.images?.length > 0 && (
         <div className="ex-imgs">
@@ -182,7 +169,7 @@ export default function Exercise() {
       )}
 
       <div className="btn-row spaced">
-        <Link to={isCurated ? '/workout' : '/exercises'} className="btn-primary">{isCurated ? 'Back to workout' : 'Back to library'} →</Link>
+        <Link to={back[0]} className="btn-primary">{fromWorkout ? 'Back to workout' : 'Back to library'} →</Link>
         <Link to="/plan" className="btn-ghost">My plan</Link>
       </div>
     </Layout>

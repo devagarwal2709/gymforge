@@ -98,8 +98,9 @@ router.post('/messages', wrap(async (req, res) => {
     let answer = turn.boundary
     let exercises = []
     if (!answer) {
-      const plan = getPlan(turn.profile)
-      const [logs, matches] = await Promise.all([getRecentLogs(prisma, userId, timezone), searchExercises(prisma, text)])
+      const [plan, logs, matches] = await Promise.all([
+        getPlan(prisma, userId), getRecentLogs(prisma, userId, timezone), searchExercises(prisma, text),
+      ])
       exercises = matches
       const context = { plan, logs, exercises }
       if (turn.useAI) {
