@@ -1,6 +1,6 @@
 # GymForge — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 11.
+Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 12.
 
 ## Checkpoint status
 
@@ -17,7 +17,7 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 | 9 | Smart workout generator | Shipped. Live deployment confirmed by the owner. |
 | 10 | Progression, PRs, deloads, mid-session swaps | Shipped per owner confirmation. |
 | 11 | Workout history and charts | Implemented locally. Production deployment pending. |
-| 12 | Food database (USDA + curated Indian foods) | todo |
+| 12 | Food database (USDA + curated Indian foods) | Implemented locally. Production import and deployment pending. |
 | 13 | Food search and meal logging | todo |
 | 14 | Daily nutrient breakdown (micronutrients) | todo |
 | 15 | Custom diet plans (veg / non-veg / allergies) | todo |
@@ -99,6 +99,10 @@ account import checks are pending.
 - Plans use general healthy-adult training principles and simple starter ranges. [ACSM 2026 resistance training position stand](https://pubmed.ncbi.nlm.nih.gov/41843416/)
 - Verified the build, automated checks, plan generation and session logging with disposable PostgreSQL, and the guest flows and responsive layout in Chromium.
 
+### Checkpoint 12 food database
+
+The catalogue contains 7,793 SR Legacy foods, 411 Foundation foods and 149 Indian ingredients and recipe estimates. The search API exposes available nutrient measurements per 100 g, their sources and weighed portions. Optional USDA live search caches additional foods. No new npm dependencies. Deployment and source notes are in `docs/DEPLOYMENT.md`. Food search UI and meal logging are checkpoint 13.
+
 ### Checkpoint 11 workout history
 
 History pages through four calendar weeks at a time. Exercise charts show the heaviest set or best reps for each logged day. Weekly muscle volume counts completed working sets, including bodyweight exercises. Timed warm-ups are excluded. Guest and account histories share the same calculations and use the existing session data. No migration or chart dependency.
@@ -145,7 +149,7 @@ History pages through four calendar weeks at a time. Exercise charts show the he
 
 - **Own demo videos** → slot already exists: add `slug: 'https://youtube…'` entries to `src/data/videos.js` (no code change needed).
 - **Veg / non-veg / eggetarian / vegan preference + allergies in the profile** → collect at #6, enforce in the diet generator at #15 (hard constraints).
-- **Indian food data** → #12 (confirm licences for IFCT 2017 and Indian Nutrient Databank, otherwise hand-build ~150 curated foods/dishes with source marked).
+- **Indian food data** → #12 implemented with original estimates and USDA ingredient references.
 - Hosting choice and free-tier terms → decide with the owner at #7 (terms change; check current ones).
 - (Add new requests here with the checkpoint they attach to.)
 

@@ -68,3 +68,25 @@ Exercise instructions remain available in production. Exercise photos are omitte
 The production build, migrations, 876-exercise bootstrap, login, and secure cookie settings passed against disposable PostgreSQL. The password-reset flow passed with a simulated Brevo response, including the cooldown, a concurrent token reuse attempt, and login with the new password. Real delivery needs a test from the deployed app after Brevo sender setup.
 
 The dependency audit prompted updates to Zod, React Router, Vite, and Vitest. Four reported entries remain in the Prisma 6 CLI dependency chain, stemming from advisories for DeepmergeTS and Effect. Keep the migration toolchain on trusted project input. [DeepmergeTS advisory](https://github.com/advisories/GHSA-ggr8-5vv4-36mx) · [Effect advisory](https://github.com/advisories/GHSA-7589-6fvf-x4pw)
+
+## Checkpoint 12 food catalogue
+
+The isolated PostgreSQL database used about 82 MB after import. Check available storage in Neon before importing. Run this once from the project folder in VS Code PowerShell. It uses your installed Python 3 and PostgreSQL command-line tools, downloads two public USDA archives, applies the Prisma migration and imports the catalogue. The script asks for the **direct Neon production URL** with pooling off. Paste it at the hidden prompt. It does not write the connection string to a file.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\deploy-foods.ps1
+```
+
+Wait for **Imported 8353 foods** before running:
+
+```powershell
+git push origin main
+```
+
+When Vercel shows Ready, open `/api/v1/foods?q=rajma` and `/api/v1/foods?q=apple` on the production domain. Both return JSON with nutrient amounts per 100 g and available portions. Meal logging and the search screen belong to checkpoint 13.
+
+**Optional extended search.** The imported catalogue works without a USDA account. To search additional branded and survey foods, create a free FoodData Central developer key, save it as `FDC_API_KEY` in Vercel's Production environment and redeploy. Try `/api/v1/foods?q=yogurt&online=1`. The response field `live` reports availability. Newly retrieved foods stay in the database. Temporary upstream failures preserve local results. [USDA API guide](https://fdc.nal.usda.gov/api-guide/)
+
+**Data sources and reuse.** U.S. Department of Agriculture, Agricultural Research Service, FoodData Central. SR Legacy (April 2018) and Foundation (April 2025) are CC0. The importer verifies each archive's SHA-256 before use. Short Indian names refer to specific USDA records. The prepared dishes use original GymForge ingredient weights with USDA nutrient values. They are estimates for the listed recipe including only its specified ingredients. Recipe source v1 is recorded per value, and the ingredient IDs and gram weights are in `server/foods/indian-recipes.txt`. No IFCT or Indian Nutrient Databank material is distributed. [USDA releases](https://fdc.nal.usda.gov/download-datasets/) · [USDA licensing](https://fdc.nal.usda.gov/api-guide/#bkmk-6)
+
+Each USDA nutrient keeps its reported unit. Unknown and invalid negative values are omitted. Recipe values require a measurement for every ingredient. The importer flags macro-energy differences over both 20 kcal and 20% per 100 g and retains the reported energy because fibre, alcohol and specific Atwater factors can affect it. Each import runs in one transaction and preserves existing food IDs.

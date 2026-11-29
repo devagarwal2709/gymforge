@@ -265,3 +265,44 @@ model CoachBudget {
 
   @@map("ai_budgets")
 }
+
+model Food {
+  id       Int    @id @default(autoincrement())
+  source   String
+  sourceId String @map("source_id")
+  name     String
+  brand    String?
+  category String?
+  nutrients FoodNutrient[]
+  portions FoodPortion[]
+  @@unique([source, sourceId])
+  @@map("foods")
+}
+
+model Nutrient {
+  code String @id
+  name String
+  unit String
+  values FoodNutrient[]
+  @@map("nutrients")
+}
+
+model FoodNutrient {
+  foodId Int @map("food_id")
+  code String
+  amount Float @map("amount_per_100g")
+  source String
+  food Food @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  nutrient Nutrient @relation(fields: [code], references: [code])
+  @@id([foodId, code])
+  @@map("food_nutrients")
+}
+
+model FoodPortion {
+  foodId Int @map("food_id")
+  label String
+  grams Float
+  food Food @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  @@id([foodId, label])
+  @@map("food_portions")
+}
