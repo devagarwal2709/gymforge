@@ -7,6 +7,7 @@ import { planWeek } from '../lib/nutrition.js'
 import { dateKey } from '../lib/storage.js'
 import { useAccountData } from '../lib/accountData.jsx'
 import { dayIndex, workoutAlternatives } from '../lib/workoutPlan.js'
+import { personalRecords } from '../lib/workoutProgress.js'
 import { useLocalDate } from '../lib/useLocalDate.js'
 
 function beep() {
@@ -22,33 +23,42 @@ function beep() {
   navigator.vibrate?.([200, 100, 200])
 }
 
-function Card({ ex, data, active, onTap, saving, profile }) {
+const loadFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
+
+function Card({ ex, data, active, onTap, onEdit, onSwap, saving, progress }) {
   const all = data.sets.every(s => s.done), any = data.sets.some(s => s.done)
-  const alternatives = workoutAlternatives(ex.id, profile)
+  const records = progress ? personalRecords(data.sets, progress.previous) : []
+  const target = progress?.suggestion
   return (
     <div id={`lift-${ex.id}`} tabIndex={-1} aria-label={ex.name} className={'exercise-card' + (all ? ' done' : active || any ? ' active' : '')}>
       <div className="exercise-top">
         <div className="grow"><div className="exercise-name">{ex.name}</div><div className="muted small">{ex.muscles}</div></div>
         <Link to={`/exercises/${encodeURIComponent(ex.guide ?? ex.id)}`} state={{ fromWorkout: true }} className="amber-link small">How to →</Link>
       </div>
+      {target && <div className="workout-suggestion">
+        <strong>{target.kind === 'deload' ? 'Lighter session' : 'Suggested weight'} · {loadFormat.format(target.weightKg)} kg</strong>
+        <p className="muted small">{target.reason}</p>
+      </div>}
       <div className="sets-row">
         {data.sets.map((s, i) => {
           const next = !s.done && !all && (i === 0 || data.sets[i - 1].done)
-          return (
-            <button key={i} className={'set-box' + (s.done ? ' done-set' : next ? ' active-set' : '')} aria-label={`${ex.name}, ${ex.label || `set ${i + 1}`}`} aria-pressed={s.done} disabled={saving} onClick={() => onTap(ex.id, i)}>
+          return <div className="workout-set" key={i}>
+            <button className={'set-box' + (s.done ? ' done-set' : next ? ' active-set' : '')} aria-label={`${ex.name}, ${ex.label || `set ${i + 1}`}`} aria-pressed={s.done} disabled={saving} onClick={() => onTap(ex.id, i)}>
               <div className="set-num">{ex.label || `Set ${i + 1}`}</div>
               <div className="set-reps">{s.reps ?? ex.repRange}{!ex.timed && ' reps'}</div>
-              <div className="set-weight">{s.weight != null ? `${s.weight} kg` : '—'}</div>
+              <div className="set-weight">{s.weight != null ? loadFormat.format(s.weight) + ' kg' : '—'}</div>
+              {s.rpe != null && <div className="set-weight">RPE {s.rpe}</div>}
+              {records[i] && <span className="workout-pr">{records[i]}</span>}
             </button>
-          )
+            {s.done && !ex.timed && <button type="button" className="amber-link small workout-set-edit"
+              aria-label={`Edit ${ex.name}, set ${i + 1}`} disabled={saving} onClick={() => onEdit(ex.id, i)}>Edit</button>}
+          </div>
         })}
       </div>
       {ex.cue && <details className="form-cue"><summary>{ex.reason ? 'Why this lift and how to do it' : 'Form cue'}</summary>
         {ex.reason && <p>{ex.reason}</p>}<p>{ex.cue}</p>{ex.mistake && <p>{ex.mistake}</p>}
-        {alternatives.length > 0 && <p>Alternatives{' '}{alternatives.map((option, i) =>
-          <span key={option.slug}>{i > 0 && ' · '}<Link className="amber-link" to={`/exercises/${encodeURIComponent(option.slug)}`} state={{ fromWorkout: true }}>{option.name}</Link></span>
-        )}</p>}
       </details>}
+      {onSwap && <button type="button" className="btn-ghost sm workout-swap" disabled={saving} onClick={onSwap}>Swap exercise</button>}
       {all && <div className="done-check">✓ Done</div>}
     </div>
   )
@@ -73,9 +83,15 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
   const [pending, setPending] = useState(null)
   const [weight, setWeight] = useState('')
   const [reps, setReps] = useState('')
+  const [rpe, setRpe] = useState('')
+  const [adjustment, setAdjustment] = useState(null)
+  const [progress, setProgress] = useState(null)
+  const [progressError, setProgressError] = useState('')
+  const [progressRetry, setProgressRetry] = useState(0)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [timer, setTimer] = useState({ show: false, left: 0, next: '' })
+  const lifts = session?.prescription?.exercises.filter(exercise => !exercise.timed).map(exercise => exercise.id).join(',')
 
   useEffect(() => {
     const today = dateKey()
@@ -92,6 +108,15 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
       .catch(err => { if (active) setLoadingError(err.message) })
     return () => { active = false }
   }, [data, date, onDayChange, preview, profile, favourites, retry])
+
+  useEffect(() => {
+    if (!lifts) return
+    let active = true
+    data.getWorkoutProgress(date, lifts.split(','), profile)
+      .then(result => { if (active) setProgress(result) })
+      .catch(() => { if (active) setProgressError('Previous weights and records couldn’t load.') })
+    return () => { active = false }
+  }, [data, date, lifts, profile, progressRetry])
 
   // countdown tick
   useEffect(() => {
@@ -151,7 +176,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
   const doneCount = main.filter(e => isDone(e.id)).length
   const firstUndone = exercises.find(e => !isDone(e.id))?.id
 
-  async function update(id, idx, patch) {
+  async function mutate(save) {
     const today = dateKey()
     if (today !== date) {
       onDayChange(today)
@@ -161,7 +186,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
     setSaving(true)
     setSaveError('')
     try {
-      const saved = await data.saveSet(today, session, id, idx, patch)
+      const saved = await save(today)
       setSession(saved)
       return true
     } catch (err) {
@@ -172,6 +197,26 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
     }
   }
 
+  const update = (id, index, patch) => mutate(today => data.saveSet(today, session, id, index, patch))
+
+  async function changeWorkout(action) {
+    if (!await mutate(today => data.adjustWorkout(today, session, action, profile))) return
+    setAdjustment(null)
+    setTimer({ show: false, left: 0, next: '' })
+  }
+
+  if (session.skipped) return <Layout back="/plan" backLabel="My plan">
+    <header className="workout-heading">
+      <h1>Workout skipped</h1>
+      <p className="muted">Your logged sets are saved. Resume if you decide to train today.</p>
+    </header>
+    {saveError && <p className="error" role="alert">{saveError}</p>}
+    <div className="btn-row">
+      <button type="button" className="btn-primary" disabled={saving} onClick={() => changeWorkout({ type: 'resume' })}>Resume workout</button>
+      <Link to="/plan" className="btn-ghost">Back to plan</Link>
+    </div>
+  </Layout>
+
   function tap(id, idx) {
     const today = dateKey()
     if (today !== date) {
@@ -180,13 +225,29 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
     }
     const s = entries[id].sets[idx]
     const ex = exercises.find(e => e.id === id)
-    if (s.done) return update(id, idx, { done: false, weight: null, reps: null })
-    if (ex.timed) return update(id, idx, { done: true, weight: null, reps: null })
+    if (s.done) return update(id, idx, { done: false, weight: null, reps: null, rpe: null })
+    if (ex.timed) return update(id, idx, { done: true, weight: null, reps: null, rpe: null })
     const last = [...entries[id].sets].reverse().find(x => x.weight != null)
     setWeight(last ? String(last.weight) : '')
     setReps(String(ex.reps))
+    setRpe('')
     setSaveError('')
-    setPending({ id, idx })
+    setPending({ id, idx, editing: false })
+  }
+
+  function editSet(id, idx) {
+    const set = entries[id].sets[idx]
+    setWeight(set.weight == null ? '' : String(set.weight))
+    setReps(String(set.reps ?? ''))
+    setRpe(String(set.rpe ?? ''))
+    setSaveError('')
+    setPending({ id, idx, editing: true })
+  }
+
+  async function removeSet() {
+    if (!await mutate(today => data.deleteSet(today, session, pending.id, pending.idx))) return
+    setPending(null)
+    setAdjustment(null)
   }
 
   function nextLabel(id, idx) {
@@ -209,9 +270,14 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
       setSaveError('Enter a weight of zero or more, or skip the weight.')
       return
     }
-    if (!await update(id, idx, { done: true, weight: w, reps: completedReps })) return
+    const effort = rpe === '' ? null : Number(rpe)
+    if (effort !== null && (!Number.isInteger(effort) || effort < 1 || effort > 10)) {
+      setSaveError('Enter an effort from 1 to 10, or leave it blank.')
+      return
+    }
+    if (!await update(id, idx, { done: true, weight: w, reps: completedReps, rpe: effort })) return
     const duration = exercises.find(e => e.id === id).restSeconds
-    setTimer({ show: true, left: duration, duration, next: nextLabel(id, idx) })
+    if (!pending.editing) setTimer({ show: true, left: duration, duration, next: nextLabel(id, idx) })
     setPending(null)
   }
 
@@ -220,6 +286,12 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
 
   const totalSets = main.reduce((sum, ex) => sum + ex.sets, 0)
   const loggedSets = main.reduce((sum, ex) => sum + entries[ex.id].sets.filter(set => set.done).length, 0)
+  const canShorten = !prescription.shortened && main.some(ex => ex.sets > 1 && !entries[ex.id].sets.at(-1).done)
+
+  function openAdjustment(action) {
+    setSaveError('')
+    setAdjustment(action)
+  }
 
   function jumpToLift(id) {
     const card = document.getElementById(`lift-${id}`)
@@ -232,7 +304,13 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
       <header className="workout-heading">
         <p className="eyebrow">{weekday} · Week {planWeek(profile?.planStartDate, date)}</p>
         <h1>{prescription.name}</h1>
-        <p className="muted">{main.length} exercises · {totalSets} working sets</p>
+        <p className="muted">{main.length} exercises · {totalSets} working sets{prescription.shortened && ' · Shortened'}</p>
+        {doneCount < main.length && <div className="btn-row workout-actions">
+          {canShorten && <button type="button" className="btn-ghost sm" disabled={saving}
+            onClick={() => openAdjustment({ type: 'shorten' })}>Shorten workout</button>}
+          <button type="button" className="btn-ghost sm" disabled={saving}
+            onClick={() => openAdjustment({ type: 'skip' })}>Skip workout</button>
+        </div>}
       </header>
       <div className="session-layout">
       <aside className="session-index" aria-label="Session overview">
@@ -251,23 +329,29 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
         </div>
       </aside>
       <section className="session-log" aria-label="Workout log">
-      {!pending && saveError && <p className="error" role="alert">{saveError}</p>}
+      {!pending && !adjustment && saveError && <p className="error" role="alert">{saveError}</p>}
+      {progressError && <p className="muted small" role="status">{progressError}{' '}
+        <button className="amber-link" onClick={() => { setProgressError(''); setProgressRetry(value => value + 1) }}>Try again</button>
+      </p>}
 
       <div className="mono-label">Warm up</div>
       {exercises.some(ex => ex.timed) ? <div className="exercise-list">
         {exercises.filter(ex => ex.timed).map(ex =>
-          <Card key={ex.id} ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} saving={saving} profile={profile} />
+          <Card key={ex.id} ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} saving={saving} />
         )}
       </div> : <p className="muted para">Start with a few minutes of easy movement and practise each exercise lightly before your working sets.</p>}
 
       <div className="mono-label gap-top">Main work</div>
       <div className="exercise-list" style={{ '--fill': doneCount / main.length }}>
-        {main.map((ex, i) => (
-          <div key={ex.id} className="contents">
+        {main.map((ex, i) => {
+          const options = entries[ex.id].sets.some(set => set.done) ? [] :
+            workoutAlternatives(ex.id, profile).filter(option => !entries[option.slug])
+          return <div key={ex.id} className="contents">
             {i > 0 && <div className="rest-row"><span>Rest</span><i /><span>{main[i - 1].restSeconds}s</span></div>}
-            <Card ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} saving={saving} profile={profile} />
+            <Card ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} onEdit={editSet} saving={saving}
+              progress={progress?.[ex.id]} onSwap={options.length ? () => openAdjustment({ type: 'swap', from: ex.id, options }) : null} />
           </div>
-        ))}
+        })}
       </div>
 
       {doneCount === main.length && (
@@ -308,11 +392,43 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
               disabled={saving} onChange={e => setWeight(e.target.value)} onKeyDown={e => e.key === 'Enter' && finishSet(false)} />
             <div className="unit-badge">kg</div>
           </div>
+          <label className="mono-label tight" htmlFor="set-rpe">Effort (RPE, optional)</label>
+          <div className="input-row">
+            <input id="set-rpe" className="input-field" type="number" inputMode="numeric" min="1" max="10" step="1"
+              value={rpe} placeholder="1–10, where 10 is maximum effort" disabled={saving} onChange={e => setRpe(e.target.value)} />
+          </div>
           {pending && saveError && <p className="error" role="alert">{saveError}</p>}
           <div className="btn-row">
-            <button className="btn-primary grow" disabled={saving} onClick={() => finishSet(false)}>{saving ? 'Saving…' : 'Done'}</button>
-            <button className="btn-ghost" disabled={saving} onClick={() => finishSet(true)}>Skip weight</button>
+            <button className="btn-primary grow" disabled={saving} onClick={() => finishSet(false)}>{saving ? 'Saving…' : pending?.editing ? 'Save changes' : 'Done'}</button>
+            {pending?.editing ? <button className="btn-ghost" disabled={saving}
+              onClick={() => openAdjustment({ type: 'delete' })}>Delete set</button> :
+              <button className="btn-ghost" disabled={saving} onClick={() => finishSet(true)}>Skip weight</button>}
           </div>
+      </Modal>
+
+      <Modal open={Boolean(adjustment)} titleId="workout-adjustment-title" onClose={saving ? undefined : () => setAdjustment(null)}>
+        <h3 className="lg" id="workout-adjustment-title">{adjustment?.type === 'swap' ? 'Swap exercise' :
+          adjustment?.type === 'skip' ? 'Skip today’s workout?' :
+            adjustment?.type === 'delete' ? 'Delete this set?' : 'Shorten today’s workout?'}</h3>
+        {adjustment?.type === 'swap' ? <div className="workout-options">
+          {adjustment.options.map(option => <button type="button" className="btn-ghost" key={option.slug} disabled={saving}
+            onClick={() => changeWorkout({ type: 'swap', from: adjustment.from, to: option.slug })}>
+            {option.name}
+          </button>)}
+        </div> : <p className="muted small">
+          {adjustment?.type === 'skip' ? 'Keep your recorded sets and mark today skipped.' :
+            adjustment?.type === 'delete' ? 'You can log this set again after deleting its current entry.' :
+              'Remove one remaining set per lift where possible. Your recorded sets stay saved.'}
+        </p>}
+        {adjustment && saveError && <p className="error" role="alert">{saveError}</p>}
+        <div className="btn-row">
+          {adjustment?.type !== 'swap' && <button type="button" className="btn-primary" disabled={saving}
+            onClick={() => adjustment.type === 'delete' ? removeSet() : changeWorkout(adjustment)}>
+            {saving ? 'Saving…' : adjustment?.type === 'skip' ? 'Skip workout' :
+              adjustment?.type === 'delete' ? 'Delete set' : 'Shorten workout'}
+          </button>}
+          <button type="button" className="btn-ghost" disabled={saving} onClick={() => setAdjustment(null)}>Cancel</button>
+        </div>
       </Modal>
     </Layout>
   )

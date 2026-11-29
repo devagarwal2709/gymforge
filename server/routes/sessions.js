@@ -3,10 +3,12 @@ import { z } from 'zod'
 import { prisma } from '../db.js'
 import { requireAuth } from '../auth/middleware.js'
 import {
-  accountError, exerciseSlot, isSessionComplete, localDate, recordId, sessionView, setInput, setValues, writeAccount,
+  accountError, exerciseSlug, exerciseSlot, isSessionComplete, localDate, recordId, sessionView, setInput, setValues, writeAccount,
 } from '../account-data.js'
 import { accountWorkoutPlan } from '../workout-plans.js'
 import { scheduledWorkout } from '../../src/lib/workoutPlan.js'
+import { adjustWorkout } from '../../src/lib/workoutAdjustments.js'
+import { accountWorkoutProgress } from '../workout-progress.js'
 
 const router = Router()
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next)
@@ -16,7 +18,19 @@ const dateRange = z.object({ from: localDate.optional(), to: localDate.optional(
   .refine(({ from, to }) => !from || !to || from <= to, { path: ['to'], message: 'End date must be on or after start date' })
 const createInput = z.object({ id: recordId, date: localDate, planVersion: z.string().regex(/^[a-f0-9]{64}$/).optional() })
 const updateInput = z.object({ notes: z.string().max(2000).nullable() })
-const logInput = setInput.extend({ id: recordId })
+const revision = z.number().int().nonnegative().max(1_000_000)
+const logInput = setInput.extend({ id: recordId, adjustmentVersion: revision.default(0) })
+const actionInput = z.object({
+  adjustmentVersion: revision,
+  action: z.discriminatedUnion('type', [
+    z.object({ type: z.literal('swap'), from: exerciseSlug, to: exerciseSlug }),
+    z.object({ type: z.enum(['skip', 'resume', 'shorten']) }),
+  ]),
+})
+const progressInput = z.object({
+  before: localDate,
+  slugs: z.string().max(1406).transform(value => value.split(',')).pipe(z.array(exerciseSlug).min(1).max(7)),
+})
 
 async function findSession(db, id, userId) {
   const session = await db.workoutSession.findFirst({ where: { id, userId } })
@@ -24,15 +38,35 @@ async function findSession(db, id, userId) {
   return session
 }
 
+function checkVersion(session, version) {
+  if (session.adjustmentVersion !== version) {
+    throw accountError(409, 'WORKOUT_CHANGED', 'Your workout changed in another tab. Reload to get the saved version.')
+  }
+}
+
+async function saveCompletion(tx, current) {
+  const sets = await tx.sessionSet.findMany({ where: { sessionId: current.id } })
+  const completed = !current.skippedAt && isSessionComplete(sets, current.prescription)
+  const finishedAt = completed ? current.finishedAt || new Date() : null
+  return tx.workoutSession.update({ where: { id: current.id }, data: { finishedAt }, include: { sets: true } })
+}
+
+router.get('/progress', wrap(async (req, res) => {
+  const { before, slugs } = progressInput.parse(req.query)
+  res.json({ progress: await accountWorkoutProgress(req.userId, [...new Set(slugs)], before) })
+}))
+
 router.get('/', wrap(async (req, res) => {
   const { from, to, summary } = dateRange.parse(req.query)
   const where = { userId: req.userId, date: { gte: from, lte: to } }
   if (summary) {
     const sessions = await prisma.workoutSession.findMany({
       where,
-      select: { date: true, prescription: true, sets: { select: { exerciseSlug: true, setNumber: true, done: true } } },
+      select: { date: true, skippedAt: true, prescription: true, sets: { select: { exerciseSlug: true, setNumber: true, done: true } } },
     })
-    return res.json({ sessions: sessions.map(({ date, sets, prescription }) => ({ date, completed: isSessionComplete(sets, prescription) })) })
+    return res.json({ sessions: sessions.map(({ date, sets, prescription, skippedAt }) => ({
+      date, skipped: Boolean(skippedAt), completed: !skippedAt && isSessionComplete(sets, prescription),
+    })) })
   }
   const sessions = await prisma.workoutSession.findMany({
     where,
@@ -82,6 +116,8 @@ router.post('/:id/sets', wrap(async (req, res) => {
   const body = logInput.parse(req.body)
   const session = await writeAccount(req.userId, async tx => {
     const current = await findSession(tx, sessionId, req.userId)
+    checkVersion(current, body.adjustmentVersion)
+    if (current.skippedAt) throw accountError(409, 'WORKOUT_SKIPPED', 'Resume this workout before logging sets.')
     const planned = exerciseSlot(current.prescription, body)
     if (!planned) throw accountError(400, 'BAD_REQUEST', 'This exercise or set is outside the saved workout.')
     if (body.done && !planned.timed && body.reps === null) {
@@ -90,14 +126,53 @@ router.post('/:id/sets', wrap(async (req, res) => {
     const exercise = await tx.exercise.findUnique({ where: { slug: body.exerciseSlug }, select: { id: true } })
     const slot = { sessionId, exerciseSlug: body.exerciseSlug, setNumber: body.setNumber }
     const data = setValues(body, exercise?.id ?? null, planned.timed)
+    const update = { ...data }
+    if (body.done && body.rpe === undefined && !planned.timed) delete update.rpe
     await tx.sessionSet.upsert({
       where: { sessionId_exerciseSlug_setNumber: slot },
       create: { id: body.id, ...slot, ...data },
-      update: data,
+      update,
     })
+    return saveCompletion(tx, current)
+  })
+  res.json({ session: sessionView(session) })
+}))
+
+router.delete('/:id/sets/:slug/:number', wrap(async (req, res) => {
+  const sessionId = recordId.parse(req.params.id)
+  const slug = exerciseSlug.parse(req.params.slug)
+  const setNumber = z.coerce.number().int().min(1).max(3).parse(req.params.number)
+  const version = z.coerce.number().pipe(revision).parse(req.query.version)
+  const session = await writeAccount(req.userId, async tx => {
+    const current = await findSession(tx, sessionId, req.userId)
+    checkVersion(current, version)
+    if (current.skippedAt) throw accountError(409, 'WORKOUT_SKIPPED', 'Resume this workout before deleting sets.')
+    await tx.sessionSet.deleteMany({ where: { sessionId, exerciseSlug: slug, setNumber } })
+    return saveCompletion(tx, current)
+  })
+  res.json({ session: sessionView(session) })
+}))
+
+router.post('/:id/adjust', wrap(async (req, res) => {
+  const sessionId = recordId.parse(req.params.id)
+  const { adjustmentVersion, action } = actionInput.parse(req.body)
+  const session = await writeAccount(req.userId, async tx => {
+    const current = await findSession(tx, sessionId, req.userId)
+    checkVersion(current, adjustmentVersion)
+    const skipped = Boolean(current.skippedAt)
     const sets = await tx.sessionSet.findMany({ where: { sessionId } })
-    const finishedAt = isSessionComplete(sets, current.prescription) ? current.finishedAt || new Date() : null
-    return tx.workoutSession.update({ where: { id: sessionId }, data: { finishedAt }, include: { sets: true } })
+    const profile = action.type === 'swap' ? await tx.profile.findUnique({ where: { userId: req.userId } }) : null
+    const adjusted = adjustWorkout({ prescription: current.prescription, skipped }, sets, action, profile)
+    if (adjusted.error) throw accountError(409, 'WORKOUT_LIMIT', adjusted.error)
+    if (adjusted.prescription === current.prescription && adjusted.skipped === skipped) return { ...current, sets }
+    const record = await tx.workoutSession.update({
+      where: { id: sessionId }, data: {
+        prescription: adjusted.prescription,
+        skippedAt: adjusted.skipped ? current.skippedAt ?? new Date() : null,
+        adjustmentVersion: { increment: 1 },
+      },
+    })
+    return saveCompletion(tx, record)
   })
   res.json({ session: sessionView(session) })
 }))

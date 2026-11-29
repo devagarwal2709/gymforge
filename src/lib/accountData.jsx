@@ -6,15 +6,17 @@ import { api } from './api.js'
 import { NUTRITION_FIELDS, nutritionTargets } from './nutrition.js'
 import { fetchExercises } from './library.js'
 import { generatePlan, legacyWorkout, planInputs, scheduledWorkout } from './workoutPlan.js'
+import { adjustWorkout } from './workoutAdjustments.js'
+import { progressWindow, workoutProgress } from './workoutProgress.js'
 import {
-  browserEntry, getBrowserHistory, getBrowserImport, getFavourites, getProfile, read, sessionKey, write,
+  browserEntry, getBrowserHistory, getBrowserImport, getBrowserWorkoutSessions, getFavourites, getProfile, read, sessionKey, write,
 } from './storage.js'
 
 const AccountDataContext = createContext(null)
 export const useAccountData = () => useContext(AccountDataContext)
 
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
-const emptySet = () => ({ done: false, weight: null, reps: null })
+const emptySet = () => ({ done: false, weight: null, reps: null, rpe: null })
 
 function workoutEntries(prescription, readSet) {
   return Object.fromEntries((prescription?.exercises ?? []).map(ex => [
@@ -29,13 +31,48 @@ function serverWorkout(session, prescription, plan) {
     id: session?.id ?? newId(),
     saved: Boolean(session),
     prescription, plan,
+    skipped: Boolean(session?.skippedAt),
+    adjustmentVersion: session?.adjustmentVersion ?? 0,
     entries: workoutEntries(prescription, (id, i) => {
       const set = stored.get(`${id}:${i + 1}`)
       return set
-        ? { id: set.id, done: set.done, weight: set.weightKg, reps: set.reps }
+        ? { id: set.id, done: set.done, weight: set.weightKg, reps: set.reps, rpe: set.rpe ?? null }
         : { ...emptySet(), id: newId() }
     }),
   }
+}
+
+function guestWorkout(saved, fallback, plan) {
+  const prescription = saved ? saved.prescription ?? legacyWorkout : fallback
+  return { prescription, plan, skipped: saved?.skipped ?? false, adjustmentVersion: saved?.adjustmentVersion ?? 0,
+    entries: workoutEntries(prescription, (id, i) => ({ ...emptySet(), ...browserEntry(saved, id)?.sets?.[i] })),
+  }
+}
+
+function currentGuestWorkout(date, session) {
+  const saved = read(sessionKey(date))
+  const current = saved ? guestWorkout(saved) : session
+  if (current.adjustmentVersion !== session.adjustmentVersion) {
+    throw new Error('Your workout changed in another tab. Reload to get the saved version.')
+  }
+  return current
+}
+
+function saveGuestWorkout(date, session) {
+  const { prescription, entries, skipped, adjustmentVersion } = session
+  write(sessionKey(date), { prescription, entries, skipped, adjustmentVersion })
+  return session
+}
+
+async function ensureAccountWorkout(date, session) {
+  if (session.saved) return session
+  const { session: started } = await api('POST', '/sessions', { id: session.id, date, planVersion: session.plan.version })
+  if (started.adjustmentVersion !== session.adjustmentVersion ||
+    JSON.stringify(started.prescription?.exercises.map(ex => [ex.id, ex.sets])) !==
+    JSON.stringify(session.prescription.exercises.map(ex => [ex.id, ex.sets]))) {
+    throw new Error('Another tab changed this workout. Reload to get the saved version.')
+  }
+  return { ...session, id: started.id }
 }
 
 function profileView(profile) {
@@ -74,21 +111,36 @@ const guestData = {
   async loadWorkout(date, profile, favourites) {
     const saved = read(sessionKey(date))
     const plan = saved ? null : await guestData.getPlan(profile, favourites)
-    const prescription = saved ? saved.prescription ?? legacyWorkout : scheduledWorkout(plan, date)
-    return { prescription, plan, legacy: Boolean(saved && !saved.prescription),
-      entries: workoutEntries(prescription, (id, i) => ({ ...emptySet(), ...browserEntry(saved, id)?.sets?.[i] })),
-    }
+    return guestWorkout(saved, scheduledWorkout(plan, date), plan)
   },
   async saveSet(date, session, id, index, values) {
+    const current = currentGuestWorkout(date, session)
+    const entry = current.entries[id]
+    if (current.skipped || !entry?.sets[index]) throw new Error('Reload this workout before logging that set.')
     const entries = {
-      ...session.entries,
-      [id]: { sets: session.entries[id].sets.map((set, i) => i === index ? { ...set, ...values } : set) },
+      ...current.entries,
+      [id]: { sets: entry.sets.map((set, i) => i === index ? { ...set, ...values } : set) },
     }
-    const saved = session.legacy
-      ? Object.fromEntries(legacyWorkout.exercises.map(ex => [ex.guide, entries[ex.id]]))
-      : { prescription: session.prescription, entries }
-    write(sessionKey(date), saved)
-    return { ...session, entries }
+    return saveGuestWorkout(date, { ...current, entries })
+  },
+  async deleteSet(date, session, id, index) {
+    return guestData.saveSet(date, session, id, index, emptySet())
+  },
+  async adjustWorkout(date, session, action, profile) {
+    const current = currentGuestWorkout(date, session)
+    const sets = Object.entries(current.entries).flatMap(([exerciseSlug, entry]) =>
+      entry.sets.map((set, index) => ({ exerciseSlug, setNumber: index + 1, done: set.done })))
+    const adjusted = adjustWorkout(current, sets, action, profile)
+    if (adjusted.error) throw new Error(adjusted.error)
+    return saveGuestWorkout(date, {
+      ...current, ...adjusted, adjustmentVersion: current.adjustmentVersion + 1,
+      entries: workoutEntries(adjusted.prescription, (id, index) => current.entries[id]?.sets[index] ?? emptySet()),
+    })
+  },
+  async getWorkoutProgress(date, slugs, profile) {
+    const sessions = getBrowserWorkoutSessions(date)
+    const records = sessions.flatMap(session => session.sets.filter(set => set.done && slugs.includes(set.exerciseSlug)))
+    return workoutProgress(slugs, sessions.filter(session => session.date >= progressWindow(date)), records, date, profile?.planStartDate)
   },
   async history() { return getBrowserHistory() },
   async saveProfile(profile) {
@@ -114,21 +166,30 @@ const serverData = {
     const plan = await serverData.getPlan()
     return serverWorkout(null, scheduledWorkout(plan, date), plan)
   },
-  async saveSet(date, session, id, index, { done, weight, reps }) {
-    let sessionId = session.id
-    if (!session.saved) {
-      const response = await api('POST', '/sessions', { id: session.id, date, planVersion: session.plan.version })
-      sessionId = response.session.id
-      const saved = response.session.prescription ?? legacyWorkout
-      if (!saved.exercises.some(ex => ex.id === id && index < ex.sets)) {
-        throw new Error('Another tab started a different workout. Reload to see the saved session.')
-      }
-    }
-    const result = await api('POST', `/sessions/${encodeURIComponent(sessionId)}/sets`, {
+  async saveSet(date, session, id, index, { done, weight, reps, rpe }) {
+    const current = await ensureAccountWorkout(date, session)
+    const result = await api('POST', `/sessions/${encodeURIComponent(current.id)}/sets`, {
       id: session.entries[id].sets[index].id,
-      exerciseSlug: id, setNumber: index + 1, done, weightKg: weight, reps,
+      exerciseSlug: id, setNumber: index + 1, done, weightKg: weight, reps, rpe,
+      adjustmentVersion: current.adjustmentVersion,
     })
     return serverWorkout(result.session)
+  },
+  async deleteSet(_date, session, slug, index) {
+    const path = `/sessions/${encodeURIComponent(session.id)}/sets/${encodeURIComponent(slug)}/${index + 1}`
+    const result = await api('DELETE', path + '?version=' + session.adjustmentVersion)
+    return serverWorkout(result.session)
+  },
+  async adjustWorkout(date, session, action) {
+    const current = await ensureAccountWorkout(date, session)
+    const result = await api('POST', `/sessions/${encodeURIComponent(current.id)}/adjust`, {
+      action, adjustmentVersion: current.adjustmentVersion,
+    })
+    return serverWorkout(result.session)
+  },
+  async getWorkoutProgress(date, slugs) {
+    const params = new URLSearchParams({ before: date, slugs: slugs.join(',') })
+    return (await api('GET', '/sessions/progress?' + params)).progress
   },
   async history() {
     const { sessions } = await api('GET', '/sessions?summary=1')

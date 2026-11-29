@@ -30,6 +30,12 @@ The trial uses the already migrated Neon database. After retiring Render, apply 
 2. Push the checkpoint commit to `main` and wait for Vercel's Production deployment to show Ready. Checkpoint 9 uses the existing Vercel settings and does not call a paid provider.
 3. Log in, open **Plan → Edit answers**, choose **Bodyweight** and **20 minutes**, then save. Open **Plan → Workout**. You should see a short equipment-free routine on training days, or a preview link on rest days. Open a lift's explanation, log a set on a training day, and reload to check the saved set.
 
+## Deploy checkpoint 10 on Vercel
+
+1. Apply `20261129160000_workout_progression` to production Neon with `npm.cmd run db:deploy` and the same direct Neon connection URL. The PowerShell `Deploy-CoachDb` helper, if still open from the previous checkpoint, applies every pending migration.
+2. Push the checkpoint commit to `main`. In Vercel's **Deployments** page, wait for the new Production deployment to show **Ready**.
+3. On a training day, open **Workout** and swap a lift before logging its first set. Log a set, add optional effort, edit it, and reload. Try shortening, then skipping and resuming an unfinished workout. The suggestions and PR badges use earlier logs of the same exercise.
+
 ## Render deployment
 
 Render runs the Vite build and Express API on one HTTPS origin. Neon hosts PostgreSQL, and Brevo delivers password-reset email. App links continue to use the existing hash routes.

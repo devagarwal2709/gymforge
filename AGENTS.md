@@ -5,7 +5,7 @@ Read this first. Longer material lives in two files you must also use:
 - `docs/PROGRESS.md` — current status, known gaps, decisions made, and the backlog of the owner's custom requests.
 
 Keep all three files accurate. When you finish a checkpoint, update `docs/PROGRESS.md`.
-Last updated: Nov 2026, after checkpoint 9 implementation.
+Last updated: Nov 2026, after checkpoint 10 implementation.
 
 ---
 
@@ -93,7 +93,7 @@ GymForge/
     routes/exercises.js library search, meta, detail+similar, account favourites
     routes/auth.js      register, login, refresh, logout, forgot, reset
     routes/me.js        account profile and one-time browser data import
-    routes/sessions.js  workout session and set reads/writes
+    routes/sessions.js  workout history, progression, set editing, and session adjustments
     routes/plans.js    current workout plans and plan generation
     workout-plans.js   saves generated plans and reuses matching versions
   src/
@@ -160,15 +160,15 @@ Guests use localStorage. Signed-in users use the server. An eligible empty accou
 
 - `gf_profile` → `{ goal, experience, days, equipment, unit, bodyweight, bodyweightKg, injuries, split, nutrition:{calories,protein,carbs,fat} }`
   (goal: lose_fat|build_muscle|get_stronger; experience: never|under_6mo|over_6mo; days: "3"|"4"|"5"; equipment: full_gym|home_gym|bodyweight)
-- `gf_session_YYYY-MM-DD` → saved prescription and workout entries keyed by library slug, each with `sets: [{ done, weight, reps }]`. Older browser sessions still read their original short-ID entries and can have missing reps.
+- `gf_session_YYYY-MM-DD` → saved prescription, skip state, adjustment version, and workout entries keyed by library slug, each with `sets: [{ done, weight, reps, rpe }]`. Older browser sessions still read their original short-ID entries and may have missing reps.
 - `gf_favorites` → array of library slugs. Map old workout IDs to library slugs when reading or importing. New saves use library slugs, and the next guest favourites edit writes the normalised list.
 
 Account data lives in `profiles`, `workout_sessions`, `session_sets`, and `user_favourites`. Sets record actual reps and optional weight in kilograms. Reseeding preserves exercise IDs for slugs still in the dataset. When a slug is removed, the set log keeps the slug and its recorded values.
-Streak = consecutive local days whose session has every working set in its saved prescription done. Older sessions use the original workout. Account plans live in `workout_plans`, `plan_days` and `plan_day_exercises`. Guests generate from their saved browser profile using the same rules.
+Streak = consecutive local days whose session has every working set in its saved prescription done. A skipped session does not count. Older sessions use the original workout. Account plans live in `workout_plans`, `plan_days` and `plan_day_exercises`. Guests generate from their saved browser profile using the same rules.
 
 ## 10. Status snapshot
 
-GymForge is running on Vercel with Neon and Brevo. Checkpoint 8 is live with training summaries. Checkpoint 9 is implemented, with the production migration and deployment pending.
+GymForge is running on Vercel with Neon and Brevo. Checkpoint 9 is live. Checkpoint 10 is implemented, with the production migration and deployment pending.
 Details, known gaps and backlog: `docs/PROGRESS.md`. Spec for every checkpoint: `docs/TRD.md` part B.
 
 ## 11. Definition of done for every checkpoint

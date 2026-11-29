@@ -25,16 +25,16 @@ export async function getPlan(db, userId) {
 
 export async function getRecentLogs(db, userId, timezone) {
   const sessions = await db.workoutSession.findMany({
-    where: { userId, date: recentWindow(new Date(), timezone) },
+    where: { userId, date: recentWindow(new Date(), timezone), sets: { some: { done: true } } },
     orderBy: { date: 'desc' },
     take: 14,
-    select: { date: true, prescription: true, sets: {
+    select: { date: true, skippedAt: true, prescription: true, sets: {
       where: { done: true },
       select: { exerciseSlug: true, setNumber: true, done: true, reps: true, weightKg: true },
     } },
   })
-  return sessions.map(({ date, sets, prescription }) => ({
-    date, completed: isSessionComplete(sets, prescription), loggedSetCount: sets.length,
+  return sessions.map(({ date, sets, prescription, skippedAt }) => ({
+    date, completed: !skippedAt && isSessionComplete(sets, prescription), loggedSetCount: sets.length,
     sets: sets.slice(0, 20).map(({ exerciseSlug, reps, weightKg }) => ({ exerciseSlug, reps, weightKg })),
   }))
 }

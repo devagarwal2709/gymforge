@@ -40,7 +40,8 @@ function browserSessions() {
 
 export const getBrowserHistory = () => browserSessions().map(({ date, session }) => ({
   date,
-  completed: workoutComplete(session.prescription, (slug, number) =>
+  skipped: Boolean(session.skipped),
+  completed: !session.skipped && workoutComplete(session.prescription, (slug, number) =>
     browserEntry(session, slug)?.sets?.[number - 1]?.done === true),
 }))
 
@@ -51,10 +52,9 @@ export function browserEntry(session, slug) {
   return legacy && session[legacy.guide]
 }
 
-export function getBrowserImport() {
-  const profile = getProfile()
-  const favourites = getFavourites()
-  const sessions = browserSessions().flatMap(({ date, session }) => {
+export function getBrowserWorkoutSessions(before) {
+  return browserSessions().flatMap(({ date, session }) => {
+    if (before && date >= before) return []
     const { prescription } = session
     const sets = (prescription ?? legacyWorkout).exercises.flatMap(ex => Array.from({ length: ex.sets }, (_, i) => {
       const set = browserEntry(session, ex.id)?.sets?.[i]
@@ -62,11 +62,18 @@ export function getBrowserImport() {
       return {
         exerciseSlug: ex.id, setNumber: i + 1, done: set.done,
         reps: Number.isInteger(set.reps) && set.reps >= 1 && set.reps <= 999 ? set.reps : null,
+        rpe: Number.isInteger(set.rpe) && set.rpe >= 1 && set.rpe <= 10 ? set.rpe : null,
         weightKg: Number.isFinite(set.weight) && set.weight >= 0 ? set.weight : null,
       }
     }).filter(Boolean))
-    return sets.length ? [{ date, prescription, sets }] : []
+    return sets.length || prescription ? [{ date, prescription, sets, skipped: Boolean(session.skipped) }] : []
   })
+}
+
+export function getBrowserImport() {
+  const profile = getProfile()
+  const favourites = getFavourites()
+  const sessions = getBrowserWorkoutSessions()
   return profile || favourites.length || sessions.length ? { profile, favourites, sessions } : null
 }
 

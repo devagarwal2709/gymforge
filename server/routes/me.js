@@ -7,7 +7,7 @@ import { requireAuth } from '../auth/middleware.js'
 import {
   accountError, exerciseSlug, exerciseSlot, localDate, profileInput, setInput, setValues, writeAccount,
 } from '../account-data.js'
-import { plannedExercises } from '../../src/lib/workoutPlan.js'
+import { legacyWorkout, plannedExercises } from '../../src/lib/workoutPlan.js'
 
 const router = Router()
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next)
@@ -15,30 +15,43 @@ router.use(requireAuth)
 
 const importedWorkout = z.object({
   name: z.string().min(1).max(80),
+  shortened: z.boolean().optional(),
   exercises: z.array(z.object({
-    id: exerciseSlug.refine(slug => plannedExercises.has(slug), 'Unknown workout exercise'),
+    id: exerciseSlug.refine(slug => plannedExercises.has(slug) || legacyWorkout.exercises.some(ex => ex.id === slug),
+      'Unknown workout exercise'),
     sets: z.number().int().min(1).max(3),
-    reps: z.number().int().min(1).max(20),
+    reps: z.union([z.number().int().min(1).max(20), z.literal('5 min')]),
     repRange: z.string().max(12),
     restSeconds: z.number().int().min(30).max(180),
-    cue: z.string().max(200),
-    mistake: z.string().max(200),
-    reason: z.string().max(240),
-  })).min(1).max(5).refine(exercises => new Set(exercises.map(exercise => exercise.id)).size === exercises.length, 'Duplicate exercise'),
-}).transform(({ name, exercises }) => ({
-  name, exercises: exercises.map(exercise => {
-    const { name, equipment, primary, pattern } = plannedExercises.get(exercise.id)
-    return { ...exercise, name, equipment, muscles: primary.join(' · '), pattern }
+    cue: z.string().max(200).optional(),
+    mistake: z.string().max(200).optional(),
+    reason: z.string().max(240).optional(),
+  })).min(1).max(6).refine(exercises => new Set(exercises.map(exercise => exercise.id)).size === exercises.length, 'Duplicate exercise'),
+}).transform(({ name, shortened, exercises }) => ({
+  name, shortened: Boolean(shortened), exercises: exercises.map(exercise => {
+    const source = plannedExercises.get(exercise.id)
+    if (!source) {
+      const known = legacyWorkout.exercises.find(item => item.id === exercise.id)
+      if (known.timed) return known
+      const reps = typeof exercise.reps === 'number' ? exercise.reps : known.reps
+      return { ...known, sets: exercise.sets, reps }
+    }
+    const { name, equipment, primary, pattern } = source
+    const reps = typeof exercise.reps === 'number' ? exercise.reps : 8
+    return { ...exercise, name, equipment, reps, muscles: primary.join(' · '), pattern }
   }),
 }))
 const importSession = z.object({
   date: localDate,
+  skipped: z.boolean().optional(),
   prescription: importedWorkout.optional(),
-  sets: z.array(setInput).min(1).max(16),
+  sets: z.array(setInput).max(16),
 }).refine(({ sets }) => new Set(sets.map(set => `${set.exerciseSlug}:${set.setNumber}`)).size === sets.length,
   { path: ['sets'], message: 'Duplicate set in session' })
   .refine(({ sets, prescription }) => sets.every(set => exerciseSlot(prescription, set)),
     { path: ['sets'], message: 'Unknown workout exercise or set' })
+  .refine(({ sets, prescription }) => sets.length > 0 || Boolean(prescription),
+    { path: ['sets'], message: 'This workout is empty' })
 const importInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('skip') }),
   z.object({
@@ -108,7 +121,9 @@ async function importData(tx, userId, data) {
   if (data.profile) await saveProfile(tx, userId, data.profile)
   if (sessions.length) {
     await tx.workoutSession.createMany({
-      data: sessions.map(({ id, date, prescription }) => ({ id, userId, date, startedAt: null, prescription })),
+      data: sessions.map(({ id, date, prescription, skipped }) => ({
+        id, userId, date, startedAt: null, prescription, skippedAt: skipped ? new Date() : null,
+      })),
     })
     await tx.sessionSet.createMany({
       data: sessions.flatMap(({ id, sets, prescription }) => sets.map(set => ({

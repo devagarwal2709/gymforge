@@ -173,5 +173,12 @@ export function workoutAlternatives(slug, profile) {
   if (!from || !profile) return []
   const input = planInputs(profile)
   if (input.restricted && (!input.omit.length || input.omit.includes(from.pattern))) return []
-  return catalogue.filter(exercise => allowed(exercise, input) && alternativeReason(from, exercise)).slice(0, 2)
+  return catalogue.filter(exercise => allowed(exercise, input) && alternativeReason(from, exercise))
+}
+
+export function workoutReplacement(original, slug, profile) {
+  const exercise = workoutAlternatives(original.id, profile).find(option => option.slug === slug)
+  if (!exercise) return null
+  const next = prescription(exercise, planInputs(profile), false)
+  return { ...next, sets: original.sets, reps: original.reps, repRange: original.repRange, restSeconds: original.restSeconds }
 }

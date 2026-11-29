@@ -1,6 +1,6 @@
 # GymForge — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 9.
+Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 10.
 
 ## Checkpoint status
 
@@ -14,8 +14,8 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 | 6 | Onboarding and nutrition engine | Implemented, database migration pending locally |
 | 7 | Go live (deploy API, DB, frontend; real emails; CI) | Done. Public deployment and Brevo reset email delivery confirmed by the owner. |
 | 8 | AI coach (lite) | Live with training summaries. Optional AI provider activation pending. |
-| 9 | Smart workout generator | Implemented and verified locally. Live migration and deployment pending. |
-| 10 | Progression, PRs, deloads, mid-session swaps | todo |
+| 9 | Smart workout generator | Shipped. Live deployment confirmed by the owner. |
+| 10 | Progression, PRs, deloads, mid-session swaps | Implemented and verified locally. Live migration and deployment pending. |
 | 11 | Workout history and charts | todo |
 | 12 | Food database (USDA + curated Indian foods) | todo |
 | 13 | Food search and meal logging | todo |
@@ -30,7 +30,7 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 ## What exists today
 
 Frontend pages: Home, Onboarding (answers saved through the account data layer), Plan (generated weekly schedule, streak card, nutrition snapshot),
-Workout (today's routine, previews, tap and undo sets, reps and weight modal, time per lift, same-day resume), Exercises (server-side search,
+Workout (today's routine, previews, suggested weights and PRs, optional effort, set editing, swaps, shortening and skip/resume), Exercises (server-side search,
 muscle/equipment/level filters, favourites filter, "show more"), Exercise (876 detail pages from the API with images + similar exercises;
 hand-written guide for squat; video slot), Nutrition (macros from profile, food guide, what-to-ignore), Auth (login / register /
 forgot / reset, live password checklist), and Coach (training questions, saved chats and suggested prompts). Nav shows Log in / Log out (with confirmation modal).
@@ -48,6 +48,7 @@ Backend: see `AGENTS.md` §6 for files. Endpoints:
 - `GET /api/v1/exercises/favourites` lists saved exercises. `POST` and `DELETE /api/v1/exercises/:slug/favourite` save or remove one.
 - `GET /api/v1/coach/conversations` lists saved chats, `GET /api/v1/coach/conversations/:id` reads a chat, and `POST /api/v1/coach/messages` streams acceptance and the checked reply as newline-delimited JSON. All three require login.
 - `GET /api/v1/plans/current` reads or flags an out-of-date saved plan. `POST /api/v1/plans/generate` generates from account preferences. `GET /api/v1/exercises/:slug/alternatives` lists beginner alternatives by movement pattern.
+- `GET /api/v1/sessions/progress?before&slugs` returns prior records and suggested loads. `POST /api/v1/sessions/:id/adjust` swaps, shortens, skips or resumes today's session. `DELETE /api/v1/sessions/:id/sets/:slug/:number?version=N` removes a set.
 
 Database tables (Prisma): `exercises` (slug unique, name, level, force, mechanic, category, equipment, primaryMuscles[], secondaryMuscles[],
 instructions[], images[]), `users` (email unique, passwordHash), `refresh_tokens` (tokenHash unique, expiresAt, revokedAt),
@@ -94,13 +95,21 @@ account import checks are pending.
 - Guests and signed-in accounts use the same rules for equipment, experience, schedule, session length, goal and favourites. New Plan and Workout screens show the resulting sessions and explain the exercise choices. Coach reads the same weekly plan.
 - The beginner catalogue uses 67 matched library exercises. They have reviewed movement and equipment tags, pattern-specific cues and mistakes, and same-pattern alternatives. Generic library exercises get a rule-based movement tag when viewed. No-equipment users get floor/bodyweight exercises and skip pulls that require a bar or weights.
 - Injury/avoid notes exclude recognized movement groups. Unclear or higher-risk notes pause plan generation and direct the user to a professional. The filters are conservative and do not prescribe rehabilitation.
-- New signed-in plans use `workout_plans`, `plan_days`, `plan_day_exercises` and `exercise_alternatives`. Each started session stores its exact exercise list and set targets. Legacy workouts and guest imports still work. Rest days offer read-only previews and active swaps arrive in checkpoint 10.
+- New signed-in plans use `workout_plans`, `plan_days`, `plan_day_exercises` and `exercise_alternatives`. Each started session stores its exact exercise list and set targets. Legacy workouts and guest imports still work. Rest days offer read-only previews.
 - Plans use general healthy-adult training principles and simple starter ranges. [ACSM 2026 resistance training position stand](https://pubmed.ncbi.nlm.nih.gov/41843416/)
 - Verified the build, automated checks, plan generation and session logging with disposable PostgreSQL, and the guest flows and responsive layout in Chromium.
 
+### Checkpoint 10 progression and workout adjustments
+
+- The last working weight is the starting point. GymForge suggests a small increase after all sets hit the top of the rep range at the same load. A high effort rating, missing data or a shortened session holds the increase. Two consecutive logged misses at the same load or the sixth week of a cycle prompt a lighter load. The schedule and step sizes are GymForge rules. [Resistance training progression guidance](https://pubmed.ncbi.nlm.nih.gov/19204579/) · [Deload research](https://pubmed.ncbi.nlm.nih.gov/37730925/)
+- A weight record means heaviest logged load. A rep record means more reps at a previously logged load. Badges recalculate when a set is edited or deleted. Effort (RPE) is optional on a scale from 1 to 10.
+- A user can swap an unlogged lift for a compatible alternative, shorten a session once, or skip and resume the same day. Existing sets stay saved. Workout adjustments update the saved session snapshot and a version number to guard against stale tabs.
+- The migration adds effort to workout sets and skip/version fields to workouts. Existing workouts keep their logs and new fields default to blank or zero. Guests use the same rules, and importing browser workouts preserves effort and adjustments.
+- Verified the build, 44 automated tests, signed-in workout API flows on disposable PostgreSQL, and guest edit, swap, shorten and skip/resume flows in Chromium at seven widths.
+
 ## Known gaps / tech debt (fix at the checkpoint noted)
 
-- The home page retains the sample split preview. Custom workout progression and active exercise swaps arrive at **#10**.
+- The home page retains the sample split preview. The current Workout screen offers progression and adjustments. A cross-day workout history and charts arrive at **#11**.
 - Production exercise photos are omitted pending individual rights verification.
 - Deployed URLs retain HashRouter links such as `/#/plan`.
 - Brevo replaced the Resend test sender. The owner confirmed reset email delivery from the live app.

@@ -46,12 +46,14 @@ export default function Plan() {
   const week = planWeek(p.planStartDate, today)
   const current = new Date(today + 'T12:00:00')
   const { streak, done, todayDone } = getStreak(history ?? [], current)
+  const todaySkipped = history?.some(session => session.date === today && session.skipped)
   const todayIdx = dayIndex(today)
   const last7 = Array.from({ length: 7 }, (_, i) => { const d = new Date(current); d.setDate(d.getDate() - (6 - i)); return dateKey(d) })
   const sessions = plan.days.filter(day => day.exercises.length)
 
   const streakIcon = streak === 0 ? '💪' : streak >= 7 ? '🔥' : '⚡'
-  const streakSub = streak === 0 ? "Complete today's workout to start your streak" : todayDone ? 'Trained today — keep it going' : 'Train today to keep your streak alive'
+  const streakSub = todaySkipped ? 'Today’s workout was skipped.' : streak === 0
+    ? "Complete today's workout to start your streak" : todayDone ? 'Trained today — keep it going' : 'Train today to keep your streak alive'
 
   return (
     <Layout right={<Link to="/onboarding" className="nav-link">Edit answers <span aria-hidden="true">↗</span></Link>}>
@@ -60,7 +62,7 @@ export default function Plan() {
         <h1>{plan.name}</h1>
         <p className="muted">{equipmentLabel[plan.equipment]} · {plan.minutes} min available per workout</p>
         <div className="btn-row">
-          <Link to="/workout" className="btn-primary">{todayDone ? 'Review today’s workout' : plan.days[todayIdx]?.exercises.length
+          <Link to="/workout" className="btn-primary">{todaySkipped ? 'Review skipped workout' : todayDone ? 'Review today’s workout' : plan.days[todayIdx]?.exercises.length
             ? 'Start today’s workout' : 'View today’s schedule'} <span className="link-arrow" aria-hidden="true">↗</span></Link>
         </div>
       </div>

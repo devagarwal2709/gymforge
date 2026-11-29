@@ -39,6 +39,7 @@ export const setInput = z.object({
   setNumber: z.number().int().positive(),
   done: z.boolean(),
   reps: z.number().int().min(1).max(999).nullable(),
+  rpe: z.number().int().min(1).max(10).nullable().optional(),
   weightKg: z.number().finite().nonnegative().nullable(),
 })
 export function exerciseSlot(prescription, set) {
@@ -51,13 +52,16 @@ export function isSessionComplete(sets, prescription) {
     set.exerciseSlug === slug && set.setNumber === number && set.done))
 }
 
-export const sessionView = session => ({ ...session, completed: isSessionComplete(session.sets, session.prescription) })
+export const sessionView = session => ({
+  ...session, completed: !session.skippedAt && isSessionComplete(session.sets, session.prescription),
+})
 
 export function setValues(set, exerciseId, timed) {
   const loggedLift = set.done && !timed
   return {
     exerciseId,
     reps: loggedLift ? set.reps : null,
+    rpe: loggedLift ? set.rpe ?? null : null,
     weightKg: loggedLift ? set.weightKg : null,
     done: set.done,
   }
