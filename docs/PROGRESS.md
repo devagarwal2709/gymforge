@@ -1,6 +1,6 @@
 # GymForge — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated: Nov 2026, after checkpoint 7 deployment preparation.
+Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 8.
 
 ## Checkpoint status
 
@@ -13,7 +13,7 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after c
 | 5 | Server-side data (profile, workouts, favourites synced to account) | Implemented, live verification pending |
 | 6 | Onboarding and nutrition engine | Implemented, database migration pending locally |
 | 7 | Go live (deploy API, DB, frontend; real emails; CI) | Done. Public deployment and Brevo reset email delivery confirmed by the owner. |
-| 8 | AI coach (lite) — after this the project is "resume-ready" | todo |
+| 8 | AI coach (lite) | Implemented. Live migration and provider verification pending. |
 | 9 | Smart workout generator | todo |
 | 10 | Progression, PRs, deloads, mid-session swaps | todo |
 | 11 | Workout history and charts | todo |
@@ -33,7 +33,7 @@ Frontend pages: Home, Onboarding (6 questions, saved through the account data la
 Workout (tap and undo sets, reps and weight modal, rest timer, same-day resume), Exercises (server-side search,
 muscle/equipment/level filters, favourites filter, "show more"), Exercise (876 detail pages from the API with images + similar exercises;
 hand-written guide for squat; video slot), Nutrition (macros from profile, food guide, what-to-ignore), Auth (login / register /
-forgot / reset, live password checklist). Nav shows Log in / Log out (with confirmation modal).
+forgot / reset, live password checklist), and Coach (training questions, saved chats and suggested prompts). Nav shows Log in / Log out (with confirmation modal).
 
 Backend: see `AGENTS.md` §6 for files. Endpoints:
 - `GET /api/v1/health` → `{status:"ok", db:"up"}` (503 if DB down)
@@ -46,6 +46,7 @@ Backend: see `AGENTS.md` §6 for files. Endpoints:
 - `POST /api/v1/me/local-import` saves the import or skip decision and copies browser data only when the account is empty.
 - `GET /api/v1/sessions?from&to` reads sessions by local date. `POST /api/v1/sessions` starts a session, `PATCH /api/v1/sessions/:id` saves notes, and `POST /api/v1/sessions/:id/sets` records a set or undoes it.
 - `GET /api/v1/exercises/favourites` lists saved exercises. `POST` and `DELETE /api/v1/exercises/:slug/favourite` save or remove one.
+- `GET /api/v1/coach/conversations` lists saved chats, `GET /api/v1/coach/conversations/:id` reads a chat, and `POST /api/v1/coach/messages` streams acceptance and the checked reply as newline-delimited JSON. All three require login.
 
 Database tables (Prisma): `exercises` (slug unique, name, level, force, mechanic, category, equipment, primaryMuscles[], secondaryMuscles[],
 instructions[], images[]), `users` (email unique, passwordHash), `refresh_tokens` (tokenHash unique, expiresAt, revokedAt),
@@ -78,6 +79,15 @@ account import checks are pending.
 - Startup applies Prisma migrations and seeds a fresh library. GitHub Actions verifies the build, tests, and production API against disposable PostgreSQL.
 - See [Deployment](DEPLOYMENT.md) for service setup and the public smoke checks.
 
+### Checkpoint 8 coach
+
+- Coach uses the saved profile and nutrition targets, current schedule, workout logs from the past 14 calendar days in the user's time zone, and exercise library matches. Sign-in is required and each account can reopen its own chats.
+- The migration adds `ai_conversations`, `ai_messages`, and `ai_budgets`. Each account gets 12 messages in a rolling 24-hour window. Model requests reserve part of an app-wide monthly budget before calling the provider.
+- The server checks questions and model replies for out-of-scope or unsafe guidance. Medical concerns are directed to a qualified professional. Saved nutrition targets come from the existing eligibility checks.
+- The optional OpenAI adapter uses a server-only key. The coach can summarize training and link to exercises while the AI key is absent, a provider reply fails, or the monthly budget is exhausted.
+- Signup and reset accept passwords without symbols. Eight characters, uppercase, lowercase, and a number are still required.
+- Verification covered the production build, disposable PostgreSQL migration and API, mocked AI budget and guardrails, reset with a symbol-free password, and Coach interaction in Chromium at seven widths.
+
 ## Known gaps / tech debt (fix at the checkpoint noted)
 
 - Onboarding answers for equipment, experience and injuries are collected but unused → fix at **#6 / #9**.
@@ -98,7 +108,7 @@ account import checks are pending.
 - Exercise search uses case-insensitive `contains` per word (876 rows is small); `pg_trgm` later if search quality or scale needs it.
 - Frontend uses JavaScript, HashRouter, and React state with a small shared data layer.
 - Express 4, Zod 3, Prisma 6 pinned deliberately.
-- Passwords require upper + lower + number + symbol + 8 chars (owner's preference over NIST-style length-only).
+- Passwords require upper + lower + number + 8 chars (owner's preference over NIST-style length-only).
 - Logout asks for confirmation (owner's preference).
 - The owner keeps MySQL installed; the project uses PostgreSQL only.
 - Guests keep browser saves. Signed-in users read and write account data via `src/lib/accountData.jsx`.
@@ -122,7 +132,7 @@ account import checks are pending.
 
 1. Hosting for #7 and when/if to migrate to AWS (owner holds AWS Cloud Foundations + Architecting certificates — a good IaC portfolio piece later).
 2. Indian food data licences (NIN / INDB authors).
-3. LLM provider and monthly cost cap (before #8).
+3. Optional live AI activation and its monthly cost cap.
 4. Exercise images: dataset images vs own/commissioned (before public launch).
 5. Languages: English only at launch, or Hindi too.
 6. Public launch vs portfolio-only (affects privacy and health-guidance obligations).

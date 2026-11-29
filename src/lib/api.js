@@ -1,14 +1,15 @@
 // Small fetch wrapper for the GymForge API: JSON in, JSON out. Cookies are sent automatically.
 let refreshing = null
 
-async function send(method, path, body) {
+async function send(method, path, body, signal) {
   const res = await fetch(`/api/v1${path}`, {
     method,
+    signal,
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   })
-  const data = await res.json().catch(() => null)
   if (!res.ok) {
+    const data = await res.json().catch(() => null)
     const fieldErrors = data?.error?.details
     const firstFieldError = fieldErrors && Object.values(fieldErrors).flat()[0]
     const err = new Error(firstFieldError || data?.error?.message || `Request failed (${res.status})`)
@@ -16,19 +17,23 @@ async function send(method, path, body) {
     err.code = data?.error?.code
     throw err
   }
-  return data
+  return res
 }
 
-export async function api(method, path, body) {
+export async function authenticatedFetch(method, path, body, signal) {
   try {
-    return await send(method, path, body)
+    return await send(method, path, body, signal)
   } catch (err) {
     // Access token expired? Get a fresh one (once, even if several requests fail together), then retry.
     if (err.status === 401 && !path.startsWith('/auth/')) {
       refreshing ??= send('POST', '/auth/refresh').finally(() => { refreshing = null })
       await refreshing
-      return send(method, path, body)
+      return send(method, path, body, signal)
     }
     throw err
   }
+}
+export async function api(method, path, body) {
+  const response = await authenticatedFetch(method, path, body)
+  return response.json().catch(() => null)
 }

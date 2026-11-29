@@ -8,6 +8,7 @@ import Exercise from './pages/Exercise.jsx'
 import Nutrition from './pages/Nutrition.jsx'
 import Auth from './pages/Auth.jsx'
 import Exercises from './pages/Exercises.jsx'
+import Coach from './pages/Coach.jsx'
 
 // Scroll to top on every page change
 function ScrollTop() {
@@ -53,6 +54,7 @@ export default function App() {
           <Route path="/exercises" element={<Exercises />} />
           <Route path="/exercises/:slug" element={<Exercise />} />
           <Route path="/nutrition" element={<Nutrition />} />
+          <Route path="/coach" element={<Coach />} />
           <Route path="/login" element={<Auth key="login" mode="login" />} />
           <Route path="/register" element={<Auth key="register" mode="register" />} />
           <Route path="/forgot-password" element={<Auth key="forgot" mode="forgot" />} />

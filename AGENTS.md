@@ -113,16 +113,16 @@ IMPORTANT: `src/data.js` (a file) and `src/data/` (a folder) coexist. Always imp
 
 Frontend
 - Function components + hooks. One page per file in `src/pages/`. Shared bits in `src/components/`, helpers in `src/lib/`.
-- Authenticated calls go through `api(method, path, body)` in `src/lib/api.js` (sends cookies, refreshes the access token once on 401, retries).
+- Authenticated calls go through `api(method, path, body)` in `src/lib/api.js` (sends cookies, refreshes the access token once on 401, retries). The Coach uses the same client's `authenticatedFetch` for its streamed reply.
   Public exercise reads use the small client in `src/lib/library.js`.
 - Auth state comes from `useAuth()` → `{ user, loading, login, register, logout }`.
 - Pages use `useAccountData()` for saved data. The data layer chooses local storage for guests and the API for signed-in accounts.
 - Reuse existing CSS classes before adding new ones; append new CSS at the bottom of `src/styles.css` under a comment `/* checkpoint N: ... */`.
-- Route list: `/`, `/onboarding`, `/plan`, `/workout`, `/exercises`, `/exercises/:slug`, `/nutrition`, `/login`, `/register`, `/forgot-password`, `/reset-password`.
+- Route list: `/`, `/onboarding`, `/plan`, `/workout`, `/exercises`, `/exercises/:slug`, `/nutrition`, `/coach`, `/login`, `/register`, `/forgot-password`, `/reset-password`.
 - Use the user's local calendar date for per-day keys. Recompute `dateKey()` when loading or saving a workout and refresh the view at local midnight.
 
 Backend
-- REST under `/api/v1`, JSON only, cursor/offset pagination, validated with Zod in the route, one error shape everywhere:
+- REST under `/api/v1`, JSON requests, cursor/offset pagination, validated with Zod in the route. The Coach reply uses newline-delimited JSON after accepting a request. HTTP errors use one shape:
   `{ "error": { "code": "NOT_FOUND", "message": "…", "details"?: {field: [msgs]} } }`. Zod errors → 400 `BAD_REQUEST`.
 - Express 4 does not catch async errors: wrap async handlers (`wrap(fn)` pattern already in routes).
 - Prisma models use camelCase fields and snake_case plural tables via `@@map`. IDs: `cuid()` strings for user data, autoincrement ints for reference data.
@@ -134,7 +134,7 @@ Backend
 Auth facts (already built, don't re-derive)
 - Cookies: `gf_access` (path `/`, 15 min) and `gf_refresh` (path `/api/v1/auth`, 30 days); httpOnly, SameSite=Lax, `secure` in production.
 - Refresh tokens are stored hashed (sha256), rotate on every use, and reuse after >10 s revokes all of that user's tokens.
-- Passwords: min 8, must contain upper, lower, number, symbol (enforced in `server/routes/auth.js`, mirrored by a live checklist in `Auth.jsx`). Login does not re-check strength.
+- Passwords: min 8, must contain upper, lower, number (enforced in `server/routes/auth.js`, mirrored by a live checklist in `Auth.jsx`). Login does not re-check strength.
 - Reset tokens: random 32 bytes, stored hashed, valid 1 hour, single use; a reset revokes all sessions. `/auth/forgot` always answers `{ok:true}`.
 - Production password-reset delivery uses Brevo. GymForge accounts use email and password. Signup email verification, broader rate limiting, and account deletion or export remain planned.
 
@@ -165,7 +165,7 @@ Streak = consecutive local days whose session has every main exercise's sets all
 
 ## 10. Status snapshot
 
-Checkpoints 1–4 are DONE and verified working by the owner. **Checkpoint 5 (server-side data) is implemented and awaiting live verification.**
+GymForge is running on Vercel with Neon and Brevo. Checkpoint 8 is implemented. The live Coach migration and real AI calls still need verification.
 Details, known gaps and backlog: `docs/PROGRESS.md`. Spec for every checkpoint: `docs/TRD.md` part B.
 
 ## 11. Definition of done for every checkpoint

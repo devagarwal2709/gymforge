@@ -10,6 +10,20 @@
 
 The trial uses the already migrated Neon database. After retiring Render, apply future migrations to Neon before deploying code that needs them. A custom domain can be attached to the Vercel project. Use the chosen public domain consistently for login and reset links. [Vercel domains](https://vercel.com/docs/domains/working-with-domains/add-a-domain)
 
+## Deploy checkpoint 8 on Vercel
+
+1. From the GymForge project in VS Code, apply the Coach migration to the same Neon database Vercel uses before pushing the checkpoint to the production branch. In PowerShell, use Neon's direct connection URL. The prompt hides the value and the command removes it from the terminal environment afterwards.
+
+   ```powershell
+   $neon = Read-Host 'Paste the direct Neon connection URL' -AsSecureString
+   $env:DATABASE_URL = [System.Net.NetworkCredential]::new('', $neon).Password
+   try { npm.cmd run db:deploy } finally { Remove-Item Env:DATABASE_URL }
+   ```
+
+2. Push the checkpoint and wait for the Vercel deployment. Log in, open **Coach**, send a suggested question and reopen the saved chat after refreshing. Try signing up or resetting a test password with a value such as `TrainingDay8`.
+3. For AI-generated answers, open **Vercel → GymForge → Settings → Environment Variables** and add `COACH_OPENAI_API_KEY` and `COACH_MONTHLY_BUDGET_CENTS` for Production. Use a dedicated OpenAI API key and a positive budget in USD cents, such as `100` for a $1 monthly app budget. Redeploy after saving. The budget counts reservations for attempted requests. It applies to requests sent through GymForge.
+4. Open **Coach** on the production URL. Look for **AI coach enabled** and send a new training question. Confirm the request appears in the OpenAI project usage dashboard.
+
 ## Render deployment
 
 Render runs the Vite build and Express API on one HTTPS origin. Neon hosts PostgreSQL, and Brevo delivers password-reset email. App links continue to use the existing hash routes.

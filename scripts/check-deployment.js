@@ -24,7 +24,7 @@ assert.equal(detail.status, 200)
 assert.deepEqual((await detail.json()).images, [])
 
 const email = randomUUID() + '@gymforge.example'
-const body = JSON.stringify({ email, password: 'DeploymentCheck1!' })
+const body = JSON.stringify({ email, password: 'DeploymentCheck1' })
 const post = (path, sender = process.env.APP_URL) => fetch(origin + '/api/v1/auth/' + path, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', Origin: sender },

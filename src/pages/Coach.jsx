@@ -1,0 +1,214 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import Layout from '../components/Layout.jsx'
+import { useAuth } from '../lib/AuthProvider.jsx'
+import { api, authenticatedFetch } from '../lib/api.js'
+
+const STARTERS = [
+  ['My training plan', 'Show my current workout plan.'],
+  ['Recent progress', 'Summarise my workout logs from the last two weeks.'],
+  ['Exercise library', 'Find squat exercises in the library.'],
+  ['Nutrition targets', 'What are my saved calorie and macro targets?'],
+]
+const LIMIT = 600
+
+async function readReply(body, receive) {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buffered = ''
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      buffered += decoder.decode(value, { stream: !done })
+      const lines = buffered.split('\n')
+      buffered = lines.pop()
+      for (const line of lines) if (line) receive(JSON.parse(line))
+      if (done) {
+        if (buffered.trim()) receive(JSON.parse(buffered))
+        return
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+export default function Coach() {
+  const { user, loading } = useAuth()
+  return (
+    <Layout pageClass="coach-page">
+      <header className="coach-heading">
+        <div className="eyebrow">GymForge</div>
+        <h1>Your training <em>coach.</em></h1>
+        <p className="muted">Ask about your plan, see what you’ve logged, or find an exercise.</p>
+      </header>
+      {loading ? <p role="status">Loading your account…</p> : user
+        ? <CoachChat key={user.id} />
+        : <div className="card coach-gate">
+            <h2>Bring your training history</h2>
+            <p>Log in to ask about your saved plan and workouts.</p>
+            <Link to="/login" state={{ next: '/coach' }} className="btn-primary">Log in to use Coach</Link>
+          </div>}
+    </Layout>
+  )
+}
+
+function CoachChat() {
+  const [chats, setChats] = useState([])
+  const [aiEnabled, setAIEnabled] = useState(false)
+  const [chatId, setChatId] = useState(null)
+  const [messages, setMessages] = useState([])
+  const [matches, setMatches] = useState([])
+  const [draft, setDraft] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [loadingChat, setLoadingChat] = useState(false)
+  const controller = useRef(null)
+  const messagesEnd = useRef(null)
+  const input = useRef(null)
+  const opening = useRef(0)
+
+  useEffect(() => {
+    let active = true
+    api('GET', '/coach/conversations')
+      .then(result => {
+        if (active) {
+          setChats(current => [...current, ...result.conversations.filter(chat => !current.some(item => item.id === chat.id))])
+          setAIEnabled(result.aiEnabled)
+        }
+      })
+      .catch(() => { if (active) setError('Couldn’t load your saved chats.') })
+    return () => {
+      active = false
+      opening.current++
+      controller.current?.abort()
+    }
+  }, [])
+
+  useEffect(() => {
+    messagesEnd.current?.scrollIntoView({ block: 'nearest' })
+  }, [messages])
+
+  function newChat() {
+    opening.current++
+    setLoadingChat(false)
+    setChatId(null)
+    setMessages([])
+    setMatches([])
+    setDraft('')
+    setError('')
+    input.current?.focus()
+  }
+
+  async function openChat(id) {
+    const request = ++opening.current
+    setLoadingChat(true)
+    setError('')
+    try {
+      const chat = await api('GET', '/coach/conversations/' + encodeURIComponent(id))
+      if (request !== opening.current) return
+      setChatId(id)
+      setMessages(chat.messages)
+      setMatches([])
+      setDraft('')
+    } catch {
+      if (request === opening.current) setError('Couldn’t open that chat.')
+    } finally {
+      if (request === opening.current) setLoadingChat(false)
+    }
+  }
+
+  async function send(text) {
+    const question = text.trim()
+    if (!question || question.length > LIMIT || controller.current || loadingChat) return
+    const request = new AbortController()
+    controller.current = request
+    setBusy(true)
+    setError('')
+    let receivedReply = false
+    try {
+      const response = await authenticatedFetch('POST', '/coach/messages', {
+        text: question, conversationId: chatId || undefined,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }, request.signal)
+      await readReply(response.body, event => {
+        if (event.type === 'started') {
+          setDraft('')
+          setMatches([])
+          setChatId(event.conversationId)
+          setMessages(current => [...current, event.message])
+          setChats(current => {
+            const chat = current.find(item => item.id === event.conversationId)
+            return [{ id: event.conversationId, title: chat?.title || question.slice(0, 65) },
+              ...current.filter(item => item.id !== event.conversationId)].slice(0, 30)
+          })
+        }
+        if (event.type === 'reply') {
+          receivedReply = true
+          setMessages(current => [...current, event.message])
+          setMatches(event.exercises)
+        }
+        if (event.type === 'error') throw new Error(event.message)
+      })
+      if (!receivedReply) throw new Error('The reply was interrupted. Reopen the chat to check for a saved reply.')
+    } catch (err) {
+      if (!request.signal.aborted) setError(err.message || 'Couldn’t send your question.')
+    } finally {
+      controller.current = null
+      if (!request.signal.aborted) setBusy(false)
+    }
+  }
+
+  return (
+    <div className="coach-grid">
+      <aside className="coach-sidebar card" aria-label="Saved chats">
+        <button type="button" className="btn-primary" onClick={newChat} disabled={busy}><span aria-hidden="true">＋</span> New chat</button>
+        <h2>Saved chats</h2>
+        {!chats.length && <p className="muted small">Your chats will appear here.</p>}
+        {chats.map(chat => (
+          <button key={chat.id} type="button" className="coach-history" disabled={busy}
+            aria-current={chat.id === chatId ? 'true' : undefined} onClick={() => openChat(chat.id)}>
+            {chat.title}
+          </button>
+        ))}
+      </aside>
+      <section className="coach-panel card" aria-label="Training conversation">
+        <div className="coach-mode"><span aria-hidden="true" />{aiEnabled ? 'AI coach enabled' : 'Training summaries'}</div>
+        <div className="coach-thread" role="log" aria-label="Messages" aria-busy={loadingChat}>
+          {loadingChat ? <p className="muted" role="status">Opening chat…</p> : !messages.length ? (
+            <div className="coach-starters">
+              <h2>What would you like to check?</h2>
+              <div className="coach-prompts">
+                {STARTERS.map(([label, question]) => (
+                  <button key={label} type="button" disabled={busy} onClick={() => send(question)}>
+                    <span>{label}</span><span aria-hidden="true">↗</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : messages.map(message => (
+            <article className={'coach-message ' + (message.role === 'user' ? 'coach-user' : 'coach-answer')} key={message.id}>
+              <strong>{message.role === 'user' ? 'You' : 'Coach'}</strong><p>{message.text}</p>
+            </article>
+          ))}
+          {matches.length > 0 && <div className="coach-results">
+            {matches.map(exercise => <Link key={exercise.slug} to={'/exercises/' + encodeURIComponent(exercise.slug)}>{exercise.name} ↗</Link>)}
+          </div>}
+          {busy && <p className="coach-wait muted" role="status">Preparing your reply…</p>}
+          <div ref={messagesEnd} />
+        </div>
+        <form className="coach-compose" onSubmit={event => { event.preventDefault(); send(draft) }}>
+          {error && <p className="error" role="alert">{error}</p>}
+          <label className="mono-label" htmlFor="coach-question">Your question</label>
+          <textarea ref={input} id="coach-question" rows={2} maxLength={LIMIT} value={draft}
+            placeholder="Ask about your training…" onChange={event => setDraft(event.target.value)} />
+          <div className="coach-actions">
+            <span className="muted small">{draft.length}/{LIMIT}</span>
+            <button className="btn-primary" disabled={busy || loadingChat || !draft.trim()}>Send <span aria-hidden="true">↑</span></button>
+          </div>
+          <p className="muted small">Chats are saved. When AI is enabled, relevant training data and your question go to the AI provider. For medical advice, speak with a qualified professional.</p>
+        </form>
+      </section>
+    </div>
+  )
+}

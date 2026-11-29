@@ -17,7 +17,6 @@ const RULES = [
   ['An uppercase letter', p => /[A-Z]/.test(p)],
   ['A lowercase letter', p => /[a-z]/.test(p)],
   ['A number', p => /[0-9]/.test(p)],
-  ['A symbol (like ! or @)', p => /[^A-Za-z0-9]/.test(p)],
 ]
 
 export default function Auth({ mode }) {
@@ -30,6 +29,7 @@ export default function Auth({ mode }) {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [visible, setVisible] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(location.state?.notice || '')
   const [busy, setBusy] = useState(false)
@@ -45,7 +45,7 @@ export default function Auth({ mode }) {
     try {
       if (mode === 'login') {
         await login(email, password)
-        navigate('/plan')
+        navigate(location.state?.next === '/coach' ? '/coach' : '/plan')
       } else if (mode === 'register') {
         await register(email, password)
         navigate('/onboarding')
@@ -97,11 +97,17 @@ export default function Auth({ mode }) {
         )}
         {m.password && (
           <>
-            <div className="mono-label tight">{mode === 'reset' ? 'New password' : 'Password'}</div>
-            <input
-              className="search-input" type="password" required value={password} onChange={e => setPassword(e.target.value)}
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            />
+            <label htmlFor="account-password" className="mono-label tight">{mode === 'reset' ? 'New password' : 'Password'}</label>
+            <div className="password-field">
+              <input
+                id="account-password" className="search-input" type={visible ? 'text' : 'password'}
+                required value={password} onChange={e => setPassword(e.target.value)}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              />
+              <button type="button" className="password-toggle" onClick={() => setVisible(value => !value)}>
+                {visible ? 'Hide' : 'Show'}
+              </button>
+            </div>
             {needsStrongPassword && (
               <ul className="pw-rules">
                 {RULES.map(([label, test]) => (

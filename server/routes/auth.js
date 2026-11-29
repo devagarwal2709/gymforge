@@ -18,7 +18,6 @@ const newPassword = z.string()
   .regex(/[A-Z]/, 'Include an uppercase letter')
   .regex(/[a-z]/, 'Include a lowercase letter')
   .regex(/[0-9]/, 'Include a number')
-  .regex(/[^A-Za-z0-9]/, 'Include a symbol, like ! or @')
 
 // Used so a wrong email takes as long to reject as a wrong password (no account-guessing by timing)
 const DUMMY_HASH = await hashPassword('not-a-real-password')
