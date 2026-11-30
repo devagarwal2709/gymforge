@@ -64,6 +64,13 @@ export default function Exercise() {
       similar: ex.similar,
     }
   }
+  useEffect(() => {
+    if (view?.name || error === 'notfound') {
+      document.title = (view?.name || 'Exercise not found') + ' | GymForge'
+      document.querySelector('meta[name="description"]').content = view?.name
+        ? 'Learn how to perform ' + view.name + ' and see which muscles it works.' : 'Browse the exercise library to find another movement.'
+    }
+  }, [view?.name, error])
   const fromWorkout = isCurated || state?.fromWorkout
   const back = fromWorkout ? ['/workout', 'Back to workout'] : ['/exercises', 'Library']
 

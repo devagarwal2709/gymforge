@@ -74,7 +74,8 @@ export function createApp({ serveFrontend = false } = {}) {
     app.use(express.static(dist, { index: false }))
     app.get('*', (req, res, next) => {
       if (!req.accepts('html') || req.path.includes('.')) return next()
-      res.set('Cache-Control', 'no-cache').sendFile(dist + 'index.html')
+      const page = /^\/(?:plan|onboarding|body-progress|history|workout|nutrition|coach|login|register|forgot-password|reset-password|privacy|exercises(?:\/[^/]+)?)?\/?$/.test(req.path)
+      res.status(page ? 200 : 404).set('Cache-Control', 'no-cache').sendFile(dist + (page ? 'index.html' : '404.html'))
     })
   }
 

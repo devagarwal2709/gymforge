@@ -29,6 +29,7 @@ export default function Privacy() {
       link.href = url
       link.download = 'gymforge-account.json'
       link.click()
+      setMessage('Your account download has started.')
       setTimeout(() => URL.revokeObjectURL(url),1000)
     } catch (err) { setMessage(err.message) }
   }

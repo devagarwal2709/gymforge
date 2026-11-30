@@ -682,3 +682,18 @@ body:has(.modal[open]) { overflow: hidden; }
 .skip-content { position: fixed; top: 0; left: 1rem; transform: translateY(-130%); z-index: 1000; background: #111; color: white; padding: .75rem; }
 .skip-content:focus { transform: none; }
 :focus-visible { outline: 3px solid #ffbb52; outline-offset: 3px; }
+
+.menu-toggle { display: none; }
+.site-footer .site-bar { flex-wrap: wrap; gap: 12px 20px; }
+.site-footer small { color: var(--text-2); }
+.page { overflow-wrap: anywhere; }
+.page :where(input, select, textarea, img, video, iframe) { max-width: 100%; }
+.page :where(.grow, .card, fieldset) { min-width: 0; }
+@media (max-width: 800px) {
+  .site-nav .site-bar { grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; padding: 8px 16px; }
+  .menu-toggle { display: inline-flex; grid-column: 2; min-height: 44px; }
+  .site-account { grid-column: 3; grid-row: 1; }
+  .site-links { display: none; }
+  .site-links.menu-open { display: grid; grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .site-links a { min-height: 44px; }
+}

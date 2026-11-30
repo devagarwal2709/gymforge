@@ -33,7 +33,7 @@ async function startSession(res, userId) {
 
 // POST /api/v1/auth/register   { email, password }
 router.post('/register', wrap(async (req, res) => {
-  const body = z.object({ email, password: newPassword, consent: z.literal(true) }).parse(req.body)
+  const body = z.object({ email, password: newPassword, consent: z.literal(true) }).strict().parse(req.body)
   if (await prisma.user.findUnique({ where: { email: body.email } })) {
     return fail(res, 409, 'EMAIL_TAKEN', 'An account with this email already exists')
   }

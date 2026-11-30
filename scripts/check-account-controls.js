@@ -11,6 +11,7 @@ const call=async(method,path,body,headers={})=>fetch('http://127.0.0.1:'+app.add
 try {
  const account={email:'restore@example.test',password:'ExamplePass1',consent:true}
  assert.equal((await call('POST','/auth/register',{...account,consent:false})).status,400)
+ assert.equal((await call('POST','/auth/register',{...account,role:'admin'})).status,400)
  const reg=await call('POST','/auth/register',account)
  assert.equal(reg.status,201)
  cookie=reg.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ')

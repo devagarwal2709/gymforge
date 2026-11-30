@@ -23,7 +23,12 @@ export default function BarcodeFood({ pick }) {
       const file = e.target.files[0]
       if (!file) return
       run(async () => {
-        const image = await createImageBitmap(file)
+        if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) {
+          throw new Error('Choose an image under 10 MB or type the barcode.')
+        }
+        const image = await createImageBitmap(file).catch(() => {
+          throw new Error('This file could not be read as a photo. Type the barcode or choose another image.')
+        })
         try {
           const results = await new window.BarcodeDetector().detect(image)
           const value = results.find(r => /^(?:\d{8}|\d{12,14})$/.test(r.rawValue))?.rawValue

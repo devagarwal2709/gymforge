@@ -25,7 +25,7 @@ GRANT pg_read_all_data TO gymforge_backup;
 \password gymforge_backup
 ```
 
-Set Vercel's Production DATABASE_URL to the pooled URL for gymforge_app and redeploy. Verify login, set logging and Coach. Use the direct backup-role URL for backups. Keep both roles separate from the owner. The runtime role has read access to the food and exercise catalogues and write access to account data. Rerun the grant script after adding tables.
+Set Vercel's Production DATABASE_URL to the pooled URL for gymforge_app and redeploy. Verify login, set logging and Coach. Use the direct backup-role URL for backups. Keep both roles separate from the owner. The runtime role has read access to the catalogues, insert access for new USDA food-cache entries, and write access to account data. Rerun the grant script after adding tables.
 
 ## Daily backup
 

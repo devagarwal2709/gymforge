@@ -244,3 +244,10 @@ Coach reads the signed-in user's diet plan, diary and adherence, searches catalo
 | .github/workflows/ci.yml | Runs the backup restore, account checks and bundle budget on CI. |
 | .github/workflows/backup.yml | Schedules an encrypted daily dump with seven-day retention. |
 | .github/dependabot.yml | Checks application and CI dependencies weekly. |
+
+### Post-checkpoint mobile and navigation review
+
+Added a keyboard-accessible mobile menu, responsive footer, current copyright year, route titles and descriptions, a brand favicon and missing-page views. Fixed logout feedback, exercise-filter retry, and the empty video player. Barcode photos are decoded locally with a size limit. Signup rejects unexpected fields, and Git excludes environment overrides. The app has no checkout, coupon or admin signup flow.
+
+Fixed the runtime role permissions used to cache online USDA food results. Existing installations using the restricted role should rerun scripts/runtime-role.sql before using online food search.
+Local verification covered 16 routes at widths of 320, 390, 768 and 1024 pixels, including guest and signed-in navigation. No page-level horizontal overflow was observed. The production build, 113 unit tests, account checks, HTTP 404 response and food-cache insert/reuse passed.

@@ -6,6 +6,11 @@ import { AuthProvider } from './lib/AuthProvider.jsx'
 import { AccountDataProvider } from './lib/accountData.jsx'
 import './styles.css'
 
+// Keep direct page links and the back button consistent with HashRouter.
+if (location.pathname !== '/' && !location.hash.startsWith('#/')) {
+  history.replaceState(null, '', '/#' + location.pathname + location.search)
+}
+
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js?v=' + encodeURIComponent(new URL(import.meta.url).pathname)).catch(() => {})
 }

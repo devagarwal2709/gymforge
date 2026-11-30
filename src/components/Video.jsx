@@ -2,14 +2,7 @@ import { VIDEOS } from '../data/videos.js'
 
 export default function Video({ slug }) {
   const url = VIDEOS[slug]
-  if (!url) {
-    return (
-      <div className="video">
-        <div className="play">▶</div>
-        <span className="mono-label tight">No video yet</span>
-      </div>
-    )
-  }
+  if (!url) return null
   const yt = url.match(/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/)
   if (yt) {
     return (

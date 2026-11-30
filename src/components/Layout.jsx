@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
@@ -11,19 +11,26 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
   const { data, error, reload, notice, pendingImport, decideImport, importBusy, importError } = useAccountData()
   const [confirming, setConfirming] = useState(false)
 
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButton = useRef(null)
+  const [logoutError, setLogoutError] = useState('')
   const doLogout = async () => {
-    setConfirming(false)
-    await logout()
+    try { await logout(); setConfirming(false) }
+    catch { setLogoutError('Could not log out. Check your connection and try again.') }
   }
 
   return (
     <>
       <a className="skip-content" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus() }}>Skip to content</a>
-      <nav className="site-nav" aria-label="Main navigation">
+      <nav onKeyDown={event => {
+        if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); menuButton.current?.focus() }
+      }} className="site-nav" aria-label="Main navigation">
         <div className="site-bar">
           <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />Gym<span>Forge</span></Link>
-          <div className="site-links">
-            {LINKS.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
+          <button type="button" ref={menuButton} className="account-link menu-toggle" aria-expanded={menuOpen}
+            aria-controls="site-links" onClick={() => setMenuOpen(!menuOpen)}>Menu</button>
+          <div id="site-links" className={'site-links' + (menuOpen ? ' menu-open' : '')}>
+            {LINKS.map(([to, label]) => <NavLink onClick={() => setMenuOpen(false)} key={to} to={to}>{label}</NavLink>)}
           </div>
           <div className="site-account">
             {user
@@ -50,12 +57,14 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
       <footer className="site-footer">
         <div className="site-bar">
           <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />Gym<span>Forge</span></Link>
+          <small>© {new Date().getFullYear()} GymForge</small>
           <Link to="/privacy" className="nav-link">Privacy and account</Link>
           <Link to="/exercises" className="nav-link">Exercise library <span aria-hidden="true">↗</span></Link>
         </div>
       </footer>
 
       <Modal open={confirming} titleId="logout-title" onClose={() => setConfirming(false)}>
+        {logoutError && <p role="alert" className="error">{logoutError}</p>}
         <h3 className="lg" id="logout-title">Log out?</h3>
         <p className="muted small">You'll need to log in again to get back to your account.</p>
         <div className="btn-row">

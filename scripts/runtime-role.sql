@@ -4,6 +4,8 @@ DO $$ BEGIN
 END $$;
 GRANT USAGE ON SCHEMA public TO gymforge_runtime;
 GRANT SELECT ON exercises, exercise_alternatives, foods, nutrients, food_nutrients, food_portions, kb_chunks TO gymforge_runtime;
+-- Online USDA search caches newly discovered foods without modifying existing catalogue rows.
+GRANT INSERT ON foods, nutrients, food_nutrients, food_portions TO gymforge_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON
   users, refresh_tokens, password_resets, profiles, nutrition_targets, workout_sessions,
   workout_plans, plan_days, plan_day_exercises, session_sets, user_favourites,

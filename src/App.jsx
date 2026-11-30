@@ -1,7 +1,8 @@
 import { Component, lazy, Suspense, useLayoutEffect } from 'react'
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { Link, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './lib/AuthProvider.jsx'
 import Privacy from './pages/Privacy.jsx'
+import Layout from './components/Layout.jsx'
 import Home from './pages/Home.jsx'
 import Onboarding from './pages/Onboarding.jsx'
 import Plan from './pages/Plan.jsx'
@@ -15,10 +16,35 @@ import Coach from './pages/Coach.jsx'
 const BodyProgress = lazy(() => import('./pages/BodyProgress.jsx'))
 const History = lazy(() => import('./pages/History.jsx'))
 
-// Scroll to top on every page change
+const pages = {
+  '/': ['Beginner workout and nutrition planner', 'Build a beginner training plan, log workouts and meals, and track progress.'],
+  '/plan': ['Training plan', 'See your training schedule and upcoming workouts.'],
+  '/workout': ['Workout', 'Log sets, reps and weights for your current session.'],
+  '/history': ['Workout history', 'Review past sessions and completed lifts.'],
+  '/body-progress': ['Body progress', 'Review body measurements and trends over time.'],
+  '/nutrition': ['Nutrition', 'Plan meals, log portions and review daily nutrition.'],
+  '/coach': ['Coach', 'Ask about your saved workouts, meals and training progress.'],
+  '/exercises': ['Exercise library', 'Find exercises by muscle group, equipment and experience level.'],
+  '/onboarding': ['Build your plan', 'Choose your goals, schedule and equipment to build a training plan.'],
+  '/login': ['Log in', 'Log in to access your saved GymForge data.'],
+  '/register': ['Create an account', 'Create an account to sync your training across devices.'],
+  '/forgot-password': ['Forgot password', 'Request a password reset email for your GymForge account.'],
+  '/reset-password': ['Reset password', 'Choose a new password for your GymForge account.'],
+  '/privacy': ['Privacy and account', 'Review data use, export your records or delete your account.'],
+}
+
+function NotFound() {
+  return <Layout><h1>Page not found</h1><p>This link does not lead to a GymForge page.</p>
+    <Link className="btn-primary" to="/">Go to GymForge home</Link></Layout>
+}
 function ScrollTop() {
   const { pathname } = useLocation()
   useLayoutEffect(() => {
+    const [title, description] = pages[pathname.replace(/\/$/, '') || '/'] ||
+      (/^\/exercises\/[^/]+\/?$/.test(pathname) ? ['Exercise guide', 'Learn the movement and muscles worked.'] :
+        ['Page not found', 'Return to GymForge to find your plan or browse exercises.'])
+    document.title = title + ' | GymForge'
+    document.querySelector('meta[name="description"]').content = description
     window.scrollTo(0, 0)
   }, [pathname])
   return null
@@ -34,9 +60,7 @@ class Boundary extends Component {
       return (
         <div style={{ padding: 24, color: '#F0EFED', fontFamily: 'monospace' }}>
           <h2>Something broke on this page</h2>
-          <pre style={{ whiteSpace: 'pre-wrap', color: '#E05A5A', margin: '16px 0' }}>
-            {String(this.state.error?.stack || this.state.error)}
-          </pre>
+          <p>Reload the page to try again.</p>
           <a href="#/" onClick={() => window.location.reload()} style={{ color: '#F5A623' }}>Reload</a>
         </div>
       )
@@ -69,7 +93,7 @@ export default function App() {
           <Route path="/register" element={<Auth key="register" mode="register" />} />
           <Route path="/forgot-password" element={<Auth key="forgot" mode="forgot" />} />
           <Route path="/reset-password" element={<Auth key="reset" mode="reset" />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Boundary>
     </>

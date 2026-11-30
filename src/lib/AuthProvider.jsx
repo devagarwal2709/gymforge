@@ -32,7 +32,10 @@ export function AuthProvider({ children }) {
     setUser(d.user)
   }
   const logout = async () => {
-    try { await api('POST', '/auth/logout') } finally { sessionStorage.removeItem('gf-offline-owner'); sessionStorage.removeItem('gf-offline-workout-profile'); setUser(null) }
+    await api('POST', '/auth/logout')
+    sessionStorage.removeItem('gf-offline-owner')
+    sessionStorage.removeItem('gf-offline-workout-profile')
+    setUser(null)
   }
 
   return <AuthContext.Provider value={{ user, loading, login, register, logout }}>{children}</AuthContext.Provider>

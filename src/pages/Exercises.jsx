@@ -22,6 +22,8 @@ export default function Exercises() {
   const [f, setF] = useState({ q: params.get('q') || '', muscle: '', equipment: '', level: '', favOnly: false })
   const q = useDebounced(f.q, 250)
   const [meta, setMeta] = useState(null)
+  const [retry, setRetry] = useState(0)
+  const [metaError, setMetaError] = useState(false)
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -33,7 +35,12 @@ export default function Exercises() {
     return favOnly ? data.searchFavourites(favourites, query) : fetchExercises(query)
   }, [q, muscle, equipment, level, favOnly, data, favourites])
 
-  useEffect(() => { fetchExerciseMeta().then(setMeta).catch(() => {}) }, [])
+  useEffect(() => {
+    let active = true
+    setMetaError(false)
+    fetchExerciseMeta().then(result => { if (active) setMeta(result) }).catch(() => { if (active) setMetaError(true) })
+    return () => { active = false }
+  }, [retry])
 
   // Every time the search or a filter changes, fetch page 1 again from the API
   useEffect(() => {
@@ -46,7 +53,7 @@ export default function Exercises() {
       .catch(e => { if (!cancelled) setError(e.message) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [favOnly, ready, loadPage])
+  }, [favOnly, ready, loadPage, retry])
 
   async function more() {
     setLoading(true)
@@ -68,28 +75,30 @@ export default function Exercises() {
       <div className="page-header">
         <div className="eyebrow">Exercise library</div>
         <h1>Find the<br /><em>Movement.</em></h1>
-        <p className="muted">{meta ? `${meta.total} exercises` : 'Loading…'} — search by name, or filter by muscle, equipment and level.</p>
+        <p className="muted">{meta ? `${meta.total} exercises` : metaError ? 'Exercise library' : 'Loading…'} — search by name, or filter by muscle, equipment and level.</p>
       </div>
 
-      <input className="search-input" type="search" placeholder="Search exercises…" value={f.q} onChange={e => set('q', e.target.value)} />
+      <input className="search-input" type="search" aria-label="Search exercises" placeholder="Search exercises…" value={f.q} onChange={e => set('q', e.target.value)} />
       {meta && (
         <div className="filters">
-          <select className="select" value={f.muscle} onChange={e => set('muscle', e.target.value)}>
+          <select className="select" aria-label="Muscle group" value={f.muscle} onChange={e => set('muscle', e.target.value)}>
             <option value="">All muscles</option>{meta.muscles.map(m => <option key={m} value={m}>{titleCase(m)}</option>)}
           </select>
-          <select className="select" value={f.equipment} onChange={e => set('equipment', e.target.value)}>
+          <select className="select" aria-label="Equipment" value={f.equipment} onChange={e => set('equipment', e.target.value)}>
             <option value="">All equipment</option>{meta.equipment.map(m => <option key={m} value={m}>{titleCase(m)}</option>)}
           </select>
-          <select className="select" value={f.level} onChange={e => set('level', e.target.value)}>
+          <select className="select" aria-label="Experience level" value={f.level} onChange={e => set('level', e.target.value)}>
             <option value="">All levels</option>{meta.levels.map(m => <option key={m} value={m}>{titleCase(m)}</option>)}
           </select>
           <button className={'chip' + (f.favOnly ? ' on' : '')} disabled={!ready} onClick={() => set('favOnly', !f.favOnly)}>★ Favorites</button>
         </div>
       )}
 
+      {metaError && !error && <p role="alert">Filters could not load. <button className="amber-link" onClick={() => setRetry(n => n + 1)}>Retry filters</button></p>}
       {error && (
         <div className="card spaced">
-          <p className="muted"><strong>Couldn't load exercises.</strong> {error}. Make sure the API is running — <code>npm run dev</code> starts both the site and the API.</p>
+          <p role="alert">Couldn’t load exercises. {error}</p>
+          <button className="btn-ghost" onClick={() => setRetry(n => n + 1)}>Try again</button>
         </div>
       )}
 
