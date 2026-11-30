@@ -76,7 +76,7 @@ const importInput = z.discriminatedUnion('action', [
   { path: ['sessions'], message: 'Duplicate session date' })
 
 const accountSelect = {
-  id: true, email: true, createdAt: true, localImportDecidedAt: true,
+  privacyConsentAt: true, id: true, email: true, createdAt: true, localImportDecidedAt: true,
   profile: { include: { nutritionTarget: true } },
   _count: { select: { sessions: true, favourites: true, mealLogs: true, mealPresets: true, bodyMetrics: true } },
 }
@@ -87,7 +87,7 @@ router.get('/', wrap(async (req, res) => {
   const account = await prisma.user.findUnique({ where: { id: req.userId }, select: accountSelect })
   if (!account) throw accountError(401, 'UNAUTHORIZED', 'Please log in')
   const { id, email, createdAt, profile } = account
-  res.json({ user: { id, email, createdAt }, profile, canImport: canImport(account) })
+  res.json({ user: { id, email, createdAt, privacyConsentAt: account.privacyConsentAt }, profile, canImport: canImport(account) })
 }))
 
 router.patch('/', wrap(async (req, res) => {

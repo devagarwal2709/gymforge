@@ -1,3 +1,5 @@
+import privacy from './routes/privacy.js'
+import { protect, reportFailure } from './security.js'
 import express from 'express'
 import { fileURLToPath } from 'node:url'
 import { appOrigin, checkProductionConfig } from './reset-email.js'
@@ -20,13 +22,14 @@ export function createApp({ serveFrontend = false } = {}) {
   checkProductionConfig()
   const production = process.env.NODE_ENV === 'production'
   const app = express()
+  protect(app)
   app.disable('x-powered-by')
   if (production) {
     const origin = appOrigin()
     app.use('/api', (req, res, next) => {
       res.set('Cache-Control', 'no-store')
       const source = req.get('Origin')
-      if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && source && source !== origin) {
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && (source !== origin || req.get('Sec-Fetch-Site') === 'cross-site')) {
         return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Request origin is not allowed' } })
       }
       next()
@@ -51,6 +54,7 @@ export function createApp({ serveFrontend = false } = {}) {
   app.use('/api/v1/foods', foods)
   app.use('/api/v1/exercises', exercises)
   app.use('/api/v1/auth', auth)
+  app.use('/api/v1/privacy', privacy)
   app.use('/api/v1/me', me)
   app.use('/api/v1/sessions', sessions)
   app.use('/api/v1/coach', coach)
@@ -91,7 +95,7 @@ export function createApp({ serveFrontend = false } = {}) {
       })
     }
     if (err.status === 404) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } })
-    console.error(err.name, err.code ?? '')
+    reportFailure(req)
     res.status(500).json({ error: { code: 'INTERNAL', message: 'Something went wrong' } })
   })
 

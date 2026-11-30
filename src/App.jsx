@@ -1,5 +1,7 @@
 import { Component, lazy, Suspense, useLayoutEffect } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { useAuth } from './lib/AuthProvider.jsx'
+import Privacy from './pages/Privacy.jsx'
 import Home from './pages/Home.jsx'
 import Onboarding from './pages/Onboarding.jsx'
 import Plan from './pages/Plan.jsx'
@@ -45,11 +47,14 @@ class Boundary extends Component {
 
 export default function App() {
   const { pathname } = useLocation()
+  const { user } = useAuth()
+  if (user?.privacyConsentAt === null && pathname !== '/privacy') return <Navigate to="/privacy" replace />
   return (
     <>
       <ScrollTop />
       <Boundary key={pathname}>
         <Routes>
+          <Route path="/privacy" element={<Privacy />} />
           <Route path="/" element={<Home />} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/plan" element={<Plan />} />

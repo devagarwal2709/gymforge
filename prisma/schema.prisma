@@ -32,7 +32,16 @@ model Exercise {
   @@map("exercises")
 }
 
+model AuthThrottle {
+  key String @id
+  count Int
+  expires DateTime @db.Timestamptz
+  @@index([expires], map: "auth_throttles_expiry")
+  @@map("auth_throttles")
+}
+
 model User {
+  privacyConsentAt DateTime?
   behaviourEvents BehaviourEvent[]
   reminderSettings ReminderSettings?
   notifications Notification[]

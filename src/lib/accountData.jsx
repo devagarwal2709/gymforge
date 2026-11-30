@@ -1,4 +1,5 @@
-import { createContext, Fragment, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, Fragment, useCallback, useContext, useMemo, useEffect, useState } from 'react'
+import { offlineData } from './offlineWorkout.js'
 import { SPLITS } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import { useAuth } from './AuthProvider.jsx'
@@ -68,9 +69,9 @@ function saveGuestWorkout(date, session) {
   return session
 }
 
-async function ensureAccountWorkout(date, session) {
+async function ensureAccountWorkout(date, session, owner) {
   if (session.saved) return session
-  const { session: started } = await api('POST', '/sessions', { id: session.id, date, planVersion: session.plan.version })
+  const { session: started } = await api('POST', '/sessions', { id: session.id, date, planVersion: session.plan.version }, owner)
   if (started.adjustmentVersion !== session.adjustmentVersion ||
     JSON.stringify(started.prescription?.exercises.map(ex => [ex.id, ex.sets])) !==
     JSON.stringify(session.prescription.exercises.map(ex => [ex.id, ex.sets]))) {
@@ -212,13 +213,13 @@ const serverData = {
     const plan = await serverData.getPlan()
     return serverWorkout(null, scheduledWorkout(plan, date), plan)
   },
-  async saveSet(date, session, id, index, { done, weight, reps, rpe }) {
-    const current = await ensureAccountWorkout(date, session)
+  async saveSet(date, session, id, index, { done, weight, reps, rpe }, owner) {
+    const current = await ensureAccountWorkout(date, session, owner)
     const result = await api('POST', `/sessions/${encodeURIComponent(current.id)}/sets`, {
       id: session.entries[id].sets[index].id,
       exerciseSlug: id, setNumber: index + 1, done, weightKg: weight, reps, rpe,
       adjustmentVersion: current.adjustmentVersion,
-    })
+    }, owner)
     return serverWorkout(result.session)
   },
   async deleteSet(_date, session, slug, index) {
@@ -268,12 +269,27 @@ function guestProfile() {
 }
 
 function AccountData({ children, loading, user }) {
-  const data = user ? serverData : guestData
+
   const [snapshot, setSnapshot] = useState(() => loading || user ? null : {
     profile: guestProfile(), favourites: getFavourites(), pendingImport: null,
   })
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const data = useMemo(() => user && navigator.locks && window.indexedDB
+    ? offlineData(serverData, user.id, setNotice) : user ? serverData : guestData, [user])
+  useEffect(() => {
+    const sync = () => data.sync?.().catch(err => setNotice('Sync pending: ' + err.message))
+    if (!data.sync) return
+    sync()
+    const timer = setInterval(() => { if (navigator.onLine && !document.hidden) sync() }, 15000)
+    window.addEventListener('focus', sync)
+    window.addEventListener('online', sync)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus',sync)
+      window.removeEventListener('online',sync)
+    }
+  }, [data])
   const [importBusy, setImportBusy] = useState(false)
   const [importError, setImportError] = useState('')
   const [revision, setRevision] = useState(0)
@@ -286,15 +302,20 @@ function AccountData({ children, loading, user }) {
       if (me.canImport) {
         try { pendingImport = getBrowserImport() } catch { setNotice('Browser data could not be read for import.') }
       }
+      sessionStorage.setItem('gf-offline-workout-profile', JSON.stringify({ owner: me.user.id, unit: me.profile?.unit, days: me.profile?.days, planStartDate: me.profile?.planStartDate }))
       setSnapshot({
         profile: profileView(me.profile),
         favourites: favourites.slugs,
         pendingImport,
       })
     } catch (err) {
-      setError(err.message)
+      const cached = JSON.parse(sessionStorage.getItem('gf-offline-workout-profile') || 'null')
+      if (err instanceof TypeError && cached?.owner === user?.id) {
+        setSnapshot({ profile: cached, favourites: [], pendingImport: null })
+        setNotice('Offline. Your saved workout is available on this device.')
+      } else setError(err.message)
     }
-  }, [])
+  }, [user])
 
   useEffect(() => {
     if (user) reload()

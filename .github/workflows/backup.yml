@@ -1,0 +1,30 @@
+name: Encrypted database backup
+on:
+  schedule:
+    - cron: '37 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    environment: database-backup
+    steps:
+      - name: Encrypt a consistent database snapshot
+        env:
+          PGDATABASE: ${{ secrets.BACKUP_DATABASE_URL }}
+          PUBLIC_KEY: ${{ secrets.BACKUP_PUBLIC_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$PGDATABASE"
+          test -n "$PUBLIC_KEY"
+          printf '%s' "$PUBLIC_KEY" > "$RUNNER_TEMP/recipient.asc"
+          docker run --rm -e PGDATABASE postgres:18 pg_dump --no-owner --no-acl -Fc |
+            gpg --batch --yes --output gymforge.dump.gpg --encrypt --recipient-file "$RUNNER_TEMP/recipient.asc"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gymforge-encrypted-backup-${{ github.run_id }}
+          path: gymforge.dump.gpg
+          retention-days: 7
+          if-no-files-found: error

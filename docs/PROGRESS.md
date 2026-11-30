@@ -25,7 +25,7 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 | 17 | Body progress tracking + adaptive calorie targets | Implemented and tested locally. Production migration and deployment pending. |
 | 18 | Behavioural coaching (adherence, reminders, weekly review) | Implemented and tested locally. Production migration and deployment pending. |
 | 19 | Full Coach | Implemented locally. Neon migration and Vercel deployment pending. |
-| 20 | Security, monitoring, backups, offline logging | todo |
+| 20 | Security, monitoring, backups, offline logging | Implemented and tested locally. Production configuration and launch review pending. |
 
 ## What exists today
 
@@ -197,3 +197,50 @@ History pages through four calendar weeks at a time. Exercise charts show the he
 ### Checkpoint 19 Coach
 
 Coach reads the signed-in user's diet plan, diary and adherence, searches catalogue foods and retrieves short GymForge guidance notes by topic. Workout duration changes require an explicit approval. A stale suggestion expires if the saved duration has changed. The 50-prompt regression set runs with the regular tests alongside the calorie-floor and provider checks.
+
+### Checkpoint 20
+
+- Signed-in users can log sets offline after opening the workout online. The account-specific IndexedDB queue survives refreshes in the same tab and replays with stable set IDs and an account guard. Browser testing used an offline Chrome tab and a controlled API.
+- New accounts consent at signup. Existing accounts review the notice. Authenticated export and password-confirmed deletion are under Privacy and account. The API checks consent on account writes.
+- Helmet, origin checks, database-backed authentication throttling, existing Coach limits, Pino request IDs and optional sanitized Sentry events protect the API. Dependabot watches npm and GitHub Actions.
+- All 113 unit tests passed. The local database drill applied 14 migrations, exercised account controls and restored a saved account into a separate database. Production-mode login, library reads and signup passed using the runtime role. Automated WCAG A/AA checks reported no violations on 13 guest route views. The compressed frontend measured 118,435 bytes against a 180 KiB budget. Local homepage Lighthouse scores were 91 performance, 100 accessibility, 96 best practices and 100 SEO.
+- Before public launch: configure the runtime and backup logins, complete a production encrypted restore drill, verify hosted monitoring, supply the privacy contact and complete the DPDP and full-site WCAG reviews. See [the launch guide](LAUNCH.md). AWS migration remains optional.
+
+#### Checkpoint 20 file guide
+
+| File | Purpose |
+| --- | --- |
+| AGENTS.md | Records the offline-cache and database-role rules. |
+| docs/PROGRESS.md | Tracks local verification and launch work. |
+| docs/DEPLOYMENT.md | Links deployment instructions. |
+| docs/LAUNCH.md | Explains publishing, backup keys, restore drills, monitoring and privacy review. |
+| package.json | Adds Helmet, Pino and the Sentry server SDK. |
+| package-lock.json | Locks the dependencies used by CI and deployment. |
+| prisma/schema.prisma | Models consent and authentication throttling. |
+| prisma/migrations/20261130030000_launch_controls/migration.sql | Adds the records to PostgreSQL. |
+| server/security.js | Applies headers, rate limits, request IDs and sanitized error monitoring. |
+| server/app.js | Checks request origin, mounts privacy routes and handles failures. |
+| server/auth/middleware.js | Checks offline account identity and consent for writes. |
+| server/routes/auth.js | Requires consent on signup and reports consent on login. |
+| server/routes/me.js | Returns consent when an existing session opens. |
+| server/routes/privacy.js | Handles consent, export and deletion. |
+| src/lib/offlineWorkout.js | Saves workout snapshots and replays pending sets per account. |
+| public/sw.js | Caches public app files for an offline return visit. |
+| src/main.jsx | Registers the worker for the production build. |
+| src/lib/api.js | Attaches the expected account ID to replayed writes. |
+| src/lib/AuthProvider.jsx | Remembers the active account in a tab through a connection loss. |
+| src/lib/accountData.jsx | Connects the workout page to the offline queue and sync feedback. |
+| src/pages/Auth.jsx | Adds explicit signup consent and an accessible email field. |
+| src/pages/Privacy.jsx | Provides the notice, export and password-confirmed deletion. |
+| src/App.jsx | Routes to Privacy and prompts existing accounts for consent. |
+| src/components/Layout.jsx | Adds keyboard navigation, the privacy link and queue conflict recovery. |
+| src/styles.css | Improves text contrast and keyboard focus visibility. |
+| index.html | Describes the site to search engines. |
+| vercel.json | Adds browser security headers to static hosting. |
+| scripts/runtime-role.sql | Grants limited permissions for normal app use. |
+| scripts/check-account-controls.js | Exercises account rights, consent, ownership and throttling on a disposable database. |
+| scripts/check-deployment.js | Verifies registration with consent in production mode. |
+| scripts/check-bundle.js | Checks compressed JS and CSS against the size budget. |
+| .github/workflows/ci.yml | Runs the backup restore, account checks and bundle budget on CI. |
+| .github/workflows/backup.yml | Schedules an encrypted daily dump with seven-day retention. |
+| .github/dependabot.yml | Checks application and CI dependencies weekly. |

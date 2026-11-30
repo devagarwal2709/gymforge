@@ -33,13 +33,13 @@ async function startSession(res, userId) {
 
 // POST /api/v1/auth/register   { email, password }
 router.post('/register', wrap(async (req, res) => {
-  const body = z.object({ email, password: newPassword }).parse(req.body)
+  const body = z.object({ email, password: newPassword, consent: z.literal(true) }).parse(req.body)
   if (await prisma.user.findUnique({ where: { email: body.email } })) {
     return fail(res, 409, 'EMAIL_TAKEN', 'An account with this email already exists')
   }
-  const user = await prisma.user.create({ data: { email: body.email, passwordHash: await hashPassword(body.password) } })
+  const user = await prisma.user.create({ data: { email: body.email, privacyConsentAt: new Date(), passwordHash: await hashPassword(body.password) } })
   await startSession(res, user.id)
-  res.status(201).json({ user: { id: user.id, email: user.email } })
+  res.status(201).json({ user: { id: user.id, email: user.email, privacyConsentAt: user.privacyConsentAt } })
 }))
 
 // POST /api/v1/auth/login   { email, password }
@@ -49,7 +49,7 @@ router.post('/login', wrap(async (req, res) => {
   const ok = await argon2.verify(user ? user.passwordHash : DUMMY_HASH, body.password)
   if (!user || !ok) return fail(res, 401, 'INVALID_CREDENTIALS', 'Wrong email or password')
   await startSession(res, user.id)
-  res.json({ user: { id: user.id, email: user.email } })
+  res.json({ user: { id: user.id, email: user.email, privacyConsentAt: user.privacyConsentAt } })
 }))
 
 // POST /api/v1/auth/refresh   (uses the refresh cookie)

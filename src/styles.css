@@ -1,5 +1,5 @@
 /* GymForge design system — tokens + every component, one rule per line */
-:root{--bg:#111314;--surface:#1C1F21;--surface-2:#242729;--border:#2C3033;--amber:#F5A623;--amber-dim:rgba(245,166,35,.10);--text:#F0EFED;--text-2:#8A8F94;--text-3:#555C62;--danger:#E05A5A;--danger-dim:rgba(224,90,90,.10);--green:#4CAF7D;--green-dim:rgba(76,175,125,.10);--blue:#6AB4F5;--blue-dim:rgba(106,180,245,.10);--purple:#B4A8F5;--radius:12px;--max-w:720px}
+:root{--bg:#111314;--surface:#1C1F21;--surface-2:#242729;--border:#2C3033;--amber:#F5A623;--amber-dim:rgba(245,166,35,.10);--text:#F0EFED;--text-2:#A4AAB0;--text-3:#9CA3A9;--danger:#E05A5A;--danger-dim:rgba(224,90,90,.10);--green:#4CAF7D;--green-dim:rgba(76,175,125,.10);--blue:#6AB4F5;--blue-dim:rgba(106,180,245,.10);--purple:#B4A8F5;--radius:12px;--max-w:720px}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
@@ -678,3 +678,7 @@ body:has(.modal[open]) { overflow: hidden; }
 .training-review { display: grid; gap: 14px; margin: 18px 0; }
 .training-review summary { cursor: pointer; padding: 6px 0; }
 .training-review p { margin: 6px 0; }
+
+.skip-content { position: fixed; top: 0; left: 1rem; transform: translateY(-130%); z-index: 1000; background: #111; color: white; padding: .75rem; }
+.skip-content:focus { transform: none; }
+:focus-visible { outline: 3px solid #ffbb52; outline-offset: 3px; }

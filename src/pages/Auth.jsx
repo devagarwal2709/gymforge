@@ -29,6 +29,7 @@ export default function Auth({ mode }) {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [consent, setConsent] = useState(false)
   const [visible, setVisible] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(location.state?.notice || '')
@@ -47,7 +48,7 @@ export default function Auth({ mode }) {
         await login(email, password)
         navigate(location.state?.next === '/coach' ? '/coach' : '/plan')
       } else if (mode === 'register') {
-        await register(email, password)
+        await register(email, password, consent)
         navigate('/onboarding')
       } else if (mode === 'forgot') {
         await api('POST', '/auth/forgot', { email })
@@ -91,8 +92,8 @@ export default function Auth({ mode }) {
 
         {m.email && (
           <>
-            <div className="mono-label tight">Email</div>
-            <input className="search-input" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
+            <label className="mono-label tight" htmlFor="account-email">Email</label>
+            <input id="account-email" className="search-input" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
           </>
         )}
         {m.password && (
@@ -120,6 +121,7 @@ export default function Auth({ mode }) {
         {mode === 'reset' && !token && <div className="error">This link is missing its token. Request a new one.</div>}
         {error && <div className="error">{error}</div>}
 
+        {mode === 'register' && <label><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} /> I agree to GymForge processing my workout and nutrition data as described in the <Link to="/privacy">privacy notice</Link>.</label>}
         <button className="btn-primary" disabled={busy || !passwordOk || (mode === 'reset' && !token)}>
           {busy ? 'One moment…' : m.button}
         </button>

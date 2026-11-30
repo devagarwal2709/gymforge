@@ -6,6 +6,10 @@ import { AuthProvider } from './lib/AuthProvider.jsx'
 import { AccountDataProvider } from './lib/accountData.jsx'
 import './styles.css'
 
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js?v=' + encodeURIComponent(new URL(import.meta.url).pathname)).catch(() => {})
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <HashRouter>
     <AuthProvider>

@@ -152,3 +152,7 @@ git push origin main
 ```
 
 The migration includes the guidance notes. On PostgreSQL installations offering pgvector it enables the extension. Stock PostgreSQL uses SQL cosine similarity. No food import is needed. The built-in Coach works without a model key. Optionally set COACH_GROQ_API_KEY in the Vercel production environment for conversational replies and redeploy. Groq takes priority over an existing OpenAI key. COACH_MONTHLY_BUDGET_CENTS caps model reservations across accounts. Groq defaults to 100 cents of reservation capacity (50 calls), and each user can submit 12 questions per rolling 24 hours. The application cap does not change your provider billing plan.
+
+### Checkpoint 20
+
+Follow [the launch guide](LAUNCH.md) for the migration, Vercel runtime role, encrypted daily backups, monitoring and offline smoke test.

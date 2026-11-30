@@ -38,8 +38,22 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: node scripts/check-bundle.js
       - run: npm run db:deploy
       - run: npm run db:bootstrap
+      - name: Check account controls on the disposable database
+        env:
+          JWT_SECRET: ci-account-test
+          GYMFORGE_TEST_DATABASE: disposable
+        run: node scripts/check-account-controls.js
+      - name: Restore an independent copy and verify a saved account
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$PG_CONTAINER" pg_dump -U gymforge -Fc gymforge > "$RUNNER_TEMP/drill.dump"
+          docker exec "$PG_CONTAINER" createdb -U gymforge restore_drill
+          docker exec -i "$PG_CONTAINER" pg_restore -U gymforge --exit-on-error -d restore_drill < "$RUNNER_TEMP/drill.dump"
+          test "$(docker exec "$PG_CONTAINER" psql -U gymforge -d restore_drill -Atc "SELECT count(*) FROM users WHERE email='restore@example.test'")" = "1"
       - name: Verify production startup and API
         env:
           NODE_ENV: production

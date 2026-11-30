@@ -8,7 +8,7 @@ const LINKS = [['/plan', 'Plan'], ['/workout', 'Workout'], ['/history', 'History
 
 export default function Layout({ back, backLabel, right, pageClass = '', children }) {
   const { user, logout } = useAuth()
-  const { error, reload, notice, pendingImport, decideImport, importBusy, importError } = useAccountData()
+  const { data, error, reload, notice, pendingImport, decideImport, importBusy, importError } = useAccountData()
   const [confirming, setConfirming] = useState(false)
 
   const doLogout = async () => {
@@ -18,6 +18,7 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
 
   return (
     <>
+      <a className="skip-content" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus() }}>Skip to content</a>
       <nav className="site-nav" aria-label="Main navigation">
         <div className="site-bar">
           <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />Gym<span>Forge</span></Link>
@@ -31,18 +32,25 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
           </div>
         </div>
       </nav>
-      <main className={`page ${pageClass}`}>
+      <main id="main-content" tabIndex={-1} className={`page ${pageClass}`}>
         {(back || right) && <div className="page-tools">
           {back && <Link to={back} className="nav-back">← {backLabel}</Link>}
           {right}
         </div>}
         {error && <p className="error" role="alert">{error} <button className="amber-link" onClick={reload}>Try again</button></p>}
         {notice && <p className="notice" role="status">{notice}</p>}
+        {data.discardPending && /Sync needs attention|Sync pending/i.test(notice) && <button className="btn-ghost" onClick={async () => {
+          if (window.confirm('Discard all unsynced sets for this account on this device and reload your saved workout?')) {
+            await data.discardPending()
+            window.location.reload()
+          }
+        }}>Discard unsynced sets</button>}
         {children}
       </main>
       <footer className="site-footer">
         <div className="site-bar">
           <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />Gym<span>Forge</span></Link>
+          <Link to="/privacy" className="nav-link">Privacy and account</Link>
           <Link to="/exercises" className="nav-link">Exercise library <span aria-hidden="true">↗</span></Link>
         </div>
       </footer>

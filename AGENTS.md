@@ -203,3 +203,5 @@ This app gives diet and exercise guidance to the public.
 - Don't rewrite working pages for style reasons. Make the smallest change that satisfies the task.
 
 Checkpoint 19 extends Coach with food and plan tools. Only the authenticated proposal decision endpoint may apply a suggested duration. Run the Coach evaluations whenever prompts or models change.
+
+Checkpoint 20 adds account consent, export and deletion, offline workout logging and operational controls. Keep private API responses out of service-worker caches. Keep the migration owner separate from runtime and backup logins. See docs/LAUNCH.md before deploying.
