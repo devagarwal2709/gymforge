@@ -55,3 +55,12 @@ it('reports a rejected message to the caller', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 429 }))
   await expect(sendPasswordReset('athlete@example.com', 'token', env)).rejects.toThrow('429')
 })
+
+it.each(['https://gymforge-w857.vercel.app/', 'https://gymforge-v3qx.onrender.com'])('retires the former production origin %s', async old => {
+  const config = { ...env, VERCEL_ENV: 'production', VERCEL_PROJECT_PRODUCTION_URL: 'liftstreak.vercel.app', APP_URL: old }
+  expect(appOrigin(config)).toBe('https://liftstreak.vercel.app')
+  const request = vi.fn().mockResolvedValue({ ok: true })
+  vi.stubGlobal('fetch', request)
+  await sendPasswordReset('athlete@example.com', 'sample-token', config)
+  expect(JSON.parse(request.mock.calls[0][1].body).textContent).toContain('https://liftstreak.vercel.app/#/reset-password')
+})

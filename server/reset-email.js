@@ -3,7 +3,15 @@ export function appOrigin(env = process.env) {
     ? env.VERCEL_URL
     : env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL
   const vercelOrigin = vercelHost && 'https://' + vercelHost
-  const value = env.APP_URL || vercelOrigin || env.RENDER_EXTERNAL_URL || (env.NODE_ENV !== 'production' ? 'http://localhost:5173' : '')
+  // A renamed hosting alias can be reassigned. Never trust it for writes or reset links.
+  const retired = new Set(['https://gymforge-w857.vercel.app', 'https://gymforge-v3qx.onrender.com'])
+  const productionHost = 'https://liftstreak.vercel.app'
+  let configured = env.APP_URL?.trim()
+  if (env.VERCEL_ENV === 'production' && retired.has(configured?.replace(/\/$/, ''))) {
+    configured = productionHost
+  }
+  const platformOrigin = env.VERCEL_ENV === 'production' && retired.has(vercelOrigin) ? productionHost : vercelOrigin
+  const value = (env.VERCEL_ENV === 'preview' && vercelOrigin) || configured || platformOrigin || env.RENDER_EXTERNAL_URL || (env.NODE_ENV !== 'production' ? 'http://localhost:5173' : '')
   let url
   try { url = new URL(value) } catch { throw new Error('Set APP_URL to the public application origin.') }
   if (!['http:', 'https:'].includes(url.protocol) || (env.NODE_ENV === 'production' && url.protocol !== 'https:') ||
