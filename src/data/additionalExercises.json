@@ -1,0 +1,223 @@
+[
+  {
+    "slug": "Outdoor_Run",
+    "name": "Outdoor run",
+    "category": "cardio",
+    "equipment": "body only",
+    "primary": [
+      "quadriceps"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "Run at a pace you can maintain and record the elapsed time and distance."
+    ],
+    "images": []
+  },
+  {
+    "slug": "Outdoor_Walk",
+    "name": "Outdoor walk",
+    "category": "cardio",
+    "equipment": "body only",
+    "primary": [
+      "quadriceps"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "Walk your chosen route and record the elapsed time and distance."
+    ],
+    "images": []
+  },
+  {
+    "slug": "Pool_Swim",
+    "name": "Pool swim",
+    "category": "cardio",
+    "equipment": "other",
+    "primary": [
+      "lats"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "Count completed lengths and multiply by the pool length to log your distance."
+    ],
+    "images": []
+  },
+  {
+    "slug": "Fan_Bike",
+    "name": "Fan bike",
+    "category": "cardio",
+    "equipment": "machine",
+    "primary": [
+      "quadriceps"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "Adjust the saddle and pedal while moving the handles. Record the console distance and time."
+    ],
+    "images": []
+  },
+  {
+    "slug": "Wall_Sit",
+    "name": "Wall sit",
+    "category": "strength",
+    "equipment": "body only",
+    "primary": [
+      "quadriceps"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "Rest your back against a wall and hold a comfortable seated position."
+    ],
+    "images": []
+  },
+  {
+    "slug": "Dead_Hang",
+    "name": "Dead hang",
+    "category": "strength",
+    "equipment": "other",
+    "primary": [
+      "forearms"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "Grip a secure overhead bar and time your hold. Step down with control."
+    ],
+    "images": []
+  },
+  {
+    "slug": "Hollow_Body_Hold",
+    "name": "Hollow body hold",
+    "category": "strength",
+    "equipment": "body only",
+    "primary": [
+      "abdominals"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "Lie on your back and lift your shoulders and legs while keeping your lower back supported."
+    ],
+    "images": []
+  },
+  {
+    "slug": "Bear_Plank",
+    "name": "Bear plank",
+    "category": "strength",
+    "equipment": "body only",
+    "primary": [
+      "abdominals"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "From hands and knees, lift your knees just clear of the floor and hold."
+    ],
+    "images": []
+  },
+  {
+    "slug": "High_Plank",
+    "name": "High plank",
+    "category": "strength",
+    "equipment": "body only",
+    "primary": [
+      "abdominals"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "Place your hands below your shoulders and hold a straight line from shoulders to heels."
+    ],
+    "images": []
+  },
+  {
+    "slug": "Superman_Hold",
+    "name": "Superman hold",
+    "category": "strength",
+    "equipment": "body only",
+    "primary": [
+      "lower back"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "Lie face down, gently lift your arms and legs, and time your hold."
+    ],
+    "images": []
+  },
+  {
+    "slug": "Plank_Shoulder_Taps",
+    "name": "Plank shoulder taps",
+    "category": "strength",
+    "equipment": "body only",
+    "primary": [
+      "abdominals"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "From a high plank, touch the opposite shoulder with one hand. Alternate sides and count each tap."
+    ],
+    "images": []
+  },
+  {
+    "slug": "Bird_Dog",
+    "name": "Bird dog",
+    "category": "strength",
+    "equipment": "body only",
+    "primary": [
+      "abdominals"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "From hands and knees, extend the opposite arm and leg. Return and switch sides."
+    ],
+    "images": []
+  },
+  {
+    "slug": "Scapular_Push_Up",
+    "name": "Scapular push-up",
+    "category": "strength",
+    "equipment": "body only",
+    "primary": [
+      "shoulders"
+    ],
+    "secondary": [],
+    "level": "beginner",
+    "force": null,
+    "mechanic": null,
+    "instructions": [
+      "In a high plank, keep your elbows straight and draw your shoulder blades together and apart."
+    ],
+    "images": []
+  }
+]

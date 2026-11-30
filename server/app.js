@@ -14,6 +14,7 @@ import foods from './routes/foods.js'
 import exercises from './routes/exercises.js'
 import auth from './routes/auth.js'
 import me from './routes/me.js'
+import customWorkouts from './routes/custom-workouts.js'
 import sessions from './routes/sessions.js'
 import coach from './routes/coach.js'
 import plans from './routes/plans.js'
@@ -56,6 +57,7 @@ export function createApp({ serveFrontend = false } = {}) {
   app.use('/api/v1/auth', auth)
   app.use('/api/v1/privacy', privacy)
   app.use('/api/v1/me', me)
+  app.use('/api/v1/custom-workouts', customWorkouts)
   app.use('/api/v1/sessions', sessions)
   app.use('/api/v1/coach', coach)
   app.use('/api/v1/plans', plans)

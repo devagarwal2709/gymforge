@@ -26,6 +26,7 @@ Update this file at the end of every checkpoint. Last updated: Nov 2026, after i
 | 18 | Behavioural coaching (adherence, reminders, weekly review) | Implemented and tested locally. Production migration and deployment pending. |
 | 19 | Full Coach | Implemented locally. Neon migration and Vercel deployment pending. |
 | 20 | Security, monitoring, backups, offline logging | Implemented and tested locally. Production configuration and launch review pending. |
+| 21 | Custom workouts and exercise coverage | Implemented and tested locally. Production migration and deployment pending. |
 
 ## What exists today
 
@@ -251,3 +252,9 @@ Added a keyboard-accessible mobile menu, responsive footer, current copyright ye
 
 Fixed the runtime role permissions used to cache online USDA food results. Existing installations using the restricted role should rerun scripts/runtime-role.sql before using online food search.
 Local verification covered 16 routes at widths of 320, 390, 768 and 1024 pixels, including guest and signed-in navigation. No page-level horizontal overflow was observed. The production build, 113 unit tests, account checks, HTTP 404 response and food-cache insert/reuse passed.
+
+### Checkpoint 21
+
+Workout → Custom workout supports one-off sessions and named routines. Users can choose and reorder movements, override the suggested tracking type, or save a personal exercise. Each logged set appears under Custom workouts in History. Custom sets are separate from scheduled-plan completion and progression charts. Guests use browser storage. Account records support sync, export, deletion and the existing one-time import flow.
+
+The migration adds 13 movements to the 876-entry catalogue. It also creates the account records table and grants the existing runtime role access. The deployment needs only the migration and a push. No separate seed or package install is required.

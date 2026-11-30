@@ -28,6 +28,11 @@ export function offlineData(server, owner, notice) {
   const locked = action => navigator.locks.request('gymforge-workout-' + owner, action)
   async function drain() {
     for (const row of await pending()) {
+      if (row.custom) {
+        await server.saveCustom(row.custom, owner)
+        await transaction(['queue'], 'readwrite', tx => tx.objectStore('queue').delete(row.key))
+        continue
+      }
       const { date, session, slug, index, patch } = row
       const updated = await server.saveSet(date, session, slug, index, patch, owner)
       await transaction(['queue','workouts'], 'readwrite', tx => {
@@ -36,14 +41,43 @@ export function offlineData(server, owner, notice) {
       })
     }
   }
+  const customKey = row => [owner,'custom',row.kind,row.date,row.id]
   return { ...server,
+    async listCustom(kind, from = '', to = '9999-12-31') {
+      return locked(async () => {
+        try {
+          const rows = await server.listCustom(kind,from,to,owner)
+          await transaction(['workouts'],'readwrite',tx => {
+            for (const row of rows) tx.objectStore('workouts').put(row,customKey(row))
+          })
+        } catch (err) { if (!(err instanceof TypeError)) throw err }
+        const range = IDBKeyRange.bound([owner,'custom',kind,from],[owner,'custom',kind,to,[]])
+        return transaction(['workouts'],'readonly',tx => tx.objectStore('workouts').getAll(range))
+      })
+    },
+    async saveCustom(row) {
+      return locked(async () => {
+        try { await server.saveCustom(row,owner) }
+        catch (err) {
+          if (!(err instanceof TypeError)) throw err
+          await transaction(['queue','workouts'],'readwrite',tx => {
+            tx.objectStore('queue').add({ owner, custom:row })
+            tx.objectStore('workouts').put(row,customKey(row))
+          })
+          notice('Saved on this device. Your custom workout will sync when you reconnect.')
+          return row
+        }
+        await transaction(['workouts'],'readwrite',tx => tx.objectStore('workouts').put(row,customKey(row)))
+        return row
+      })
+    },
     async discardPending() {
       await locked(async () => {
         const rows = await pending()
         await transaction(['queue','workouts'], 'readwrite', tx => {
           for (const row of rows) {
             tx.objectStore('queue').delete(row.key)
-            tx.objectStore('workouts').delete(cacheKey(owner,row.date))
+            tx.objectStore('workouts').delete(row.custom ? customKey(row.custom) : cacheKey(owner,row.date))
           }
         })
       })

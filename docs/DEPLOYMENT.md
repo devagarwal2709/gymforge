@@ -156,3 +156,14 @@ The migration includes the guidance notes. On PostgreSQL installations offering 
 ### Checkpoint 20
 
 Follow [the launch guide](LAUNCH.md) for the migration, Vercel runtime role, encrypted daily backups, monitoring and offline smoke test.
+
+### Checkpoint 21
+
+From GymForge-Codex, run the migration helper. At its prompt copy the direct Neon URL with pooling off, then press Enter in PowerShell. After the migration succeeds, push the commit.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\deploy-foods.ps1 -MigrationOnly
+git push origin main
+```
+
+On the deployed site open Workout → Custom workout. Search for forearm plank and shoulder taps, save a named routine, log one timed hold and one rep set, then open History.

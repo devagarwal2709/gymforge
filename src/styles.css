@@ -697,3 +697,6 @@ body:has(.modal[open]) { overflow: hidden; }
   .site-links.menu-open { display: grid; grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(2,minmax(0,1fr)); }
   .site-links a { min-height: 44px; }
 }
+
+.routine-row { display: grid; gap: .45rem; padding-block: .6rem; border-bottom: 1px solid var(--border); }
+.routine-row select { width: fit-content; }

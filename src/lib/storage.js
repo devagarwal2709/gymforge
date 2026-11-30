@@ -1,3 +1,4 @@
+import { guestCustomEntries } from './customWorkoutData.js'
 import { legacyWorkout, workoutComplete } from './workoutPlan.js'
 import { browserMetrics } from './bodyData.js'
 import { browserDiaryImport } from './mealData.js'
@@ -76,12 +77,13 @@ export function getBrowserImport() {
   const profile = getProfile()
   const favourites = getFavourites()
   const sessions = getBrowserWorkoutSessions()
+  const custom = guestCustomEntries()
   const diary = browserDiaryImport()
   const metrics = browserMetrics()
   const coaching = { freezes: read('gf_freezes', []), schedules: read('gf_training_schedules', []),
     reminders: read('gf_reminders', false), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }
-  return profile || favourites.length || sessions.length || diary || metrics.length || coaching.freezes.length || coaching.reminders
-    ? { profile, favourites, sessions, diary, metrics, coaching } : null
+  return profile || favourites.length || sessions.length || custom.length || diary || metrics.length || coaching.freezes.length || coaching.reminders
+    ? { profile, favourites, sessions, custom, diary, metrics, coaching } : null
 }
 
 export function getStreak(sessions, today = new Date()) {

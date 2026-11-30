@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { mondayOf } from '../../src/lib/behaviour.js'
 import { metricInput } from './body-progress.js'
+import { customEntry } from './custom-workouts.js'
 import { diaryImport, importDiary } from './meals.js'
 import { prisma } from '../db.js'
 import { nutritionTargets } from '../../src/lib/nutrition.js'
@@ -61,6 +62,7 @@ const importInput = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('import'),
     profile: profileInput.nullable(),
+    custom: z.array(customEntry).max(20000).optional(),
     diary: diaryImport.optional(),
     metrics: z.array(metricInput).optional(),
     coaching: z.object({
@@ -78,10 +80,10 @@ const importInput = z.discriminatedUnion('action', [
 const accountSelect = {
   privacyConsentAt: true, id: true, email: true, createdAt: true, localImportDecidedAt: true,
   profile: { include: { nutritionTarget: true } },
-  _count: { select: { sessions: true, favourites: true, mealLogs: true, mealPresets: true, bodyMetrics: true } },
+  _count: { select: { sessions: true, favourites: true, mealLogs: true, mealPresets: true, bodyMetrics: true, customWorkouts: true } },
 }
 const canImport = account => !account.localImportDecidedAt && !account.profile &&
-  account._count.sessions === 0 && account._count.favourites === 0 && account._count.mealLogs === 0 && account._count.mealPresets === 0 && account._count.bodyMetrics === 0
+  account._count.sessions === 0 && account._count.favourites === 0 && account._count.mealLogs === 0 && account._count.mealPresets === 0 && account._count.bodyMetrics === 0 && account._count.customWorkouts === 0
 
 router.get('/', wrap(async (req, res) => {
   const account = await prisma.user.findUnique({ where: { id: req.userId }, select: accountSelect })
@@ -130,6 +132,7 @@ async function importData(tx, userId, data) {
     if (reminders) await tx.reminderSettings.create({ data: { userId, zone, minute: 1080, weekdays: schedules.at(-1)?.weekdays ?? [] } })
   }
   if (data.metrics?.length) await tx.bodyMetric.createMany({ data: data.metrics.map(row => ({ ...row, userId })) })
+  if (data.custom?.length) await tx.customWorkoutEntry.createMany({data:data.custom.map(row => ({...row,userId})),skipDuplicates:true})
   await importDiary(tx, userId, data.diary)
   const slugs = new Set(data.favourites)
   for (const { sets } of data.sessions) {

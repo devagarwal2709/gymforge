@@ -40,7 +40,21 @@ model AuthThrottle {
   @@map("auth_throttles")
 }
 
+model CustomWorkoutEntry {
+  userId String
+  id String
+  kind String
+  date String
+  payload Json
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId,id])
+  @@index([userId,kind,date])
+  @@map("custom_workout_entries")
+}
+
 model User {
+  customWorkouts CustomWorkoutEntry[]
   privacyConsentAt DateTime?
   behaviourEvents BehaviourEvent[]
   reminderSettings ReminderSettings?

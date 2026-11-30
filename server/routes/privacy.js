@@ -18,7 +18,7 @@ router.get('/export', wrap(async (req,res) => {
     id:true,email:true,createdAt:true,updatedAt:true,privacyConsentAt:true,localImportDecidedAt:true,
     profile:{include:{nutritionTarget:true}}, sessions:{include:{sets:true}}, favourites:{include:{exercise:{select:{slug:true,name:true}}}},
     workoutPlan:{include:{days:{include:{exercises:true}}}}, coachConversations:{include:{messages:true}},
-    bodyMetrics:true,mealPlans:{include:{items:true}},mealLogs:{include:{items:true}},mealPresets:true,
+    customWorkouts:true,bodyMetrics:true,mealPlans:{include:{items:true}},mealLogs:{include:{items:true}},mealPresets:true,
     behaviourEvents:true,reminderSettings:true,notifications:true,
   }})
   res.set('Cache-Control','no-store').attachment('gymforge-account.json').json(account)

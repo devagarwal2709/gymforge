@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import CustomWorkout from './CustomWorkout.jsx'
 import Layout from '../components/Layout.jsx'
 import Modal from '../components/Modal.jsx'
 import { DAYS } from '../data.js'
@@ -71,7 +72,8 @@ export default function Workout() {
   const rawDay = params.get('day')
   const preview = rawDay && /^[0-6]$/.test(rawDay) && Number(rawDay) !== dayIndex(date) ? Number(rawDay) : null
 
-  if (!ready) return <Layout back="/plan" backLabel="My plan">{!error && <p className="muted">Loading your workout…</p>}</Layout>
+  if (params.get('mode') === 'custom') return <CustomWorkout />
+  if (!ready) return <Layout back="/plan" backLabel="My plan" right={<Link className="btn-ghost sm" to="/workout?mode=custom">Custom workout</Link>}>{!error && <p className="muted">Loading your workout…</p>}</Layout>
   return <WorkoutDay key={date + ':' + preview} date={date} preview={preview} data={data}
     profile={profile} favourites={favourites} onDayChange={setDate} />
 }
@@ -135,7 +137,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
 
   if (!session) {
     return (
-      <Layout back="/plan" backLabel="My plan">
+      <Layout back="/plan" backLabel="My plan" right={<Link className="btn-ghost sm" to="/workout?mode=custom">Custom workout</Link>}>
         {loadingError ? <p className="error" role="alert">
           {loadingError} <button className="amber-link" onClick={() => { setLoadingError(''); setRetry(value => value + 1) }}>Try again</button>
         </p> : <p className="muted">Loading your workout…</p>}
@@ -147,7 +149,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
     const day = preview === null ? null : session.plan?.days[preview]
     const plannedDays = session.plan?.days.filter(item => item.exercises.length) ?? []
     const next = plannedDays.find(item => item.index > dayIndex(date)) ?? plannedDays[0]
-    return <Layout back="/plan" backLabel="My plan">
+    return <Layout back="/plan" backLabel="My plan" right={<Link className="btn-ghost sm" to="/workout?mode=custom">Custom workout</Link>}>
       <header className="workout-heading">
         <p className="eyebrow">{preview === null ? 'Today' : DAYS[preview] + ' · Session preview'}</p>
         <h1>{day?.exercises.length ? day.name : !session.plan ? 'Build your plan' : next ? 'Rest day' : 'No scheduled workout'}</h1>
@@ -205,7 +207,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
     setTimer({ show: false, left: 0, next: '' })
   }
 
-  if (session.skipped) return <Layout back="/plan" backLabel="My plan">
+  if (session.skipped) return <Layout back="/plan" backLabel="My plan" right={<Link className="btn-ghost sm" to="/workout?mode=custom">Custom workout</Link>}>
     <header className="workout-heading">
       <h1>Workout skipped</h1>
       <p className="muted">Your logged sets are saved. Resume if you decide to train today.</p>
@@ -300,7 +302,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
   }
 
   return (
-    <Layout back="/plan" backLabel="My plan" pageClass="workout-page">
+    <Layout back="/plan" backLabel="My plan" right={<Link className="btn-ghost sm" to="/workout?mode=custom">Custom workout</Link>} pageClass="workout-page">
       <header className="workout-heading">
         <p className="eyebrow">{weekday} · Week {planWeek(profile?.planStartDate, date)}</p>
         <h1>{prescription.name}</h1>

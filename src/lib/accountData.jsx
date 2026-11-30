@@ -1,4 +1,5 @@
 import { createContext, Fragment, useCallback, useContext, useMemo, useEffect, useState } from 'react'
+import { guestCustom } from './customWorkoutData.js'
 import { offlineData } from './offlineWorkout.js'
 import { SPLITS } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
@@ -110,6 +111,7 @@ function listFavourites(favourites, query) {
 }
 
 const guestData = {
+  ...guestCustom,
   ...guestMeals,
   ...guestBody,
   ...guestBehaviour,
@@ -190,6 +192,11 @@ const guestData = {
 }
 
 const serverData = {
+  async listCustom(kind, from, to, owner) {
+    const query = new URLSearchParams({ kind, ...(from ? { from, to } : {}) })
+    return (await api('GET', '/custom-workouts?' + query, undefined, owner)).rows
+  },
+  saveCustom: (row, owner) => api('POST', '/custom-workouts', row, owner),
   ...accountMeals,
   coaching: (today, zone) => api('GET', '/behaviour?' + new URLSearchParams({ today, zone })),
   coachAction: (today, zone, _plan, action, date) => api('POST', '/behaviour', { today, zone, action, date }),

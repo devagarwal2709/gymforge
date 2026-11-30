@@ -7,7 +7,8 @@ import { alternativeReason, plannedExercises } from '../src/lib/workoutPlan.js'
 
 const raw = JSON.parse(await readFile(new URL('../src/data/exercises.json', import.meta.url), 'utf8'))
 
-const data = raw.map(e => ({
+const additions = JSON.parse(await readFile(new URL('../src/data/additionalExercises.json', import.meta.url), 'utf8'))
+const data = [...raw, ...additions].map(e => ({
   slug: e.slug,
   name: e.name,
   level: e.level,
@@ -22,7 +23,7 @@ const data = raw.map(e => ({
 }))
 
 try {
-  if (process.argv.includes('--if-empty') && await prisma.exercise.count()) {
+  if (process.argv.includes('--if-empty') && await prisma.exercise.count({ where: { slug: { notIn: additions.map(ex => ex.slug) } } })) {
     console.log('Exercise library is already populated')
   } else {
     await seedExercises()

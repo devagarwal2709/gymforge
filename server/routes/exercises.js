@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { prisma } from '../db.js'
 import { requireAuth } from '../auth/middleware.js'
 import { accountError, exerciseSlug, writeAccount } from '../account-data.js'
+import { aliasMatches, trackingMode } from '../../src/lib/exerciseTracking.js'
 import { catalogueTag } from '../../src/lib/workoutPlan.js'
 
 const router = Router()
@@ -11,7 +12,7 @@ const router = Router()
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next)
 
 const toListItem = e => ({
-  slug: e.slug, name: e.name, level: e.level, equipment: e.equipment, primary: e.primaryMuscles,
+  slug: e.slug, name: e.name, mode: trackingMode(e), level: e.level, equipment: e.equipment, primary: e.primaryMuscles,
 })
 const toDetail = e => ({
   slug: e.slug, name: e.name, level: e.level, force: e.force, mechanic: e.mechanic, movementPattern: catalogueTag(e),
@@ -33,7 +34,7 @@ function exerciseFilters({ q, muscle, equipment, level, slugs }) {
   const words = (q || '').toLowerCase().split(/\s+/).filter(Boolean)
   return {
     AND: [
-      ...words.map(w => ({ name: { contains: w, mode: 'insensitive' } })),
+      ...(words.length ? [{ OR: [{ AND: words.map(w => ({ name: { contains: w, mode: 'insensitive' } })) }, { slug: { in: aliasMatches(q) } }] }] : []),
       ...(muscle ? [{ primaryMuscles: { has: muscle } }] : []),
       ...(equipment ? [{ equipment }] : []),
       ...(level ? [{ level }] : []),
