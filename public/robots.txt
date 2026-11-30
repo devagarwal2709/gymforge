@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 Disallow: /api/
-Sitemap: https://gymforge-w857.vercel.app/sitemap.xml
+Sitemap: https://liftstreak.vercel.app/sitemap.xml

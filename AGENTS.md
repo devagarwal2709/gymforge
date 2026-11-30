@@ -18,7 +18,7 @@ It started as 6 static HTML pages and is being grown, one checkpoint at a time, 
 accounts, a server-side exercise library, workout generator with progression, nutrition database and tracker,
 diet plans (including Indian veg / non-veg food), behavioural coaching, and an AI coach.
 
-Repo: `github.com/devagarwal2709/gymforge`, branch `main`. Local folder name: `GymForge`.
+Repo: `github.com/devagarwal2709/liftstreak`, branch `main`. Local folder name: `GymForge`.
 The owner is based in India: Indian foods and veg / non-veg / eggetarian diets are first-class requirements.
 
 ## 2. Who you are working with

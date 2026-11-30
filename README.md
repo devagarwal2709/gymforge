@@ -123,8 +123,8 @@ Today's session = sessionsCompletedThisWeek % sessions.length
 No install needed — open any `.html` file directly in a browser, or serve the folder with VS Code's Live Server extension for the best experience.
 
 ```bash
-git clone https://github.com/devagarwal2709/gymforge.git
-cd gymforge
+git clone https://github.com/devagarwal2709/liftstreak.git
+cd liftstreak
 # open index.html, or run Live Server
 ```
 

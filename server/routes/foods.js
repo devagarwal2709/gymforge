@@ -30,7 +30,7 @@ router.get('/barcode/:code', async (req, res, next) => {
     let product
     try {
       const response = await fetch('https://world.openfoodfacts.org/api/v2/product/' + code + '.json?fields=product_name,nutriments,nutrition_data_per,serving_quantity_unit,product_quantity_unit', {
-        headers: { 'User-Agent': 'LiftStreak/1.0 (https://github.com/devagarwal2709/gymforge)' }, signal: AbortSignal.timeout(5000),
+        headers: { 'User-Agent': 'LiftStreak/1.0 (https://github.com/devagarwal2709/liftstreak)' }, signal: AbortSignal.timeout(5000),
       })
       if (response.status !== 404 && !response.ok) throw new Error()
       if (response.ok) product = (await response.json()).product
