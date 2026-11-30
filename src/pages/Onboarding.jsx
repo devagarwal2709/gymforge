@@ -23,7 +23,7 @@ const DETAILS = [
 const OPTIONS = [
   ['sex', 'Sex used for the energy estimate', [['female', 'Female'], ['male', 'Male'], ['skip', 'Prefer not to say']]],
   ['activity', 'Typical daily activity', Object.entries(ACTIVITY).map(([key, [label]]) => [key, label])],
-  ['nutritionSafety', 'Can GymForge estimate adult nutrition targets for you?', [
+  ['nutritionSafety', 'Can LiftStreak estimate adult nutrition targets for you?', [
     ['standard', 'Yes, none of the options below apply'],
     ['pregnant_or_breastfeeding', 'I’m pregnant or breastfeeding'],
     ['professional_support', 'I need professional nutrition support'],
@@ -130,7 +130,7 @@ function OnboardingForm({ saved, saveProfile }) {
 
           <section className="question" aria-labelledby="nutrition-profile-heading">
             <h2 id="nutrition-profile-heading">Nutrition and preferences</h2>
-            <p className="hint">GymForge uses these answers to estimate targets for eligible adults. For guidance specific to your health, speak with a qualified healthcare professional.</p>
+            <p className="hint">LiftStreak uses these answers to estimate targets for eligible adults. For guidance specific to your health, speak with a qualified healthcare professional.</p>
             <div className="profile-fields">
               {DETAILS.map(([key, label, min, max, step = '1']) => (
                 <label key={key}>{label}

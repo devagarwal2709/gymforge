@@ -66,7 +66,7 @@ export default function Exercise() {
   }
   useEffect(() => {
     if (view?.name || error === 'notfound') {
-      document.title = (view?.name || 'Exercise not found') + ' | GymForge'
+      document.title = (view?.name || 'Exercise not found') + ' | LiftStreak'
       document.querySelector('meta[name="description"]').content = view?.name
         ? 'Learn how to perform ' + view.name + ' and see which muscles it works.' : 'Browse the exercise library to find another movement.'
     }

@@ -46,7 +46,7 @@ export const SPLITS = {
     schedule: ['Full Body', 'Rest', 'Full Body', 'Rest', 'Full Body', 'Rest', 'Rest'],
     sessions: [['Monday', 'Full Body A', 'Squat · Bench · Row · OHP · Romanian Deadlift'], ['Wednesday', 'Full Body B', 'Deadlift · Incline Press · Pull-up · Lateral Raise · Curl'], ['Friday', 'Full Body A', 'Squat · Bench · Row · OHP · Romanian Deadlift']],
     whyTitle: 'Why Full Body works best right now',
-    why: ['At the beginner stage, your nervous system adapts faster than your muscles. Full body training hits every muscle group every session, so you practice each movement three times a week instead of once.', "As you get stronger and your technique improves, you'll outgrow this split — that's the goal. When you do, GymForge will recommend Upper/Lower."],
+    why: ['At the beginner stage, your nervous system adapts faster than your muscles. Full body training hits every muscle group every session, so you practice each movement three times a week instead of once.', "As you get stronger and your technique improves, you'll outgrow this split — that's the goal. When you do, LiftStreak will recommend Upper/Lower."],
   },
   4: {
     name: 'Upper / Lower Split', days: 'Mon · Tue · Thu · Fri', h1: ['Upper / Lower', '4 Days.'],

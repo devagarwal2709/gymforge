@@ -119,7 +119,7 @@ export function generatePlan(input) {
       'Exercises fit your equipment and experience. Shorter sessions put the bigger movements first.',
   ]
   if (limited) reasons.push(paused
-    ? 'GymForge couldn’t match your injury note to movements it can exclude. Ask a qualified professional which movements to avoid before starting a plan.'
+    ? 'LiftStreak couldn’t match your injury note to movements it can exclude. Ask a qualified professional which movements to avoid before starting a plan.'
     : 'Movements linked to your avoid note were left out. Ask a qualified professional which exercises suit you before training around an injury.')
   return { name: bodyweight ? 'Bodyweight plan' : name, minutes, equipment: input.equipment, reasons, days }
 }

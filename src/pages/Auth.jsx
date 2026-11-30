@@ -121,7 +121,7 @@ export default function Auth({ mode }) {
         {mode === 'reset' && !token && <div className="error">This link is missing its token. Request a new one.</div>}
         {error && <div className="error">{error}</div>}
 
-        {mode === 'register' && <label><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} /> I agree to GymForge processing my workout and nutrition data as described in the <Link to="/privacy">privacy notice</Link>.</label>}
+        {mode === 'register' && <label><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} /> I agree to LiftStreak processing my workout and nutrition data as described in the <Link to="/privacy">privacy notice</Link>.</label>}
         <button className="btn-primary" disabled={busy || !passwordOk || (mode === 'reset' && !token)}>
           {busy ? 'One moment…' : m.button}
         </button>

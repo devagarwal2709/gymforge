@@ -43,7 +43,7 @@ export default function Coach() {
   return (
     <Layout pageClass="coach-page">
       <header className="coach-heading">
-        <div className="eyebrow">GymForge</div>
+        <div className="eyebrow">LiftStreak</div>
         <h1>Your training <em>coach.</em></h1>
         <p className="muted">Ask about your plan, see what you’ve logged, or find an exercise.</p>
       </header>
@@ -193,7 +193,7 @@ function CoachChat() {
         ))}
       </aside>
       <section className="coach-panel card" aria-label="Training conversation">
-        <div className="coach-mode"><span aria-hidden="true" />{aiEnabled ? 'AI coach enabled' : 'GymForge guide'}</div>
+        <div className="coach-mode"><span aria-hidden="true" />{aiEnabled ? 'AI coach enabled' : 'LiftStreak guide'}</div>
         <div className="coach-thread" role="log" aria-label="Messages" aria-busy={loadingChat}>
           {loadingChat ? <p className="muted" role="status">Opening chat…</p> : !messages.length ? (
             <div className="coach-starters">

@@ -33,10 +33,10 @@ export async function sendPasswordReset(email, token, env = process.env) {
     headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(5000),
     body: JSON.stringify({
-      sender: { name: 'GymForge', email: env.BREVO_SENDER_EMAIL },
+      sender: { name: 'LiftStreak', email: env.BREVO_SENDER_EMAIL },
       to: [{ email }],
-      subject: 'Reset your GymForge password',
-      textContent: 'Open this link to set a new GymForge password:\n\n' + link.href +
+      subject: 'Reset your LiftStreak password',
+      textContent: 'Open this link to set a new LiftStreak password:\n\n' + link.href +
         '\n\nThe link expires after one hour. If you did not request it, you can ignore this email.',
     }),
   })

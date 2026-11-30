@@ -11,26 +11,20 @@ export default function Home() {
     <Layout pageClass="home-page">
       <section className="forge-hero">
         <div className="hero-image" aria-hidden="true">
-          <div className="barbell-art">
-            <div className="iron-plate rear" />
-            <div className="iron-plate middle" />
-            <div className="iron-plate face">
-              <b>GYMFORGE</b><i /><span>20 KG</span>
-            </div>
-          </div>
+          <div className="streak-emblem"><i/><i/><i/></div>
         </div>
         <div className="hero-content">
           <p className="eyebrow hero-eyebrow"><span /> Training for your first 90 days</p>
-          <h1>Walk in<br />with <em>a plan.</em></h1>
-          <p className="hero-description">Build a routine around your schedule. Know what to lift, what to log, and what to do next.</p>
+          <h1>Your next<br /><em>stronger set.</em></h1>
+          <p className="hero-description">Build a beginner plan or choose from 889 exercises to create your own routine. Time a plank, log your bench press, and see your progress after every session.</p>
           <div className="btn-row">
             <Link to="/onboarding" className="btn-primary">Build my plan <span className="link-arrow" aria-hidden="true">↗</span></Link>
             <Link to="/exercises" className="btn-ghost">Browse exercises</Link>
           </div>
         </div>
-        <Link className="hero-session" to="/workout">
+        <Link className="hero-session" to="/workout?mode=custom">
           <span className="session-marker" aria-hidden="true" />
-          <span><span className="mono-label">Sample session</span><strong>Full Body A</strong></span>
+          <span><span className="mono-label">Train your way</span><strong>Build a custom workout</strong></span>
           <span className="link-arrow" aria-hidden="true">↗</span>
         </Link>
       </section>
@@ -56,6 +50,10 @@ export default function Home() {
             ))}
           </ol>
         </div>
+      </section>
+      <section className="streak-tools" aria-label="Training tools">
+        <Link to="/history"><h2>Training history ↗</h2><p>Compare your reps and weights across sessions, or revisit a timed hold from your last custom workout.</p></Link>
+        <Link to="/nutrition"><h2>Food diary ↗</h2><p>Log portions, review your daily nutrients, and plan meals around your training week.</p></Link>
       </section>
     </Layout>
   )

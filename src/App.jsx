@@ -26,24 +26,24 @@ const pages = {
   '/coach': ['Coach', 'Ask about your saved workouts, meals and training progress.'],
   '/exercises': ['Exercise library', 'Find exercises by muscle group, equipment and experience level.'],
   '/onboarding': ['Build your plan', 'Choose your goals, schedule and equipment to build a training plan.'],
-  '/login': ['Log in', 'Log in to access your saved GymForge data.'],
+  '/login': ['Log in', 'Log in to access your saved LiftStreak data.'],
   '/register': ['Create an account', 'Create an account to sync your training across devices.'],
-  '/forgot-password': ['Forgot password', 'Request a password reset email for your GymForge account.'],
-  '/reset-password': ['Reset password', 'Choose a new password for your GymForge account.'],
+  '/forgot-password': ['Forgot password', 'Request a password reset email for your LiftStreak account.'],
+  '/reset-password': ['Reset password', 'Choose a new password for your LiftStreak account.'],
   '/privacy': ['Privacy and account', 'Review data use, export your records or delete your account.'],
 }
 
 function NotFound() {
-  return <Layout><h1>Page not found</h1><p>This link does not lead to a GymForge page.</p>
-    <Link className="btn-primary" to="/">Go to GymForge home</Link></Layout>
+  return <Layout><h1>Page not found</h1><p>This link does not lead to a LiftStreak page.</p>
+    <Link className="btn-primary" to="/">Go to LiftStreak home</Link></Layout>
 }
 function ScrollTop() {
   const { pathname } = useLocation()
   useLayoutEffect(() => {
     const [title, description] = pages[pathname.replace(/\/$/, '') || '/'] ||
       (/^\/exercises\/[^/]+\/?$/.test(pathname) ? ['Exercise guide', 'Learn the movement and muscles worked.'] :
-        ['Page not found', 'Return to GymForge to find your plan or browse exercises.'])
-    document.title = title + ' | GymForge'
+        ['Page not found', 'Return to LiftStreak to find your plan or browse exercises.'])
+    document.title = title + ' | LiftStreak'
     document.querySelector('meta[name="description"]').content = description
     window.scrollTo(0, 0)
   }, [pathname])

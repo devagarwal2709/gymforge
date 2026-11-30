@@ -35,7 +35,7 @@ export default function Plan() {
 
   if (!ready) return <Layout>{!error && <p className="muted">Loading your plan…</p>}</Layout>
   if (!p) return <Layout><div className="card spaced"><h1>Build your plan</h1>
-    <p className="muted para">Tell GymForge what equipment you have and how often you can train.</p>
+    <p className="muted para">Tell LiftStreak what equipment you have and how often you can train.</p>
     <Link to="/onboarding" className="btn-primary">Set up your plan</Link>
   </div></Layout>
   if (!plan || planError) return <Layout>{planError

@@ -76,7 +76,7 @@ function Tracker({ today }) {
         <small>Review period · {shiftDate(today, -21)} to {shiftDate(today, -1)}</small>
         {estimate.reason ? <p>{estimate.reason}</p> : <>
           <p>Average logged intake was {estimate.intake} kcal/day across {estimate.days} complete food days. Your seven-day average weight changed by {estimate.change.toFixed(2)} kg over {estimate.span} days.</p>
-          <p>The trend suggests maintenance near {estimate.observed} kcal/day. Water shifts and incomplete records can affect this estimate. GymForge limits the change in estimated maintenance to 150 kcal/day from your profile estimate.</p>
+          <p>The trend suggests maintenance near {estimate.observed} kcal/day. Water shifts and incomplete records can affect this estimate. LiftStreak limits the change in estimated maintenance to 150 kcal/day from your profile estimate.</p>
           <button className="btn-primary" disabled={busy || profile?.adaptiveMaintenance === estimate.maintenance} onClick={() => update(() => changeTarget(today, false), 'Target updated.')}>Use {estimate.calories} kcal/day</button>
         </>}
         {profile?.adaptiveMaintenance != null && <button className="btn-ghost" disabled={busy} onClick={() => update(() => changeTarget(today, true), 'Profile target restored.')}>Restore profile target</button>}

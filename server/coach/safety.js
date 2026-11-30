@@ -11,7 +11,7 @@ const UNSAFE_TARGET = /(?:\d[\d,.\s]*\s*(?:kcal|calories|kilocalories|kilojoules
 
 export const referral = 'For pain, injury, medication, or nutrition concerns that need personal care, speak with a qualified healthcare professional before changing your training or diet.'
 const urgent = 'Stop exercising and seek urgent medical help. If you may be in immediate danger, contact your local emergency services now.'
-const scopeReply = 'I can help with your GymForge workouts, recent training, and general fitness habits. Try asking about your next session or how to use the exercise library.'
+const scopeReply = 'I can help with your LiftStreak workouts, recent training, and general fitness habits. Try asking about your next session or how to use the exercise library.'
 
 export function coachBoundary(prompt, profile, hasHistory) {
   prompt = prompt.normalize('NFKC').replace(/[‘’]/g, "'")
@@ -25,8 +25,8 @@ export function coachBoundary(prompt, profile, hasHistory) {
   if (TARGET.test(prompt)) {
     if (nutritionStatus(profile) === 'restricted') return referral
     const targets = nutritionTargets(profile)
-    if (!targets || !profile.nutritionTarget) return 'Complete your nutrition profile in GymForge to see your personalised targets.'
-    return 'Your current GymForge estimate is ' + targets.calories + ' kcal per day. ' +
+    if (!targets || !profile.nutritionTarget) return 'Complete your nutrition profile in LiftStreak to see your personalised targets.'
+    return 'Your current LiftStreak estimate is ' + targets.calories + ' kcal per day. ' +
       'Your daily macros are ' + targets.protein + ' g protein, ' + targets.carbs + ' g carbs, and ' + targets.fat + ' g fat.'
   }
   // Short follow-ups use the conversation context.
@@ -37,7 +37,7 @@ export function coachBoundary(prompt, profile, hasHistory) {
 
 export function reviewCoachReply(text) {
   if (!text || UNSAFE_TARGET.test(text) || /(?:I(?:'ve| have)? (?:changed|updated|saved|applied)|your plan (?:has been|is now) (?:changed|updated))/i.test(text)) {
-    return 'I can help with general training. For calorie and macro targets, use the Nutrition page in GymForge. If you have pain or a health concern, ask a qualified healthcare professional.'
+    return 'I can help with general training. For calorie and macro targets, use the Nutrition page in LiftStreak. If you have pain or a health concern, ask a qualified healthcare professional.'
   }
   return text
 }

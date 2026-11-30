@@ -1,4 +1,4 @@
-// Talks to the GymForge API. The exercise data now lives in the database.
+// Talks to the LiftStreak API. The exercise data now lives in the database.
 export const IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises/'
 
 export const titleCase = s => (s || '').replace(/\b\w/g, c => c.toUpperCase())

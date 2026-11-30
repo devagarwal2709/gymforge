@@ -26,7 +26,7 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
         if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); menuButton.current?.focus() }
       }} className="site-nav" aria-label="Main navigation">
         <div className="site-bar">
-          <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />Gym<span>Forge</span></Link>
+          <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />LIFT<span>STREAK</span></Link>
           <button type="button" ref={menuButton} className="account-link menu-toggle" aria-expanded={menuOpen}
             aria-controls="site-links" onClick={() => setMenuOpen(!menuOpen)}>Menu</button>
           <div id="site-links" className={'site-links' + (menuOpen ? ' menu-open' : '')}>
@@ -56,8 +56,8 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
       </main>
       <footer className="site-footer">
         <div className="site-bar">
-          <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />Gym<span>Forge</span></Link>
-          <small>© {new Date().getFullYear()} GymForge</small>
+          <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />LIFT<span>STREAK</span></Link>
+          <small>© {new Date().getFullYear()} LiftStreak</small>
           <Link to="/privacy" className="nav-link">Privacy and account</Link>
           <Link to="/exercises" className="nav-link">Exercise library <span aria-hidden="true">↗</span></Link>
         </div>

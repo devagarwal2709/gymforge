@@ -40,7 +40,7 @@ function FoodPicker({ custom, add, busy }) {
     {!choice && term.length >= 2 && (!result ? <p role="status">Searching…</p> : result.error
       ? <p role="alert">{result.error} <button onClick={() => { setSearch(null); setRetry(n => n + 1) }}>Retry search</button></p>
       : <div className="meal-results">{result.foods.map(f => <button key={f.id} onClick={() => pick(catalogueFood(f), f.portions)}>
-        {f.name}<small>{f.brand || f.category || f.source}</small></button>)}
+        {f.name}<small>{f.brand || f.category || (f.source === 'GymForge India' ? 'LiftStreak India' : f.source)}</small></button>)}
         {!result.foods.length && <p>{result.live === 'unavailable' ? 'Extended search is unavailable.' : 'No catalogue matches.'} You can add a custom food below.</p>}</div>)}
     <BarcodeFood pick={pick} />
     {choice && <><strong>{choice.food.name}</strong><div className="meal-pair">

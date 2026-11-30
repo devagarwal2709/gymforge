@@ -1,4 +1,4 @@
-// Small fetch wrapper for the GymForge API: JSON in, JSON out. Cookies are sent automatically.
+// Small fetch wrapper for the LiftStreak API: JSON in, JSON out. Cookies are sent automatically.
 let refreshing = null
 
 async function send(method, path, body, signal, owner) {

@@ -69,7 +69,7 @@ export function localCoachReply(question, { plan, logs, exercises }) {
       days.map(day => week[day.index] + ' · ' + day.exercises.map(ex => ex.name).join(', ')).join('\n')
   }
   if (exercises.length) {
-    return 'Here are matching exercises from GymForge. Open a result to see its instructions and equipment.'
+    return 'Here are matching exercises from LiftStreak. Open a result to see its instructions and equipment.'
   }
   return 'Try asking about your weekly plan, your food diary today, or how to log workout effort.'
 }

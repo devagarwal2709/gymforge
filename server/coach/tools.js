@@ -21,7 +21,7 @@ export async function knowledge(db, text) {
   const vector = topics.map(re => Number(re.test(text)))
   if (!vector.some(Boolean)) return []
   const encoded = '{' + vector.join(',') + '}'
-  return db.$queryRaw`SELECT source,text FROM kb_chunks WHERE coach_similarity(embedding,${encoded}::real[]) > 0.3
+  return db.$queryRaw`SELECT replace(source,'GymForge','LiftStreak') AS source,replace(text,'GymForge','LiftStreak') AS text FROM kb_chunks WHERE coach_similarity(embedding,${encoded}::real[]) > 0.3
     ORDER BY coach_similarity(embedding,${encoded}::real[]) DESC,id LIMIT 2`
 }
 

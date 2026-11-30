@@ -21,7 +21,7 @@ router.get('/export', wrap(async (req,res) => {
     customWorkouts:true,bodyMetrics:true,mealPlans:{include:{items:true}},mealLogs:{include:{items:true}},mealPresets:true,
     behaviourEvents:true,reminderSettings:true,notifications:true,
   }})
-  res.set('Cache-Control','no-store').attachment('gymforge-account.json').json(account)
+  res.set('Cache-Control','no-store').attachment('liftstreak-account.json').json(account)
 }))
 router.delete('/', wrap(async (req,res) => {
   const {password} = z.object({password:z.string().min(1).max(128)}).parse(req.body)

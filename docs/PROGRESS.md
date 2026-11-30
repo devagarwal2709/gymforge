@@ -258,3 +258,7 @@ Local verification covered 16 routes at widths of 320, 390, 768 and 1024 pixels,
 Workout → Custom workout supports one-off sessions and named routines. Users can choose and reorder movements, override the suggested tracking type, or save a personal exercise. Each logged set appears under Custom workouts in History. Custom sets are separate from scheduled-plan completion and progression charts. Guests use browser storage. Account records support sync, export, deletion and the existing one-time import flow.
 
 The migration adds 13 movements to the 876-entry catalogue. It also creates the account records table and grants the existing runtime role access. The deployment needs only the migration and a push. No separate seed or package install is required.
+
+### LiftStreak brand and public homepage
+
+Updated the public interface, reset emails, favicon and sharing artwork. The homepage includes readable HTML, app structured data, canonical and social tags, robots.txt and a sitemap. When liftstreak.in is connected, switch the public origin in index.html, public/robots.txt and public/sitemap.xml together and update the production APP_URL. Historical records and storage identifiers retain their existing identity.

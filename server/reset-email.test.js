@@ -46,7 +46,7 @@ it('sends a reset link to the stored address through the provider', async () => 
   const payload = JSON.parse(options.body)
   expect(endpoint).toBe('https://api.brevo.com/v3/smtp/email')
   expect(options.headers['api-key']).toBe('test-key')
-  expect(payload.sender).toEqual({ name: 'GymForge', email: 'gymforge-owner@gmail.com' })
+  expect(payload.sender).toEqual({ name: 'LiftStreak', email: 'gymforge-owner@gmail.com' })
   expect(payload.to).toEqual([{ email: 'athlete@example.com' }])
   expect(payload.textContent).toContain('https://gymforge.example/#/reset-password?token=token%20%26%20value')
 })

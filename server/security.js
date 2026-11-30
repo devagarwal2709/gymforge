@@ -9,12 +9,12 @@ if (process.env.SENTRY_DSN) Sentry.init({
   dsn: process.env.SENTRY_DSN, sendDefaultPii: false, defaultIntegrations: false,
   beforeSend(event) {
     return { event_id: event.event_id, timestamp: event.timestamp, level: 'error',
-      message: 'GymForge API error', tags: { requestId: event.tags?.requestId } }
+      message: 'LiftStreak API error', tags: { requestId: event.tags?.requestId } }
   },
 })
 export function reportFailure(req) {
   log.error({ requestId: req.requestId }, 'Internal API error')
-  if (process.env.SENTRY_DSN) return Sentry.captureMessage('GymForge API error', { tags: { requestId: req.requestId } })
+  if (process.env.SENTRY_DSN) return Sentry.captureMessage('LiftStreak API error', { tags: { requestId: req.requestId } })
 }
 export function protect(app) {
   app.use(helmet({ contentSecurityPolicy: { directives: {
