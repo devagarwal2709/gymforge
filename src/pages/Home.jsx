@@ -33,7 +33,7 @@ export default function Home() {
         <div className="preview-heading">
           <h2 id="preview-title">Preview your training week.</h2>
           <div className="preview-switch" role="group" aria-label="Training days per week">
-            {[3, 4, 5].map(count => (
+            {[3, 4, 5, 6].map(count => (
               <button key={count} type="button" aria-pressed={count === days} onClick={() => setDays(count)}>
                 {count} days
               </button>

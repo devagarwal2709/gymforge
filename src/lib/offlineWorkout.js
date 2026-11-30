@@ -47,14 +47,34 @@ export function offlineData(server, owner, notice) {
       return locked(async () => {
         try {
           const rows = await server.listCustom(kind,from,to,owner)
+          const queued = (await pending()).map(item=>item.custom).filter(row=>row?.kind===kind && row.date>=from && row.date<=to)
           await transaction(['workouts'],'readwrite',tx => {
-            for (const row of rows) tx.objectStore('workouts').put(row,customKey(row))
+            tx.objectStore('workouts').delete(IDBKeyRange.bound([owner,'custom',kind,from],[owner,'custom',kind,to,[]]))
+            for (const row of [...rows,...queued]) tx.objectStore('workouts').put(row,customKey(row))
           })
         } catch (err) { if (!(err instanceof TypeError)) throw err }
         const range = IDBKeyRange.bound([owner,'custom',kind,from],[owner,'custom',kind,to,[]])
         return transaction(['workouts'],'readonly',tx => tx.objectStore('workouts').getAll(range))
       })
     },
+    async editCustom(row) { return locked(async()=>{
+      await drain()
+      const saved=await server.editCustom(row,owner)
+      await transaction(['workouts'],'readwrite',tx=>tx.objectStore('workouts').put(saved,customKey(saved)))
+      return saved
+    }) },
+    async resetCustom(date,sessionId,count) { return locked(async()=>{
+      await drain()
+      const {removed}=await server.resetCustom(date,sessionId,count,owner)
+      await transaction(['workouts'],'readwrite',tx=>{
+        for(const row of removed) tx.objectStore('workouts').delete(customKey(row))
+      })
+    }) },
+    async removeCustom(row) { return locked(async()=>{
+      await drain()
+      await server.removeCustom(row,owner)
+      await transaction(['workouts'],'readwrite',tx=>tx.objectStore('workouts').delete(customKey(row)))
+    }) },
     async saveCustom(row) {
       return locked(async () => {
         try { await server.saveCustom(row,owner) }
@@ -120,6 +140,14 @@ export function offlineData(server, owner, notice) {
         }
       })
     },
+    async resetWorkout(date,session,count) { return locked(async()=>{
+      await drain()
+      const current=await server.loadWorkout(date)
+      if(current.adjustmentVersion!==session.adjustmentVersion)throw new Error('Refresh before resetting this workout.')
+      const cleared=await server.resetWorkout(date,current,count,owner)
+      await save(date,cleared)
+      return cleared
+    }) },
     async deleteSet(...args) { return locked(async () => { await drain(); return server.deleteSet(...args) }) },
     async adjustWorkout(...args) { return locked(async () => { await drain(); return server.adjustWorkout(...args) }) },
   }

@@ -6,7 +6,10 @@ export const trainingDays = plan => plan?.days.filter(d => d.exercises.length).m
 
 // Only closed dates can be missed. A completed session today counts immediately.
 export function coachingReview({ today, start, weekdays, sessions, freezes = [], schedules = [] }) {
-  const byDate = new Map(sessions.map(s => [s.date, s]))
+  const byDate = new Map()
+  for (const session of sessions) {
+    if (!byDate.get(session.date)?.completed) byDate.set(session.date, session)
+  }
   const frozen = new Set(freezes)
   const first14 = shiftDate(today, -13), monday = mondayOf(today)
   const previous = shiftDate(monday, -7)

@@ -20,7 +20,7 @@ describe('workout plans', () => {
     }
   })
 
-  it.each(['3', '4', '5'])('keeps the requested %s training days and uses floor movements for bodyweight', days => {
+  it.each(['3', '4', '5', '6'])('keeps the requested %s training days and uses floor movements for bodyweight', days => {
     const plan = planFor({ days, equipment: 'bodyweight' }, ['Barbell_Squat', 'Pullups', 'Incline_Push-Up'])
     expect(plan.days.filter(day => day.exercises.length)).toHaveLength(Number(days))
     for (const exercise of plan.days.flatMap(day => day.exercises)) {
@@ -29,6 +29,12 @@ describe('workout plans', () => {
       expect(exercise.reason).toContain('bodyweight')
       expect(plannedExercises.get(exercise.id).level).toBe('beginner')
     }
+  })
+
+  it('generates both gym leg sessions and a Sunday rest day for six-day plans',()=>{
+    const plan = planFor({days:'6',equipment:'full_gym'})
+    for(const i of [2,5]) expect(plan.days[i].exercises.length).toBeGreaterThan(1)
+    expect(plan.days[6].exercises).toEqual([])
   })
 
   it('prioritizes compatible favourites and changes the set range and rest with the goal', () => {

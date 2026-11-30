@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
-import { SPLITS } from '../data.js'
+import { DAYS, SPLITS } from '../data.js'
 import { useAccountData } from '../lib/accountData.jsx'
 import { dateKey } from '../lib/storage.js'
 import { ACTIVITY } from '../lib/nutrition.js'
@@ -9,7 +9,7 @@ import { ACTIVITY } from '../lib/nutrition.js'
 const QUESTIONS = [
   { key: 'goal', title: "What's your main goal right now?", hint: 'Pick the one that matters most. You can change this later.', opts: [['lose_fat', 'Lose fat', 'Burn fat while keeping muscle'], ['build_muscle', 'Build muscle', 'Get stronger and add size'], ['get_stronger', 'Get stronger', 'Improve lifts and performance']] },
   { key: 'experience', title: 'How long have you been training?', hint: 'Be honest — a beginner plan for an intermediate is worse than the other way around.', opts: [['never', 'Never', 'This is my first time in a gym'], ['under_6mo', 'Under 6 months', "I've been a few times but no real routine"], ['over_6mo', '6+ months', 'I have a base but need structure']] },
-  { key: 'days', title: 'How many days can you train per week?', hint: 'Pick what you can actually commit to — not the ideal.', opts: [['3', '3 days', 'Full body — most effective for beginners'], ['4', '4 days', 'Upper / Lower split'], ['5', '5 days', 'Push / Pull / Legs']] },
+  { key: 'days', title: 'How many days can you train per week?', hint: 'Pick what you can actually commit to — not the ideal.', opts: [['3', '3 days', 'Full body — most effective for beginners'], ['4', '4 days', 'Upper / Lower split'], ['5', '5 days', 'Push / Pull / Legs'], ['6','6 days','Monday to Saturday · Push / Pull / Legs twice · Sunday rest']] },
   { key: 'equipment', title: 'What equipment do you have access to?', hint: 'Your plan will only include exercises you can actually do.', opts: [['full_gym', 'Full gym', 'Barbells, cables, machines — everything'], ['home_gym', 'Home gym', 'Dumbbells and a bench'], ['bodyweight', 'Bodyweight', 'No equipment — just my body']] },
 ]
 
@@ -106,6 +106,9 @@ function OnboardingForm({ saved, saveProfile }) {
                   </button>
                 ))}
               </div>
+              {q.key==='days' && SPLITS[form.days] && <p className="hint" aria-live="polite">
+                {SPLITS[form.days].schedule.map((name,i)=>DAYS[i]+' '+name).join(' · ')}
+              </p>}
               {errors[q.key] && <div className="error">Pick one to continue.</div>}
             </div>
           ))}

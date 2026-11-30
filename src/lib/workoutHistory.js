@@ -33,18 +33,26 @@ export function summarizeHistory(sessions) {
         const values = sets.map(set => set[field]).filter(Number.isFinite)
         return values.length ? Math.max(...values) : null
       }
-      trend.points.push({ date: session.date, weight: best('weightKg'), reps: best('reps') })
+      let point = trend.points.at(-1)
+      if (point?.date !== session.date) {
+        point = { date: session.date, weight: null, reps: null }
+        trend.points.push(point)
+      }
+      for (const [key,field] of [['weight','weightKg'],['reps','reps'],['seconds','seconds'],['distance','distanceKm']]) {
+        const value = best(field)
+        if (value !== null) point[key] = Math.max(point[key] ?? 0,value)
+      }
       trends.set(exercise.id, trend)
       const week = monday(session.date)
       const volume = weeks.get(week) ?? new Map()
-      for (const muscle of plannedExercises.get(exercise.id)?.primary ?? [exercise.muscles || 'Other']) {
+      for (const muscle of plannedExercises.get(exercise.id)?.primary ?? exercise.primary ?? [exercise.muscles || 'Unspecified muscle']) {
         volume.set(muscle, (volume.get(muscle) ?? 0) + sets.length)
       }
       weeks.set(week, volume)
     }
     const complete = workoutComplete(plan, (id, n) => logged.some(set => set.exerciseSlug === id && set.setNumber === n))
-    const status = session.skipped || session.skippedAt ? 'Skipped' : complete ? 'Complete' : logged.length ? 'Partial' : 'No sets logged'
-    days.unshift({ date: session.date, name: plan.name, status, lifts })
+    const status = session.custom ? (session.completed ? 'Counts toward schedule' : 'Custom workout') : session.skipped || session.skippedAt ? 'Skipped' : complete ? 'Complete' : logged.length ? 'Partial' : 'No sets logged'
+    days.unshift({ id:session.id || session.date,custom:session.custom,date: session.date, name: plan.name, status, lifts })
   }
   return { days, trends, weeks }
 }

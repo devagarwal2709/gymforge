@@ -45,6 +45,7 @@ export default function Plan() {
   const n = p.nutrition
   const week = planWeek(p.planStartDate, today)
   const todayDone = history?.some(s => s.date === today && s.completed)
+  const customToday = history?.some(s => s.date === today && s.customSessionId)
   const todaySkipped = history?.some(session => session.date === today && session.skipped)
   const todayIdx = dayIndex(today)
   const sessions = plan.days.filter(day => day.exercises.length)
@@ -56,7 +57,7 @@ export default function Plan() {
         <h1>{plan.name}</h1>
         <p className="muted">{equipmentLabel[plan.equipment]} · {plan.minutes} min available per workout</p>
         <div className="btn-row">
-          <Link to="/workout" className="btn-primary">{todaySkipped ? 'Review skipped workout' : todayDone ? 'Review today’s workout' : plan.days[todayIdx]?.exercises.length
+          <Link to={customToday ? "/history" : "/workout"} className="btn-primary">{todaySkipped ? 'Review skipped workout' : todayDone ? 'Review today’s workout' : plan.days[todayIdx]?.exercises.length
             ? 'Start today’s workout' : 'View today’s schedule'} <span className="link-arrow" aria-hidden="true">↗</span></Link>
         </div>
       </div>

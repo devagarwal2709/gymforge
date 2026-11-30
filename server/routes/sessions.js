@@ -1,3 +1,5 @@
+import { combineDays } from '../../src/lib/customSessions.js'
+import { readCustomSessions } from '../custom-sessions.js'
 import { Router } from 'express'
 import { z } from 'zod'
 import { prisma } from '../db.js'
@@ -64,9 +66,9 @@ router.get('/', wrap(async (req, res) => {
       where,
       select: { date: true, skippedAt: true, prescription: true, sets: { select: { exerciseSlug: true, setNumber: true, done: true } } },
     })
-    return res.json({ sessions: sessions.map(({ date, sets, prescription, skippedAt }) => ({
+    return res.json({ sessions: combineDays(sessions.map(({ date, sets, prescription, skippedAt }) => ({
       date, skipped: Boolean(skippedAt), completed: !skippedAt && isSessionComplete(sets, prescription),
-    })) })
+    })), await readCustomSessions(prisma,req.userId,where.date)) })
   }
   const sessions = await prisma.workoutSession.findMany({
     where,
@@ -99,6 +101,20 @@ router.post('/', wrap(async (req, res) => {
     }
   })
   res.status(created ? 201 : 200).json({ session: sessionView(session) })
+}))
+
+router.post('/:id/reset', wrap(async(req,res)=>{
+  const id=recordId.parse(req.params.id)
+  const input=z.object({adjustmentVersion:revision, count:z.number().int().nonnegative()}).parse(req.body)
+  const session=await writeAccount(req.userId,async tx=>{
+    const current=await findSession(tx,id,req.userId)
+    checkVersion(current,input.adjustmentVersion)
+    const count=await tx.sessionSet.count({where:{sessionId:id,done:true}})
+    if(count!==input.count)throw accountError(409,'WORKOUT_CHANGED','Your sets changed. Refresh before resetting.')
+    await tx.sessionSet.deleteMany({where:{sessionId:id}})
+    return tx.workoutSession.update({where:{id},data:{adjustmentVersion:{increment:1},finishedAt:null,skippedAt:null},include:{sets:true}})
+  })
+  res.json({session:sessionView(session)})
 }))
 
 router.patch('/:id', wrap(async (req, res) => {

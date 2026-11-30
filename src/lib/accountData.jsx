@@ -1,5 +1,6 @@
 import { createContext, Fragment, useCallback, useContext, useMemo, useEffect, useState } from 'react'
-import { guestCustom } from './customWorkoutData.js'
+import { customSessions, combineDays } from './customSessions.js'
+import { guestCustom, guestCustomEntries } from './customWorkoutData.js'
 import { offlineData } from './offlineWorkout.js'
 import { SPLITS } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
@@ -147,6 +148,13 @@ const guestData = {
     const plan = saved ? null : await guestData.getPlan(profile, favourites)
     return guestWorkout(saved, scheduledWorkout(plan, date), plan)
   },
+  async resetWorkout(date,session,count) {
+    const current=currentGuestWorkout(date,session)
+    if(Object.values(current.entries).reduce((n,ex)=>n+ex.sets.filter(set=>set.done).length,0)!==count)
+      throw new Error('The set count changed. Refresh before resetting.')
+    const entries=workoutEntries(current.prescription,emptySet)
+    return saveGuestWorkout(date,{...current,entries,skipped:false,adjustmentVersion:current.adjustmentVersion+1})
+  },
   async saveSet(date, session, id, index, values) {
     const current = currentGuestWorkout(date, session)
     const entry = current.entries[id]
@@ -173,11 +181,11 @@ const guestData = {
   },
   async getWorkoutProgress(date, slugs, profile) {
     const sessions = getBrowserWorkoutSessions(date)
-    const records = sessions.flatMap(session => session.sets.filter(set => set.done && slugs.includes(set.exerciseSlug)))
+    const records = [...sessions,...customSessions(guestCustomEntries()).filter(s=>s.date<date)].flatMap(session => session.sets.filter(set => set.done && slugs.includes(set.exerciseSlug)))
     return workoutProgress(slugs, sessions.filter(session => session.date >= progressWindow(date)), records, date, profile?.planStartDate)
   },
   async sessionRange(from, to) { return getBrowserWorkoutSessions().filter(s => s.date >= from && s.date <= to) },
-  async history() { return getBrowserHistory() },
+  async history() { return combineDays(getBrowserHistory(),customSessions(guestCustomEntries())) },
   async saveProfile(profile) {
     const updated = { ...profile, adaptiveMaintenance: null }
     const saved = { ...updated, nutrition: nutritionTargets(updated) }
@@ -196,6 +204,9 @@ const serverData = {
     const query = new URLSearchParams({ kind, ...(from ? { from, to } : {}) })
     return (await api('GET', '/custom-workouts?' + query, undefined, owner)).rows
   },
+  editCustom: (row,owner) => api('PATCH','/custom-workouts/'+row.id,row,owner),
+  resetCustom: (date,sessionId,count,owner) => api('POST','/custom-workouts/reset',{date,sessionId,count},owner),
+  removeCustom: (row,owner) => api('DELETE','/custom-workouts/'+row.id,undefined,owner),
   saveCustom: (row, owner) => api('POST', '/custom-workouts', row, owner),
   ...accountMeals,
   coaching: (today, zone) => api('GET', '/behaviour?' + new URLSearchParams({ today, zone })),
@@ -227,6 +238,10 @@ const serverData = {
       exerciseSlug: id, setNumber: index + 1, done, weightKg: weight, reps, rpe,
       adjustmentVersion: current.adjustmentVersion,
     }, owner)
+    return serverWorkout(result.session)
+  },
+  async resetWorkout(date,session,count,owner) {
+    const result=await api('POST','/sessions/'+session.id+'/reset',{adjustmentVersion:session.adjustmentVersion,count},owner)
     return serverWorkout(result.session)
   },
   async deleteSet(_date, session, slug, index) {

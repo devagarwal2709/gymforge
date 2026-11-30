@@ -1,6 +1,16 @@
-# GymForge — progress, decisions, backlog
+# LiftStreak — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated: Nov 2026, after implementing checkpoint 18.
+Update this file at the end of every checkpoint. Last updated November 30, 2026.
+
+## Batch A · Workout history
+
+- Added six training days to setup, the homepage preview and plan generation. The six-day split runs Monday through Saturday with Sunday off.
+- History combines scheduled and custom sets by date. Same-day exercise charts use the best recorded value for each measure. Timed and distance records retain their units.
+- A custom session can fulfil a scheduled day after its first logged set. Weekly adherence and streaks count that date once. Extra sessions still appear in the workout log and contribute to exercise statistics.
+- Routines support updating, saving a copy and deletion. Logged sets keep their original exercise details. History supports corrections, dated resets and review of past scheduled workouts. The builder accepts a past date for a forgotten session.
+- Verified with a disposable PostgreSQL database and Chrome at a 390px viewport. Checks covered signed-in custom logging, a six-day profile, duplicate schedule credit, stale reset counts, editing a historical set, reset, cross-account isolation and backup restore. Physical-device, production and real-gym checks remain open.
+- The workout edits migration grants the runtime role permission to update and delete custom entries. Apply it before deploying.
+
 
 ## Checkpoint status
 

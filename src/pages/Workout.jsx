@@ -69,16 +69,19 @@ export default function Workout() {
   const { data, ready, error, profile, favourites } = useAccountData()
   const [date, setDate] = useLocalDate()
   const [params] = useSearchParams()
+  const requested = params.get('date')
+  const past = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested < date &&
+    dateKey(new Date(requested + 'T12:00:00')) === requested ? requested : null
   const rawDay = params.get('day')
   const preview = rawDay && /^[0-6]$/.test(rawDay) && Number(rawDay) !== dayIndex(date) ? Number(rawDay) : null
 
   if (params.get('mode') === 'custom') return <CustomWorkout />
   if (!ready) return <Layout back="/plan" backLabel="My plan" right={<Link className="btn-ghost sm" to="/workout?mode=custom">Custom workout</Link>}>{!error && <p className="muted">Loading your workout…</p>}</Layout>
-  return <WorkoutDay key={date + ':' + preview} date={date} preview={preview} data={data}
+  return <WorkoutDay key={(past || date) + ':' + preview} historical={Boolean(past)} date={past || date} preview={preview} data={data}
     profile={profile} favourites={favourites} onDayChange={setDate} />
 }
 
-function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
+function WorkoutDay({ historical, date, preview, data, onDayChange, profile, favourites }) {
   const [session, setSession] = useState(null)
   const [loadingError, setLoadingError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -96,7 +99,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
   const lifts = session?.prescription?.exercises.filter(exercise => !exercise.timed).map(exercise => exercise.id).join(',')
 
   useEffect(() => {
-    const today = dateKey()
+    const today = historical ? date : dateKey()
     if (today !== date) {
       onDayChange(today)
       return
@@ -109,7 +112,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
       .then(saved => { if (active) setSession(saved) })
       .catch(err => { if (active) setLoadingError(err.message) })
     return () => { active = false }
-  }, [data, date, onDayChange, preview, profile, favourites, retry])
+  }, [data, historical, date, onDayChange, preview, profile, favourites, retry])
 
   useEffect(() => {
     if (!lifts) return
@@ -179,7 +182,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
   const firstUndone = exercises.find(e => !isDone(e.id))?.id
 
   async function mutate(save) {
-    const today = dateKey()
+    const today = historical ? date : dateKey()
     if (today !== date) {
       onDayChange(today)
       return false
@@ -220,7 +223,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
   </Layout>
 
   function tap(id, idx) {
-    const today = dateKey()
+    const today = historical ? date : dateKey()
     if (today !== date) {
       onDayChange(today)
       return
@@ -286,6 +289,7 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
   const pendingName = pending ? exercises.find(e => e.id === pending.id).name : ''
   const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(new Date(`${date}T12:00:00`))
 
+  const recorded = Object.values(entries).reduce((n,e)=>n+e.sets.filter(s=>s.done).length,0)
   const totalSets = main.reduce((sum, ex) => sum + ex.sets, 0)
   const loggedSets = main.reduce((sum, ex) => sum + entries[ex.id].sets.filter(set => set.done).length, 0)
   const canShorten = !prescription.shortened && main.some(ex => ex.sets > 1 && !entries[ex.id].sets.at(-1).done)
@@ -303,8 +307,13 @@ function WorkoutDay({ date, preview, data, onDayChange, profile, favourites }) {
 
   return (
     <Layout back="/plan" backLabel="My plan" right={<Link className="btn-ghost sm" to="/workout?mode=custom">Custom workout</Link>} pageClass="workout-page">
+      {recorded>0 && <button className="btn-ghost sm" disabled={saving} onClick={async()=>{
+        if(window.confirm('Reset the scheduled workout for '+date+' and clear '+recorded+' logged sets? Your routine and other workouts will stay saved.')){
+          if(await mutate(day=>data.resetWorkout(day,session,recorded)))setTimer({show:false,left:0,next:''})
+        }
+      }}>Reset this workout</button>}
       <header className="workout-heading">
-        <p className="eyebrow">{weekday} · Week {planWeek(profile?.planStartDate, date)}</p>
+        <p className="eyebrow">{historical ? date : weekday} · Week {planWeek(profile?.planStartDate, date)}</p>
         <h1>{prescription.name}</h1>
         <p className="muted">{main.length} exercises · {totalSets} working sets{prescription.recovery ? ' · Keep the effort easy' : prescription.shortened && ' · Shortened'}</p>
         {doneCount < main.length && <div className="btn-row workout-actions">

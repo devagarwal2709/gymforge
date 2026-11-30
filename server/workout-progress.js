@@ -1,3 +1,4 @@
+import { readCustomSessions } from './custom-sessions.js'
 import { prisma } from './db.js'
 import { progressWindow, workoutProgress } from '../src/lib/workoutProgress.js'
 
@@ -22,5 +23,7 @@ export async function accountWorkoutProgress(userId, slugs, before) {
     }),
     prisma.profile.findUnique({ where: { userId }, select: { planStartDate: true } }),
   ])
-  return workoutProgress(slugs, sessions, best.map(set => ({ ...set, reps: set._max.reps })), before, profile?.planStartDate)
+  const custom = await readCustomSessions(prisma,userId,{lt:before})
+  const records = custom.flatMap(s=>s.sets.filter(set=>slugs.includes(set.exerciseSlug)))
+  return workoutProgress(slugs, sessions, [...records,...best.map(set => ({ ...set, reps: set._max.reps }))], before, profile?.planStartDate)
 }

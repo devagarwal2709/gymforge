@@ -32,7 +32,7 @@ const templates = {
   lower: [['squat', 'hinge', 'core', 'accessory'], ['hinge', 'squat', 'core', 'accessory']],
   push: [['horizontalPush', 'verticalPush', 'core', 'accessory'], ['verticalPush', 'horizontalPush', 'core', 'accessory']],
   pull: [['horizontalPull', 'verticalPull', 'hinge', 'core'], ['verticalPull', 'horizontalPull', 'hinge', 'core']],
-  legs: [['squat', 'hinge', 'core', 'accessory']],
+  legs: [['squat', 'hinge', 'core', 'accessory'], ['hinge', 'squat', 'core', 'accessory']],
 }
 const accessoryMuscles = { legs: ['calves'], lower: ['calves'], push: ['shoulders', 'triceps'], pull: ['biceps'] }
 const exclusions = [

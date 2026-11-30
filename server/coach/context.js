@@ -1,3 +1,4 @@
+import { readCustomSessions } from '../custom-sessions.js'
 import { isSessionComplete } from '../account-data.js'
 import { accountWorkoutPlan } from '../workout-plans.js'
 import { recentWindow } from './safety.js'
@@ -33,8 +34,9 @@ export async function getRecentLogs(db, userId, timezone) {
       select: { exerciseSlug: true, setNumber: true, done: true, reps: true, weightKg: true },
     } },
   })
-  return sessions.map(({ date, sets, prescription, skippedAt }) => ({
-    date, completed: !skippedAt && isSessionComplete(sets, prescription), loggedSetCount: sets.length,
+  const custom = await readCustomSessions(db,userId,recentWindow(new Date(),timezone))
+  return [...sessions,...custom].sort((a,b)=>b.date.localeCompare(a.date)).map(({ date, sets, prescription, skippedAt, custom, completed }) => ({
+    date, custom: Boolean(custom), completed: custom ? completed : !skippedAt && isSessionComplete(sets, prescription), loggedSetCount: sets.length,
     sets: sets.slice(0, 20).map(({ exerciseSlug, reps, weightKg }) => ({ exerciseSlug, reps, weightKg })),
   }))
 }
@@ -55,10 +57,10 @@ export async function searchExercises(db, question) {
 export function localCoachReply(question, { plan, logs, exercises }) {
   if (/\b(logs?|history|progress|recent|last|logged)\b/i.test(question)) {
     if (!logs.length) return 'You have no logged sessions in the last 14 days. Log a set on the Workout page to get started.'
-    const completed = logs.filter(log => log.completed).length
+    const completed = new Set(logs.filter(log => log.completed).map(log=>log.date)).size
     const sets = logs.reduce((total, log) => total + log.loggedSetCount, 0)
     return 'In the last 14 days you logged ' + sets + ' sets across ' + logs.length +
-      ' sessions. You completed ' + completed + ' of those sessions. Your latest log was ' + logs[0].date + '.'
+      ' sessions. Completed training days: ' + completed + '. Your latest log was ' + logs[0].date + '.'
   }
   if (/\b(plan|week|schedule|next session|what should i train)\b/i.test(question)) {
     if (!plan) return 'Finish onboarding to see your weekly split here.'

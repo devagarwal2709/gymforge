@@ -162,7 +162,7 @@ blue = protein, purple = carbs, green = fat, red = errors/mistakes.
 Guests use localStorage. Signed-in users use the server. An eligible empty account gets a one-time choice to copy browser data, including when an existing account signs in. Import and Skip are remembered per account. Import leaves the browser copy untouched and checks again that the account is empty before writing.
 
 - `gf_profile` → `{ goal, experience, days, equipment, unit, bodyweight, bodyweightKg, injuries, split, nutrition:{calories,protein,carbs,fat} }`
-  (goal: lose_fat|build_muscle|get_stronger; experience: never|under_6mo|over_6mo; days: "3"|"4"|"5"; equipment: full_gym|home_gym|bodyweight)
+  (goal: lose_fat|build_muscle|get_stronger; experience: never|under_6mo|over_6mo; days: "3"|"4"|"5"|"6"; equipment: full_gym|home_gym|bodyweight)
 - `gf_session_YYYY-MM-DD` → saved prescription, skip state, adjustment version, and workout entries keyed by library slug, each with `sets: [{ done, weight, reps, rpe }]`. Older browser sessions still read their original short-ID entries and may have missing reps.
 - `gf_favorites` → array of library slugs. Map old workout IDs to library slugs when reading or importing. New saves use library slugs, and the next guest favourites edit writes the normalised list.
 

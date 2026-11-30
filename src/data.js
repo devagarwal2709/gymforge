@@ -55,6 +55,12 @@ export const SPLITS = {
     whyTitle: 'Why Upper / Lower at 4 days',
     why: ['Four days lets you split the body in half. Each half gets trained twice a week — enough frequency to keep progressing with adequate recovery.', 'Upper/Lower is a step up from Full Body in volume and specificity. It works for anyone who can commit to four consistent sessions per week.'],
   },
+  6: {
+    name: 'Push / Pull / Legs × 2', days: 'Monday through Saturday', h1: ['Push / Pull / Legs', '6 days'],
+    schedule: ['Push','Pull','Legs','Push','Pull','Legs','Rest'],
+    sessions: [['Monday','Push A'],['Tuesday','Pull A'],['Wednesday','Legs A'],['Thursday','Push B'],['Friday','Pull B'],['Saturday','Legs B']],
+    whyTitle: 'Your six-day split', why: ['Push, pull and leg sessions repeat twice, with Sunday off.'],
+  },
   5: {
     name: 'Push / Pull / Legs', days: 'Mon · Tue · Wed · Fri · Sat', h1: ['Push / Pull', '/ Legs.'],
     schedule: ['Push', 'Pull', 'Legs', 'Rest', 'Push', 'Pull', 'Rest'],

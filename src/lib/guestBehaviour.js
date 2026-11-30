@@ -1,3 +1,5 @@
+import { guestCustomEntries } from './customWorkoutData.js'
+import { customSessions, combineDays } from './customSessions.js'
 import { read, dateKey, getBrowserHistory, getBrowserWorkoutSessions, getProfile, sessionKey } from './storage.js'
 import { coachingReview, mondayOf, recoveryWorkout, stalledLift, trainingDays, usualMinute } from './behaviour.js'
 import { scheduledWorkout } from './workoutPlan.js'
@@ -15,7 +17,7 @@ export function rememberSchedule(plan) {
 export const guestBehaviour = {
   async coaching(today, zone, plan) {
     const profile = getProfile()
-    const sessions = getBrowserHistory()
+    const sessions = combineDays(getBrowserHistory(),customSessions(guestCustomEntries()))
     const recent = getBrowserWorkoutSessions().filter(s => s.date <= today && s.date >= shiftDate(today,-42) && s.sets.some(set => set.done))
       .sort((a,b) => b.date.localeCompare(a.date))
     const freezes = read('gf_freezes', [])

@@ -12,7 +12,7 @@ export const localDate = z.string().refine(value => {
 export const profileInput = z.object({
   goal: z.enum(['lose_fat', 'build_muscle', 'get_stronger']),
   experience: z.enum(['never', 'under_6mo', 'over_6mo']),
-  days: z.enum(['3', '4', '5']),
+  days: z.enum(['3', '4', '5', '6']),
   equipment: z.enum(['full_gym', 'home_gym', 'bodyweight']),
   unit: z.enum(['kg', 'lbs']),
   bodyweightKg: z.number().finite().positive(),

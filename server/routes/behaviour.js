@@ -1,3 +1,5 @@
+import { combineDays } from '../../src/lib/customSessions.js'
+import { readCustomSessions } from '../custom-sessions.js'
 import { Router } from 'express'
 import { z } from 'zod'
 import { prisma } from '../db.js'
@@ -41,9 +43,10 @@ async function snapshot(db, userId, today, zone) {
   ])
   const weekdays = trainingDays(plan)
   const freezes = events.filter(e => e.type === 'freeze').map(e => e.payload.date)
+  const custom = await readCustomSessions(db,userId,{lte:today})
   const summary = sessions.map(s => ({ date: s.date, skipped: !!s.skippedAt, completed: !s.skippedAt && isSessionComplete(s.sets, s.prescription) }))
   const review = coachingReview({ today, start: profile?.planStartDate ?? profile?.createdAt.toISOString().slice(0,10) ?? today,
-    weekdays, sessions: summary, freezes, schedules: events.filter(e => e.type === 'schedule').map(e => e.payload) })
+    weekdays, sessions: combineDays(summary,custom), freezes, schedules: events.filter(e => e.type === 'schedule').map(e => e.payload) })
   const recent = sessions.filter(s => s.date >= shiftDate(today,-42) && s.sets.some(set => set.done))
   const minute = usualMinute(recent.map(s => s.startedAt), zone)
   const scheduled = scheduledWorkout(plan,today)
@@ -52,7 +55,7 @@ async function snapshot(db, userId, today, zone) {
     if (reminder.minute !== minute || reminder.zone !== zone || String(reminder.weekdays) !== String(weekdays)) {
       await db.reminderSettings.updateMany({ where: { userId }, data: { minute, zone, weekdays } })
     }
-    if (scheduled && !sessions.some(s => s.date === today)) {
+    if (scheduled && !sessions.some(s => s.date === today) && !custom.some(s => s.date === today && s.completed)) {
       notification = await db.notification.upsert({ where: { userId_date: { userId, date: today } },
         create: { userId, date: today, minute }, update: { minute }, select: { minute: true, dismissed: true } })
     }

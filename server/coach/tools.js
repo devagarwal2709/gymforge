@@ -52,6 +52,7 @@ export async function adherence(db, userId, today, logs, profile) {
   const [{plan}, changes, skipped] = await Promise.all([accountWorkoutPlan(db,userId,{ draft:true }),
     db.behaviourEvent.findMany({where:{userId,type:'schedule'},select:{payload:true}}),
     db.workoutSession.findFirst({where:{userId,date:today,skippedAt:{not:null}},select:{date:true}})])
+  logs = logs.filter(log => !log.custom || log.completed)
   const sessions = skipped && !logs.some(l => l.date === today) ? [...logs,{date:today, skipped:true}] : logs.map(l => ({...l, skipped:!!skipped && l.date === today}))
   return coachingReview({ today, start: profile?.planStartDate ?? profile?.createdAt?.toISOString().slice(0,10) ?? today,
     weekdays: trainingDays(plan), sessions, schedules: changes.map(c => c.payload) })
