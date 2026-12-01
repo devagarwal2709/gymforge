@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import DailyNutrients from './DailyNutrients.jsx'
 import BarcodeFood from './BarcodeFood.jsx'
 import { api } from '../lib/api.js'
@@ -147,9 +148,15 @@ function Day({ date }) {
 }
 
 export default function MealDiary() {
+  const [params] = useSearchParams()
+  const diary = useRef(null)
   const [today] = useLocalDate()
   const [chosen, setChosen] = useState('')
   const date = chosen || today
-  return <section className="meal-diary"><h2>Meal diary</h2><label>Diary date<input type="date" value={date} max={today} onChange={e => setChosen(e.target.value === today ? '' : e.target.value)} /></label>
+  const jumpToDiary = params.get('view') === 'diary'
+  useEffect(() => {
+    if (jumpToDiary) diary.current?.focus()
+  }, [jumpToDiary])
+  return <section className="meal-diary" ref={diary} tabIndex={-1} aria-label="Meal diary"><h2>Meal diary</h2><label>Diary date<input type="date" value={date} max={today} onChange={e => setChosen(e.target.value === today ? '' : e.target.value)} /></label>
     <Day key={date} date={date} /></section>
 }

@@ -1,7 +1,9 @@
-import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
-import { DAYS, SPLITS } from '../data.js'
+import { DAYS } from '../data.js'
+import { useAuth } from '../lib/AuthProvider.jsx'
+import { generatePlan, hasTrainingProfile, planInputs } from '../lib/workoutPlan.js'
 import { useAccountData } from '../lib/accountData.jsx'
 import { dateKey } from '../lib/storage.js'
 import { ACTIVITY } from '../lib/nutrition.js'
@@ -36,55 +38,76 @@ const OPTIONS = [
 ]
 
 export default function Onboarding() {
-  const { ready, error, profile, saveProfile } = useAccountData()
+  const { ready, error, profile, saveProfile, favourites } = useAccountData()
+  const { user } = useAuth()
+  const [params] = useSearchParams()
+  const nutrition = params.get('setup') === 'nutrition'
+  const restart = params.get('restart') === 'training'
+  const draftKey = 'gf-setup-draft-' + JSON.stringify([user?.id ?? 'guest', nutrition ? 'nutrition' : 'training', restart])
   if (!ready) return <Layout back="/" backLabel="Back">{!error && <p className="muted">Loading your profile…</p>}</Layout>
-  return <OnboardingForm saved={profile} saveProfile={saveProfile} />
+  return <OnboardingForm key={draftKey} draftKey={draftKey} saved={profile} saveProfile={saveProfile} nutrition={nutrition} restart={restart} favourites={favourites} />
 }
 
-function OnboardingForm({ saved, saveProfile }) {
+function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favourites }) {
   const navigate = useNavigate()
-  const [params]=useSearchParams()
-  const restart=params.get('restart')==='training'
-  const [form, setForm] = useState({
-    goal: saved?.goal || '', experience: saved?.experience || '', days: saved?.days || '', equipment: saved?.equipment || '',
-    ...Object.fromEntries([...DETAILS, ...OPTIONS].map(([key]) => [key, saved?.[key] ?? ''])),
-    ...(restart ? {goal:'',experience:'',days:'',equipment:''} : {}),
-    sessionMinutes:saved?.sessionMinutes ?? 45,
-    mealsPerDay:saved?.mealsPerDay ?? 3,
-    nutritionMode:saved?.nutritionMode ?? (saved?.age?'estimate':'later'),
-    sex: saved?.sex ?? (saved?.age ? 'skip' : ''),
-    allergies: saved?.allergies ?? '', cuisine: saved?.cuisine ?? '',
-    bodyweight: saved?.bodyweight || '', unit: saved?.unit || 'kg', injuries: saved?.injuries || '',
+  const editing = nutrition ? saved?.nutritionMode === 'estimate' : hasTrainingProfile(saved) && !restart
+  const [form, setForm] = useState(() => {
+    let draft
+    try { draft = JSON.parse(sessionStorage.getItem(draftKey)) } catch {}
+    return {
+      goal: saved?.goal || '', experience: saved?.experience || '', days: saved?.days || '', equipment: saved?.equipment || '',
+      ...Object.fromEntries([...DETAILS, ...OPTIONS].map(([key]) => [key, saved?.[key] ?? ''])),
+      ...(restart ? { goal: '', experience: '', days: '', equipment: '' } : {}),
+      sessionMinutes: saved?.sessionMinutes ?? 45,
+      mealsPerDay: saved?.mealsPerDay ?? 3,
+      nutritionGoal: saved?.nutritionGoal ?? saved?.goal ?? '',
+      sex: saved?.sex ?? (saved?.age ? 'skip' : ''),
+      allergies: saved?.allergies ?? '', cuisine: saved?.cuisine ?? '',
+      bodyweight: saved?.bodyweight || '', unit: saved?.unit || 'kg', injuries: saved?.injuries || '',
+      canonicalWeight: saved?.bodyweightKg ?? null,
+      ...draft,
+    }
   })
-  const [canonicalWeight,setCanonicalWeight]=useState(saved?.bodyweightKg ?? null)
+  useEffect(() => {
+    try { sessionStorage.setItem(draftKey, JSON.stringify(form)) } catch {}
+  }, [draftKey, form])
   const [errors, setErrors] = useState({})
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
   const bodyweight = Number(form.bodyweight)
-  const bodyweightKg = canonicalWeight ?? (form.unit === 'lbs' ? bodyweight / 2.205 : bodyweight)
+  const bodyweightKg = form.canonicalWeight ?? (form.unit === 'lbs' ? bodyweight / 2.205 : bodyweight)
   const validWeight = Number.isFinite(bodyweightKg) && bodyweightKg >= 20 && bodyweightKg <= 400
+  const preview = !nutrition && hasTrainingProfile(form) ? generatePlan(planInputs(form, favourites)) : null
   const answered = QUESTIONS.filter(question => form[question.key]).length + Number(validWeight)
 
   async function submit(event) {
     event.preventDefault()
     const errs = {}
-    QUESTIONS.forEach(q => { if (!form[q.key]) errs[q.key] = true })
+    if (!nutrition) QUESTIONS.forEach(q => { if (!form[q.key]) errs[q.key] = true })
     if (!validWeight) errs.bodyweight = true
-    if((form.nutritionMode==='estimate' || form.heightCm!=='') && (Number(form.heightCm)<80 || Number(form.heightCm)>250)) errs.height=true
+    if (nutrition && (Number(form.heightCm) < 80 || Number(form.heightCm) > 250)) errs.height = true
     setErrors(errs)
     if (Object.keys(errs).length) return
     setSaveError('')
     setSaving(true)
+    const weight = { bodyweight, bodyweightKg, unit: form.unit }
     try {
-      await saveProfile({
-        ...form, bodyweight, bodyweightKg, split: SPLITS[form.days].name,
-        ...Object.fromEntries(DETAILS.map(([key]) => [key, form[key] === '' ? null : Number(form[key])])),
-        ...Object.fromEntries(OPTIONS.map(([key])=>[key,form[key] || null])),
+      await saveProfile(nutrition ? {
+        ...weight, nutritionMode: 'estimate', nutritionGoal: form.nutritionGoal,
+        ...Object.fromEntries(DETAILS.filter(([key]) => key !== 'sessionMinutes').map(([key]) => [key, form[key] === '' ? null : Number(form[key])])),
+        ...Object.fromEntries(OPTIONS.map(([key]) => [key, form[key] || null])),
         sex: form.sex === 'skip' ? null : form.sex || null,
-        planStartDate: saved?.planStartDate ?? dateKey(),
+        allergies: form.allergies, cuisine: form.cuisine,
+      } : {
+        ...weight, ...Object.fromEntries(QUESTIONS.map(({key}) => [key, form[key]])),
+        injuries: form.injuries, sessionMinutes: Number(form.sessionMinutes),
+        planStartDate: hasTrainingProfile(saved) ? saved?.planStartDate ?? dateKey() : dateKey(),
+        ...(saved?.goal && !saved.nutritionGoal ? { nutritionGoal: saved.goal } : {}),
+        ...(saved ? {} : { nutritionMode: 'later' }),
       })
-      navigate('/plan')
+      try { sessionStorage.removeItem(draftKey) } catch {}
+      navigate(nutrition ? '/nutrition' : '/plan')
     } catch (err) {
       setSaveError(err.message)
     } finally {
@@ -95,19 +118,18 @@ function OnboardingForm({ saved, saveProfile }) {
   return (
     <Layout back="/" backLabel="Back">
       <div className="page-header">
-        <div className="eyebrow">Set up your training</div>
-        <h1>{saved?'Edit your profile':'Build your first plan'}</h1>
-        <p className="muted">Tell us what you want to work toward and how often you can train.</p>
-        <div className="answer-progress">
+        <h1>{nutrition ? (editing ? 'Nutrition preferences' : 'Build a meal plan') : (editing ? 'Training preferences' : 'Build your workout plan')}</h1>
+        <p className="muted">{nutrition ? 'Set your food preferences and get daily targets if eligible.' : 'Choose your goal and schedule to preview your first week.'}</p>
+        {nutrition ? <Link className="btn-ghost" to="/nutrition?view=diary">Just log food</Link> : <div className="answer-progress">
           <p className="mono-label">{answered} of 5 training answers</p>
           <div className="track" role="progressbar" aria-label="Training answers" aria-valuenow={answered} aria-valuemin={0} aria-valuemax={5}>
             <div className="fill" style={{ width: `${answered * 20}%` }} />
           </div>
-        </div>
+        </div>}
       </div>
 
       <form onSubmit={submit}>
-          {QUESTIONS.map(q => (
+          {!nutrition && QUESTIONS.map(q => (
             <div className="question" key={q.key}>
               <h2>{q.title}</h2>
               <p className="hint">{q.hint}</p>
@@ -118,23 +140,19 @@ function OnboardingForm({ saved, saveProfile }) {
                   </button>
                 ))}
               </div>
-              {q.key==='days' && SPLITS[form.days] && <p className="hint" aria-live="polite">
-                {SPLITS[form.days].schedule.map((name,i)=>DAYS[i]+' '+name).join(' · ')}
-              </p>}
               {errors[q.key] && <div className="error">Pick one to continue.</div>}
             </div>
           ))}
 
           <div className="question">
             <h2>What's your current bodyweight?</h2>
-            <p className="hint">Used to calculate your calorie and protein targets. Nobody else sees this.</p>
+            <p className="hint">{nutrition ? 'Used to estimate your energy and protein targets.' : 'Saved to your profile for tracking and nutrition setup.'}</p>
             <div className="input-row">
-              <input className="input-field" type="number" step="any" aria-label="Bodyweight" inputMode="decimal" placeholder="75" value={form.bodyweight} onChange={e => {setCanonicalWeight(null);set('bodyweight',e.target.value)}} />
+              <input className="input-field" type="number" step="any" aria-label="Bodyweight" inputMode="decimal" placeholder="75" value={form.bodyweight} onChange={e => {setForm(f => ({ ...f, canonicalWeight: null, bodyweight: e.target.value }))}} />
               <div className="unit-toggle">
                 {['kg', 'lbs'].map(u => <button type="button" key={u} className={form.unit === u ? 'on' : ''} onClick={()=>{
                   if(form.unit!==u){
-                    setCanonicalWeight(bodyweightKg)
-                    setForm(f=>({...f,unit:u,bodyweight:f.bodyweight ? Number((u==='kg'?bodyweightKg:bodyweightKg*2.205).toFixed(2)) : ''}))
+                    setForm(f=>({...f,canonicalWeight:bodyweightKg,unit:u,bodyweight:f.bodyweight ? Number((u==='kg'?bodyweightKg:bodyweightKg*2.205).toFixed(2)) : ''}))
                   }
                 }}>{u}</button>)}
               </div>
@@ -142,44 +160,57 @@ function OnboardingForm({ saved, saveProfile }) {
             {errors.bodyweight && <div className="error">Enter a bodyweight from 20 to 400 kg (44.1 to 882 lbs).</div>}
           </div>
 
-          <div className="question">
+          {!nutrition && <div className="question">
             <h2>Which areas should your plan avoid? <span className="badge">Optional</span></h2>
             <p className="hint">Select areas to limit in your generated plan. An unlisted restriction pauses generation for review.</p>
             <ChoiceList label="Areas to avoid" options={['Knee','Hip','Ankle','Lower back','Shoulder','Wrist','Elbow','Neck','Other (medical review needed)']} value={form.injuries} onChange={v=>set('injuries',v)}/>
-          </div>
+            <label className="setup-duration">Minutes per workout<input type="number" required min="15" max="180" value={form.sessionMinutes} onChange={e => set('sessionMinutes', e.target.value)} /></label>
+          </div>}
 
-          <section className="question" aria-labelledby="nutrition-profile-heading">
+          {preview && <section className="card setup-preview" aria-labelledby="setup-preview-title">
+            <h2 id="setup-preview-title">Your training week</h2>
+            <p className="muted">{preview.name}</p>
+            {preview.reasons.map(reason => <p className="muted small" key={reason}>{reason}</p>)}
+            <ol className="sample-week">
+              {preview.days.map((day, index) => <li key={DAYS[index]} className={day.exercises.length ? 'training' : 'rest'}>
+                <span>{DAYS[index]}</span><strong>{day.name}</strong>
+              </li>)}
+            </ol>
+          </section>}
+
+          {nutrition && <section className="question" aria-labelledby="nutrition-profile-heading">
             <h2 id="nutrition-profile-heading">Nutrition and preferences</h2>
             <p className="hint">LiftStreak uses these answers to estimate targets for eligible adults. For guidance specific to your health, speak with a qualified healthcare professional.</p>
             <div className="profile-fields">
-              <label>Nutrition setup<select value={form.nutritionMode} onChange={e=>set('nutritionMode',e.target.value)}>
-                <option value="estimate">Estimate my targets</option><option value="log">Just log food</option><option value="later">Decide later</option>
+              <label>Nutrition goal<select required value={form.nutritionGoal} onChange={e => set('nutritionGoal',e.target.value)}>
+                <option value="">Choose one</option>
+                <option value="get_stronger">Maintain weight</option>
+                <option value="build_muscle">Build muscle</option>
+                <option value="lose_fat">Lose fat</option>
               </select></label>
-              <HeightField required={form.nutritionMode==='estimate'} value={form.heightCm} onChange={v=>set('heightCm',v)}/>
-                {errors.height && <p role="alert">Enter a height between 80 and 250 cm.</p>}
-              {DETAILS.filter(([key])=>key!=='heightCm' && (key==='sessionMinutes' || form.nutritionMode==='estimate')).map(([key, label, min, max, step = '1']) => (
+              <HeightField required value={form.heightCm} onChange={v => set('heightCm',v)}/>
+              {errors.height && <p role="alert">Enter a height between 80 and 250 cm.</p>}
+              {DETAILS.filter(([key]) => !['heightCm', 'sessionMinutes'].includes(key)).map(([key, label, min, max, step = '1']) => (
                 <label key={key}>{label}
-                  <input className="search-input" type="number" min={min} max={max} step={step}
+                  <input type="number" min={min} max={max} step={step}
                     required={key !== 'bodyFatPercent'} value={form[key]} onChange={e => set(key, e.target.value)} />
                 </label>
               ))}
-              {form.nutritionMode==='estimate' && OPTIONS.map(([key, label, choices]) => (
-                <label key={key}>{label}
-                  <select className="search-input" required value={form[key]} onChange={e => set(key, e.target.value)}>
-                    <option value="">Choose one</option>
-                    {choices.map(([value, caption]) => <option key={value} value={value}>{caption}</option>)}
-                  </select>
-                </label>
+              {OPTIONS.map(([key, label, choices]) => (
+                <label key={key}>{label}<select required value={form[key]} onChange={e => set(key, e.target.value)}>
+                  <option value="">Choose one</option>
+                  {choices.map(([value, caption]) => <option key={value} value={value}>{caption}</option>)}
+                </select></label>
               ))}
-              {form.nutritionMode==='estimate' && form.sex==='skip' && <p className="hint">You can still log food. Calorie targets need a sex selection for the estimate.</p>}
+              {form.sex === 'skip' && <p className="hint">Choose a sex for calorie estimates or continue with the food diary.</p>}
               <ChoiceList searchable label="Food allergies" options={allergyOptions} value={form.allergies} onChange={v=>set('allergies',v)}/>
               <label>Preferred cuisine (optional)
                 <input className="search-input" maxLength={100} value={form.cuisine} onChange={e => set('cuisine', e.target.value)} />
               </label>
             </div>
-          </section>
+          </section>}
           {saveError && <p className="error" role="alert">{saveError}</p>}
-          <button className="btn-primary" disabled={saving} type="submit">{saving ? 'Saving…' : (saved?'Save profile':'Build my plan')}</button>
+          <button className="btn-primary" disabled={saving} type="submit">{saving ? 'Saving…' : (editing ? 'Save preferences' : nutrition ? 'Save nutrition setup' : 'Build my plan')}</button>
       </form>
     </Layout>
   )

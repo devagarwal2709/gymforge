@@ -8,7 +8,7 @@ export async function getProfile(db, userId) {
   return db.profile.findUnique({
     where: { userId },
     select: {
-      goal: true, experience: true, days: true, equipment: true, sessionMinutes: true,
+      goal: true, nutritionGoal: true, experience: true, days: true, equipment: true, sessionMinutes: true,
       age: true, sex: true, heightCm: true, bodyweightKg: true, activity: true,
       bodyFatPercent: true, nutritionMode: true, nutritionSafety: true, adaptiveMaintenance: true, dietType: true, allergies: true, cuisine: true, mealsPerDay: true, planStartDate: true, createdAt: true, nutritionTarget: { select: { calories: true } },
     },

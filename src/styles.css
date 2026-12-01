@@ -989,3 +989,39 @@ details > summary:hover { color: var(--amber); }
 @media (prefers-reduced-motion: no-preference) {
   details > summary::after { transition: transform .18s ease; }
 }
+
+/* Batch A: homepage choices, Today and setup preview */
+.home-starts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.home-starts a {
+  display:grid; align-content:start; gap:6px; padding:14px;
+  border:1px solid #556249; border-radius:var(--radius); background:var(--field-bg);
+}
+.home-starts a:hover, .home-starts a:focus-visible { background:var(--amber-dim); border-color:var(--amber); }
+.home-starts strong { display:flex; justify-content:space-between; gap:8px; color:var(--amber); line-height:1.25; }
+.home-starts a > span { color:var(--text-2); font-size:.85rem; }
+.home-quick-links { display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:12px; }
+.home-quick-links a { display:inline-flex; align-items:center; min-height:44px; font-size:.9rem; text-decoration:underline; text-underline-offset:4px; }
+.home-quick-links a:hover, .today-links a:hover { color:var(--amber); }
+.today-dashboard {
+  display:grid; grid-template-columns:minmax(0, 1.5fr) minmax(0, 1fr); align-items:center;
+  gap:clamp(20px,5vw,64px); padding:clamp(20px,5vw,64px); margin-block:clamp(20px,5vw,50px);
+  border:1px solid #465342; border-radius:var(--radius); background:linear-gradient(145deg,#212c21,#151918 65%);
+}
+.today-dashboard h1 { margin-block:10px; font-size:clamp(46px,7vw,88px); }
+.today-dashboard .btn-primary { margin-top:20px; white-space:normal; }
+.today-links { display:grid; align-content:start; }
+.today-links a {
+  display:flex; align-items:center; justify-content:space-between; min-height:48px; gap:12px;
+  border-bottom:1px solid #3b4639; padding:8px 2px;
+}
+.today-links a span { color:var(--amber); }
+.setup-duration { display:block; max-width:18rem; margin-top:16px; }
+.setup-preview { margin-block:18px; }
+.setup-preview .sample-week { margin-top:14px; grid-template-columns:repeat(auto-fit,minmax(74px,1fr)); }
+.meal-diary { scroll-margin-top:90px; }
+@media (max-width:680px) {
+  .today-dashboard { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:430px) {
+  .home-starts { grid-template-columns:minmax(0,1fr); }
+}

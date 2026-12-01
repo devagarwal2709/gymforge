@@ -48,7 +48,7 @@ function CurrentWeek({ data, profile, today }) {
   }
   const meals = plan?.days[day]
   return <section className="card diet-week"><h2>Your weekly meal plan</h2>
-    {error && <p role="alert" className="error">{error} <Link to="/onboarding">Edit profile</Link></p>}
+    {error && <p role="alert" className="error">{error} <Link to="/onboarding?setup=nutrition">Edit nutrition preferences</Link></p>}
     {!plan && <><p>Build a week of meals using your diet, allergies and daily targets.</p>
       <button className="btn-primary" disabled={busy} onClick={generate}>{busy ? 'Loading…' : 'Build my meal plan'}</button></>}
     {meals && <><label>Week of {plan.week}<select disabled={busy} value={day} onChange={e => setDay(Number(e.target.value))}>

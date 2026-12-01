@@ -7,9 +7,17 @@ export const ACTIVITY = {
 }
 
 export const NUTRITION_FIELDS = [
-  'nutritionMode', 'age', 'sex', 'heightCm', 'bodyFatPercent', 'activity', 'nutritionSafety',
+  'nutritionMode', 'nutritionGoal', 'age', 'sex', 'heightCm', 'bodyFatPercent', 'activity', 'nutritionSafety',
   'sessionMinutes', 'dietType', 'allergies', 'cuisine', 'mealsPerDay', 'planStartDate',
 ]
+
+export function keepAdaptiveMaintenance(previous, next) {
+  if (!previous?.adaptiveMaintenance) return null
+  const inputs = ['nutritionMode', 'bodyweightKg', 'age', 'sex', 'heightCm', 'bodyFatPercent', 'activity', 'nutritionSafety']
+  return inputs.every(field => previous[field] === next[field]) &&
+    (previous.nutritionGoal ?? previous.goal) === (next.nutritionGoal ?? next.goal)
+    ? previous.adaptiveMaintenance : null
+}
 
 export function estimateBmr({ bodyweightKg, heightCm, age, sex, bodyFatPercent }) {
   if (bodyFatPercent != null) return 370 + 21.6 * bodyweightKg * (1 - bodyFatPercent / 100)
@@ -33,14 +41,15 @@ export function nutritionTargets(profile) {
   const activityFactor = ACTIVITY[profile.activity][1]
   const estimate = estimateBmr(profile)
   const maintenance = profile.adaptiveMaintenance ?? estimate * activityFactor
-  const adjustment = { lose_fat: -.15, build_muscle: .075, get_stronger: 0 }[profile.goal] ?? 0
+  const goal = profile.nutritionGoal ?? profile.goal
+  const adjustment = { lose_fat: -.15, build_muscle: .075, get_stronger: 0 }[goal] ?? 0
   // Lower ends of the NHLBI adult weight-loss ranges, used as product minimums.
   // https://pmc.ncbi.nlm.nih.gov/articles/PMC5819889/
   const floor = profile.sex === 'male' ? 1500 : 1200
   const proposed = Math.round(maintenance * (1 + adjustment))
   const calories = Math.max(floor, proposed)
   const fat = Math.ceil(calories * .25 / 9)
-  const proteinPerKg = { lose_fat: 2.2, build_muscle: 2, get_stronger: 1.6 }[profile.goal] ?? 1.6
+  const proteinPerKg = { lose_fat: 2.2, build_muscle: 2, get_stronger: 1.6 }[goal] ?? 1.6
   const protein = Math.min(Math.round(profile.bodyweightKg * proteinPerKg), Math.floor((calories - fat * 9) / 4))
   const carbs = Math.floor((calories - protein * 4 - fat * 9) / 4)
   return {

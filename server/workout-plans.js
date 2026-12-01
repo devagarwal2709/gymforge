@@ -1,7 +1,7 @@
 import { mondayOf } from '../src/lib/behaviour.js'
 import { applyWeekChoices } from '../src/lib/makeup.js'
 import { createHash } from 'node:crypto'
-import { generatePlan, PLAN_VERSION, planInputs } from '../src/lib/workoutPlan.js'
+import { generatePlan, hasTrainingProfile, PLAN_VERSION, planInputs } from '../src/lib/workoutPlan.js'
 
 const withDays = {
   days: { orderBy: { weekday: 'asc' }, include: { exercises: { orderBy: { position: 'asc' } } } },
@@ -37,7 +37,7 @@ async function baseWorkoutPlan(db, userId, { save = false, draft = false } = {})
     db.userFavourite.findMany({ where: { userId }, select: { exercise: { select: { slug: true } } } }),
     db.workoutPlan.findUnique({ where: { userId }, include: withDays }),
   ])
-  if (!profile) return { plan: null, needsGeneration: false }
+  if (!hasTrainingProfile(profile)) return { plan: null, needsGeneration: false }
   const input = planInputs(profile, favourites.map(({ exercise }) => exercise.slug))
   const profileKey = createHash('sha256').update(JSON.stringify([PLAN_VERSION, input])).digest('hex')
   if (stored?.profileKey === profileKey) return { plan: planView(stored), needsGeneration: false }

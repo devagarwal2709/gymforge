@@ -20,7 +20,10 @@ export default function Settings() {
   const today=dateKey()
   return <Layout><h1>Settings</h1><div className="settings-grid">
     <section className="card"><h2>Profile and preferences</h2>
-      <Link className="btn-primary" to="/onboarding">{profile?'Edit answers':'Set up profile'}</Link>
+      <div className="btn-row">
+        <Link className="btn-primary" to="/onboarding">Training preferences</Link>
+        <Link className="btn-ghost" to="/onboarding?setup=nutrition">Nutrition preferences</Link>
+      </div>
       {profile && <button className="btn-ghost" onClick={()=>{
         if(window.confirm('Start your training questions again? Your current plan stays active until you save the replacement answers.'))
           navigate('/onboarding?restart=training')
@@ -30,7 +33,7 @@ export default function Settings() {
         ()=>data.resetMealPlan(today),'This week’s meal plan was cleared.')}>Reset this week’s meal plan</button>
       <button className="btn-ghost" disabled={!profile || busy} onClick={()=>reset('Clear nutrition targets, meal preferences and activity answers? Your food diary, measurements, allergies and health restrictions stay saved.',
         resetNutrition,
-        'Nutrition setup reset. Choose Edit answers to start again.')}>Reset nutrition setup</button></section>
+        'Nutrition setup reset. Choose Nutrition preferences to start again.')}>Reset nutrition setup</button></section>
     <section className="card"><h2>Reminders</h2><Link to="/plan?reminders=1">Edit training reminders</Link></section>
     <section className="card stack"><h2>Workouts and measurements</h2>
       <Link to="/history">Edit or reset a dated workout</Link><Link to="/body-progress">Edit or delete a dated body entry</Link></section>

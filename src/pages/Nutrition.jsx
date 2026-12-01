@@ -27,9 +27,9 @@ export default function Nutrition() {
             ? 'Talk with a qualified healthcare professional about nutrition targets for your situation.'
             : p?.nutritionMode==='estimate' && p.age && !p.sex ? 'Food logging is available. To get calorie estimates, choose a sex in your profile.' : 'Complete your nutrition profile to see your energy and macro estimates.'}</p>
         </div>
-        <Link className="btn-primary" to="/onboarding">Edit profile</Link>
+        <Link className="btn-primary" to="/onboarding?setup=nutrition">Set up a meal plan</Link>
         <Link className="btn-ghost" to="/body-progress">Body progress</Link>
-        {p?.nutritionMode!=='later' && <MealDiary />}
+        <MealDiary />
       </Layout>
     )
   }
@@ -42,7 +42,10 @@ export default function Nutrition() {
         <p className="muted">Estimates from your profile for general fitness. For personal medical guidance, talk with a qualified healthcare professional.</p>
       </div>
 
-      <Link className="btn-ghost" to="/body-progress">Body progress</Link>
+      <div className="btn-row">
+        <Link className="btn-ghost" to="/body-progress">Body progress</Link>
+        <Link className="btn-ghost" to="/onboarding?setup=nutrition">Edit nutrition settings</Link>
+      </div>
       <DietPlan />
       <MealDiary />
       <div className="plan-card">

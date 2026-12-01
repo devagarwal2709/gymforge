@@ -1,0 +1,6 @@
+ALTER TABLE "profiles"
+  ADD COLUMN "nutritionGoal" TEXT,
+  ALTER COLUMN "goal" DROP NOT NULL,
+  ALTER COLUMN "experience" DROP NOT NULL,
+  ALTER COLUMN "days" DROP NOT NULL,
+  ALTER COLUMN "equipment" DROP NOT NULL;

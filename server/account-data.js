@@ -10,13 +10,14 @@ export const localDate = z.string().refine(value => {
 }, 'Use a valid date in YYYY-MM-DD format')
 
 export const profileInput = z.object({
-  goal: z.enum(['lose_fat', 'build_muscle', 'get_stronger']),
-  experience: z.enum(['never', 'under_6mo', 'over_6mo']),
-  days: z.enum(['3', '4', '5', '6']),
-  equipment: z.enum(['full_gym', 'home_gym', 'bodyweight']),
+  goal: z.enum(['lose_fat', 'build_muscle', 'get_stronger']).nullable().optional(),
+  experience: z.enum(['never', 'under_6mo', 'over_6mo']).nullable().optional(),
+  days: z.enum(['3', '4', '5', '6']).nullable().optional(),
+  equipment: z.enum(['full_gym', 'home_gym', 'bodyweight']).nullable().optional(),
   unit: z.enum(['kg', 'lbs']),
   bodyweightKg: z.number().finite().positive(),
-  injuries: z.string(),
+  injuries: z.string().optional(),
+  nutritionGoal: z.enum(['lose_fat', 'build_muscle', 'get_stronger']).nullable().optional(),
   age: z.number().int().min(1).max(120).nullable().optional(),
   sex: z.enum(['male', 'female']).nullable().optional(),
   heightCm: z.number().finite().min(80).max(250).nullable().optional(),
@@ -29,7 +30,7 @@ export const profileInput = z.object({
   allergies: z.string().max(500).nullable().optional(),
   cuisine: z.string().max(100).nullable().optional(),
   mealsPerDay: z.number().int().min(1).max(8).nullable().optional(),
-  planStartDate: localDate.optional(),
+  planStartDate: localDate.nullable().optional(),
 })
 
 export const recordId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/, 'Invalid record ID')

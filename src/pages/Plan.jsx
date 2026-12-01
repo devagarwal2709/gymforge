@@ -6,7 +6,7 @@ import { currentWeekDays } from '../lib/makeup.js'
 import TrainingReview from '../components/TrainingReview.jsx'
 import { planWeek, nutritionStatus } from '../lib/nutrition.js'
 import { useAccountData } from '../lib/accountData.jsx'
-import { dayIndex, equipmentLabel } from '../lib/workoutPlan.js'
+import { dayIndex, equipmentLabel, hasTrainingProfile } from '../lib/workoutPlan.js'
 import { useLocalDate } from '../lib/useLocalDate.js'
 
 export default function Plan() {
@@ -18,7 +18,7 @@ export default function Plan() {
   const [historyError, setHistoryError] = useState('')
   const [retry, setRetry] = useState(0)
   useEffect(() => {
-    if (!ready || !p) return
+    if (!ready || !hasTrainingProfile(p)) return
     let active = true
     data.getPlan(p, favourites)
       .then(result => { if (active) setPlan(result) })
@@ -35,7 +35,7 @@ export default function Plan() {
   }, [data, ready, retry])
 
   if (!ready) return <Layout>{!error && <p className="muted">Loading your plan…</p>}</Layout>
-  if (!p) return <Layout><div className="card spaced"><h1>Build your plan</h1>
+  if (!hasTrainingProfile(p)) return <Layout><div className="card spaced"><h1>Build your plan</h1>
     <p className="muted para">Tell LiftStreak what equipment you have and how often you can train.</p>
     <Link to="/onboarding" className="btn-primary">Set up your plan</Link>
   </div></Layout>
@@ -61,6 +61,7 @@ export default function Plan() {
         <div className="btn-row">
           <Link to={customToday ? "/history" : "/workout"} className="btn-primary">{todaySkipped ? 'Review skipped workout' : todayDone ? 'Review today’s workout' : displayedDays[todayIdx]?.exercises.length
             ? 'Start today’s workout' : 'View today’s schedule'} <span className="link-arrow" aria-hidden="true">↗</span></Link>
+          <Link to={n ? '/nutrition' : '/onboarding?setup=nutrition'} className="btn-ghost">{n ? 'View meal plan' : 'Set up my meals'}</Link>
         </div>
       </div>
 
@@ -115,7 +116,7 @@ export default function Plan() {
           ))}
         </div> : <p className="muted para">{nutritionStatus(p) === 'restricted'
           ? 'For nutrition targets, consult a qualified healthcare professional.'
-          : p.nutritionMode==='log' ? <Link to="/nutrition">Open food diary</Link> : <Link className="amber-link" to="/onboarding">Set up nutrition</Link>}</p>}
+          : p.nutritionMode==='log' ? <Link to="/nutrition">Open food diary</Link> : <Link className="amber-link" to="/onboarding?setup=nutrition">Set up nutrition</Link>}</p>}
       </div>
 
     </Layout>

@@ -41,6 +41,10 @@ const exclusions = [
   [/\b(?:shoulders?|overheads?|bench|press(?:es|ing)?|wrists?|elbows?|arms?|neck)\b/i, ['horizontalPush', 'horizontalPull', 'verticalPush', 'verticalPull', 'core']],
 ]
 const needsClearance = /\b(?:surgery|fracture|concussion|heart|chest pain|dizz\w*|faint\w*|pregnan\w*|medical|rehab\w*)\b/i
+export function hasTrainingProfile(profile) {
+  return Boolean(profile?.goal && profile.experience && SPLITS[profile.days] && profile.equipment)
+}
+
 export function planInputs(profile, favourites = []) {
   const note = profile.injuries?.trim() ?? ''
   const restricted = note && !/^(?:no|none|n\/a|no injuries|nothing)[.! ]*$/i.test(note)

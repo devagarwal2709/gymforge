@@ -406,8 +406,9 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
             <div className="unit-badge">kg</div>
           </div>
           <label className="mono-label tight" htmlFor="set-rpe">Effort (RPE, optional)</label>
+          <p className="muted small" id="set-rpe-help">Rate the set from 1 to 10. A 10 means you couldn’t do another rep.</p>
           <div className="input-row">
-            <input id="set-rpe" className="input-field" type="number" inputMode="numeric" min="1" max="10" step="1"
+            <input id="set-rpe" aria-describedby="set-rpe-help" className="input-field" type="number" inputMode="numeric" min="1" max="10" step="1"
               value={rpe} placeholder="1–10, where 10 is maximum effort" disabled={saving} onChange={e => setRpe(e.target.value)} />
           </div>
           {pending && saveError && <p className="error" role="alert">{saveError}</p>}

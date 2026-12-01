@@ -8,12 +8,12 @@ import { metricInput } from './body-progress.js'
 import { customEntry } from './custom-workouts.js'
 import { diaryImport, importDiary } from './meals.js'
 import { prisma } from '../db.js'
-import { nutritionTargets } from '../../src/lib/nutrition.js'
+import { keepAdaptiveMaintenance, nutritionTargets } from '../../src/lib/nutrition.js'
 import { requireAuth } from '../auth/middleware.js'
 import {
   accountError, exerciseSlug, exerciseSlot, localDate, profileInput, setInput, setValues, writeAccount,
 } from '../account-data.js'
-import { legacyWorkout, plannedExercises } from '../../src/lib/workoutPlan.js'
+import { hasTrainingProfile, legacyWorkout, plannedExercises } from '../../src/lib/workoutPlan.js'
 
 const router = Router()
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next)
@@ -110,11 +110,13 @@ router.patch('/', wrap(async (req, res) => {
 
 async function saveProfile(tx, userId, update, current = null) {
   const { planStartDate, ...fields } = update
-  const start = current?.planStartDate ?? planStartDate ?? (current?.createdAt ?? new Date()).toISOString().slice(0, 10)
-  const data = { ...fields, planStartDate: start, adaptiveMaintenance: null }
+  const training = hasTrainingProfile({ ...current, ...fields })
+  const start = training ? current?.planStartDate ?? planStartDate ??
+    (hasTrainingProfile(current) ? current.createdAt : new Date()).toISOString().slice(0, 10) : null
+  const data = { ...fields, planStartDate: start, adaptiveMaintenance: keepAdaptiveMaintenance(current, { ...current, ...fields }) }
   const profile = current
     ? await tx.profile.update({ where: { userId }, data })
-    : await tx.profile.create({ data: { ...data, userId } })
+    : await tx.profile.create({ data: { injuries: '', ...data, userId } })
   const target = nutritionTargets(profile)
   if (target) {
     await tx.nutritionTarget.upsert({

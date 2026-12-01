@@ -1,6 +1,7 @@
 import { trainingSnapshot } from '../training-snapshot.js'
 import { mealTotals, macros } from '../../src/lib/meals.js'
 import { dietInputs, weekStart } from '../../src/lib/dietPlan.js'
+import { hasTrainingProfile } from '../../src/lib/workoutPlan.js'
 
 const topics = [/load|progression|plateau|stronger|increase.*weight/i, /missed|re-entry|easy return|restart/i,
   /portion|grams|weigh.*food|serving/i, /swap|allerg|shopping/i, /effort|rpe|rep range/i,
@@ -53,7 +54,7 @@ export async function adherence(db,userId,today,zone='UTC'){
 }
 
 export function proposePlanChange(text, profile) {
-  if (!profile) return { answer: 'Finish onboarding to propose a workout change.' }
+  if (!hasTrainingProfile(profile)) return { answer: 'Build a workout plan before changing workout duration.' }
   const original = profile.sessionMinutes
   const current = original ?? 45
   const number = text.match(/(-?\d+(?:\.\d+)?)\s*[- ]?\s*(?:minutes?|mins?)\b/i)

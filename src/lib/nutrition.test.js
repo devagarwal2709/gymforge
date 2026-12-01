@@ -20,6 +20,12 @@ describe('checkpoint 6 energy estimates', () => {
     expect(nutritionTargets({ ...adult, goal: 'build_muscle' }).calories).toBe(2966)
   })
 
+  it('uses the separate nutrition goal for both standalone and combined profiles', () => {
+    const nutritionOnly = { ...adult, goal: null, nutritionGoal: 'lose_fat' }
+    expect(nutritionTargets(nutritionOnly).calories).toBe(2345)
+    expect(nutritionTargets({ ...nutritionOnly, goal: 'build_muscle' })).toEqual(nutritionTargets(nutritionOnly))
+  })
+
   it.each([['female', 1200], ['male', 1500]])('applies the adult minimum for %s', (sex, calories) => {
     const profile = { ...adult, age: 70, sex, heightCm: 145, bodyweightKg: 50, goal: 'lose_fat', activity: 'sedentary' }
     expect(nutritionTargets(profile)).toMatchObject({ calories, floorApplied: true })

@@ -348,3 +348,11 @@ Adapted the supplied motion patterns to React and plain CSS. The homepage carous
 ### Form and dropdown polish
 
 Unified dropdowns, date and time inputs, and expandable sections across the app. Browsers with customizable select menus use LiftStreak's colors inside the menu. Other browsers use their system menu. The Plan check-in now gives reminder settings, weekday buttons and missed-workout actions room to fit on smaller screens.
+
+### Experience Batch A
+
+The first-visit homepage gives equal space to building a training plan and logging a custom workout, with direct links to meal setup, food logging and the exercise library. Returning users see Today with a start, resume, results or rest-day action and shortcuts for logging and progress.
+
+Training setup previews the generated week and hands off to Plan, which offers separate nutrition setup. Training and nutrition drafts are saved in the current tab and cleared after submission. Nutrition setup can save without training preferences, with a separate goal for its estimates. Existing profiles continue to use their training goal as the fallback until an explicit nutrition goal is set.
+
+Apply `20261201010000_independent_nutrition_setup` before deploying. The migration makes training answers optional for a nutrition-only profile and adds its nutrition goal. Chrome covered the guest flow at 320, 390, 768 and 1440 pixels. A disposable PostgreSQL database verified creating nutrition first, generating a workout plan later and preserving each flow's preferences.

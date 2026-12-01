@@ -6,13 +6,11 @@ import { useAccountData } from '../lib/accountData.jsx'
 import { fetchExercises } from '../lib/library.js'
 import { trackingLabels, setText } from '../lib/exerciseTracking.js'
 import { dateKey } from '../lib/storage.js'
+import { customDraftKey, readCustomDraft } from '../lib/customWorkoutData.js'
+import { hasTrainingProfile } from '../lib/workoutPlan.js'
 
 const uuid = () => crypto.randomUUID()
 const blank = () => ({ name:'', exercises:[], sessionId:null })
-function readDraft(key) {
-  try { return JSON.parse(sessionStorage.getItem(key)) || blank() }
-  catch { return blank() }
-}
 function makeRow(kind,payload) { return { id:uuid(), kind, date:dateKey(), payload } }
 
 export default function CustomWorkout() {
@@ -25,10 +23,10 @@ export default function CustomWorkout() {
 }
 
 function Builder({ owner, data, profile, favourites }) {
-  const key = 'gf-routine-draft-' + owner
+  const key = customDraftKey(owner)
   const [params]=useSearchParams()
   const [draft,setDraft] = useState(() => {
-    const saved=readDraft(key), date=params.get('date')
+    const saved=readCustomDraft(owner) ?? blank(), date=params.get('date')
     return !saved.sessionId && date && date<=dateKey() && dateKey(new Date(date+'T12:00:00'))===date ? {...saved,date} : saved
   })
   const [routines,setRoutines] = useState([])
@@ -37,7 +35,7 @@ function Builder({ owner, data, profile, favourites }) {
   const chosenDate=draft.date || dateKey()
   useEffect(()=>{
     let active=true
-    if(profile) data.getPlan(profile,favourites).then(plan=>{
+    if(hasTrainingProfile(profile)) data.getPlan(profile,favourites).then(plan=>{
       const day=(new Date(chosenDate+'T12:00:00').getDay()+6)%7
       if(active)setScheduled(Boolean(plan?.days[day]?.exercises.length))
     }).catch(()=>{if(active)setScheduled(false)})

@@ -115,10 +115,11 @@ model Profile {
   adaptiveMaintenance Int? @map("adaptive_maintenance")
   id              String           @id @default(cuid())
   userId          String           @unique
-  goal            String
-  experience      String
-  days            String
-  equipment       String
+  goal            String?
+  nutritionGoal   String?
+  experience      String?
+  days            String?
+  equipment       String?
   unit            String
   bodyweightKg    Float
   injuries        String

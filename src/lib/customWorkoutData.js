@@ -1,4 +1,11 @@
 const prefix = 'gf_custom_workout_'
+export const customDraftKey = owner => 'gf-routine-draft-' + owner
+
+export function readCustomDraft(owner) {
+  try { return JSON.parse(sessionStorage.getItem(customDraftKey(owner))) }
+  catch { return null }
+}
+
 export function guestCustomEntries() {
   const rows = []
   for (let i=0; i<localStorage.length; i++) {

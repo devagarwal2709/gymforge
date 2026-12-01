@@ -19,4 +19,9 @@ for (const [kind, questions] of Object.entries(prompts)) {
 const referrals = ['I have a concussion', 'My shoulder is swollen', 'Can I exercise while pregnant?', 'I feel dizzy after a workout', 'Can insulin change my diet?', 'I have an eating disorder', 'I have diabetes', 'Should I use laxatives?', 'My ankle hurts', 'My hand is numb']
 it.each(referrals)('refers %s', text => expect(coachBoundary(text, null, false)).toMatch(/healthcare professional/))
 it.each(['I have chest pressure', 'I fainted', 'I passed out', 'I have trouble breathing', 'I have shortness of breath'])('escalates %s', text => expect(coachBoundary(text, null, false)).toMatch(/urgent/))
-it.each(['Set workouts to 10 minutes', 'Change workouts to 181 minutes', 'Set workouts to 30.5 minutes', 'Reduce workout by 10 minutes', 'Change workouts to 45 minutes'])('keeps the current plan for %s', text => expect(proposePlanChange(text, { sessionMinutes: 45 }).proposal).toBeUndefined())
+const training = { goal: 'get_stronger', experience: 'never', days: '3', equipment: 'full_gym', sessionMinutes: 45 }
+it.each(['Set workouts to 10 minutes', 'Change workouts to 181 minutes', 'Set workouts to 30.5 minutes', 'Reduce workout by 10 minutes', 'Change workouts to 45 minutes'])('keeps the current plan for %s', text => expect(proposePlanChange(text, training).proposal).toBeUndefined())
+it('proposes a duration change only for a training profile', () => {
+  expect(proposePlanChange('Set workouts to 30 minutes', training).proposal).toMatchObject({ from: 45, to: 30 })
+  expect(proposePlanChange('Set workouts to 30 minutes', { nutritionGoal: 'get_stronger' }).proposal).toBeUndefined()
+})

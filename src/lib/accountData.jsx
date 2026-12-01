@@ -10,9 +10,9 @@ import { guestBehaviour, guestWeekPlan, rememberSchedule } from './guestBehaviou
 import { guestBody } from './bodyData.js'
 import { guestMeals, accountMeals } from './mealData.js'
 import { api } from './api.js'
-import { NUTRITION_FIELDS, nutritionTargets } from './nutrition.js'
+import { keepAdaptiveMaintenance, NUTRITION_FIELDS, nutritionTargets } from './nutrition.js'
 import { fetchExercises } from './library.js'
-import { generatePlan, legacyWorkout, planInputs, scheduledWorkout } from './workoutPlan.js'
+import { generatePlan, hasTrainingProfile, legacyWorkout, planInputs, scheduledWorkout } from './workoutPlan.js'
 import { adjustWorkout } from './workoutAdjustments.js'
 import { progressWindow, workoutProgress } from './workoutProgress.js'
 import {
@@ -89,8 +89,8 @@ function profileView(profile) {
     ...nutritionFields(profile), adaptiveMaintenance: profile.adaptiveMaintenance,
     goal, experience, days, equipment, unit, bodyweightKg, injuries,
     bodyweight: unit === 'lbs' ? Number((bodyweightKg * 2.205).toFixed(2)) : bodyweightKg,
-    split: SPLITS[days].name,
-    planStartDate: profile.planStartDate ?? profile.createdAt?.slice(0, 10),
+    split: SPLITS[days]?.name,
+    planStartDate: hasTrainingProfile(profile) ? profile.planStartDate ?? profile.createdAt?.slice(0, 10) : null,
     nutrition: profile.nutritionTarget ?? null,
   }
 }
@@ -101,7 +101,7 @@ function nutritionFields(profile) {
 
 function profileInput(profile) {
   const { goal, experience, days, equipment, unit, bodyweight, bodyweightKg, injuries } = profile
-  const kg = bodyweightKg ?? (unit === 'lbs' ? bodyweight / 2.205 : bodyweight)
+  const kg = bodyweightKg ?? (bodyweight == null ? undefined : unit === 'lbs' ? bodyweight / 2.205 : bodyweight)
   return { ...nutritionFields(profile), goal, experience, days, equipment, unit, bodyweightKg: kg, injuries }
 }
 
@@ -111,7 +111,7 @@ function listFavourites(favourites, query) {
     : Promise.resolve({ items: [], total: 0 })
 }
 
-const clearedNutritionAnswers = {nutritionMode:'later',activity:null,dietType:null,cuisine:null,mealsPerDay:null,bodyFatPercent:null}
+const clearedNutritionAnswers = {nutritionMode:'later',nutritionGoal:null,activity:null,dietType:null,cuisine:null,mealsPerDay:null,bodyFatPercent:null}
 
 const guestData = {
   async makeupHistory(from,to){return read('gf_makeup',[]).filter(d=>d.source>=from && d.source<=to)},
@@ -150,7 +150,7 @@ const guestData = {
     return plan
   },
   async getPlan(profile, favourites) {
-    const plan = profile ? generatePlan(planInputs(profile, favourites)) : null
+    const plan = hasTrainingProfile(profile) ? generatePlan(planInputs(profile, favourites)) : null
     rememberSchedule(plan)
     return plan && guestWeekPlan({...plan,version:JSON.stringify(planInputs(profile,favourites))},profile)
   },
@@ -196,9 +196,13 @@ const guestData = {
     return workoutProgress(slugs, sessions.filter(session => session.date >= progressWindow(date)), records, date, profile?.planStartDate)
   },
   async sessionRange(from, to) { return getBrowserWorkoutSessions().filter(s => s.date >= from && s.date <= to) },
-  async history() { return combineDays(getBrowserHistory(),customSessions(guestCustomEntries())) },
+  async history(date) {
+    return combineDays(getBrowserHistory(), customSessions(guestCustomEntries())).filter(session => !date || session.date === date)
+  },
   async saveProfile(profile) {
-    const updated = { ...profile, adaptiveMaintenance: null }
+    const previous = getProfile()
+    const updated = { injuries: '', ...previous, ...profile }
+    updated.adaptiveMaintenance = keepAdaptiveMaintenance(previous, updated)
     const saved = { ...updated, nutrition: nutritionTargets(updated) }
     write('gf_profile', saved)
     return saved
@@ -277,8 +281,9 @@ const serverData = {
     return (await api('GET', '/sessions/progress?' + params)).progress
   },
   async sessionRange(from, to) { return (await api('GET', `/sessions?from=${from}&to=${to}`)).sessions },
-  async history() {
-    const { sessions } = await api('GET', '/sessions?summary=1')
+  async history(date) {
+    const params = new URLSearchParams({ summary: '1', ...(date ? { from: date, to: date } : {}) })
+    const { sessions } = await api('GET', '/sessions?' + params)
     return sessions
   },
   async saveProfile(profile) {
@@ -340,7 +345,8 @@ function AccountData({ children, loading, user }) {
       if (me.canImport) {
         try { pendingImport = getBrowserImport() } catch { setNotice('Browser data could not be read for import.') }
       }
-      sessionStorage.setItem('gf-offline-workout-profile', JSON.stringify({ owner: me.user.id, unit: me.profile?.unit, days: me.profile?.days, planStartDate: me.profile?.planStartDate }))
+      const { unit, days, experience, goal, equipment, planStartDate } = me.profile ?? {}
+      sessionStorage.setItem('gf-offline-workout-profile', JSON.stringify({ owner: me.user.id, unit, days, experience, goal, equipment, planStartDate }))
       setSnapshot({
         profile: profileView(me.profile),
         favourites: favourites.slugs,
