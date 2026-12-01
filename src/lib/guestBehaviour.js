@@ -1,4 +1,4 @@
-import { checkin,selectedChoice,reminderClock } from './trainingCheckin.js'
+import { checkin,selectedChoice,reminderClock,scheduledReminderMinute,snoozeCarriesTo } from './trainingCheckin.js'
 import { applyWeekChoices,decisionKey,upcomingDecision } from './makeup.js'
 import { guestCustomEntries } from './customWorkoutData.js'
 import { customSessions } from './customSessions.js'
@@ -23,6 +23,18 @@ export function rememberSchedule(plan) {
 }
 
 export const guestBehaviour = {
+  async weeklyGoal(today) {
+    const from = mondayOf(today)
+    const scheduledDates = getBrowserWorkoutSessions().filter(session => session.sets.some(set => set.done)).map(session => session.date)
+    const customDates = guestCustomEntries().filter(row => row.kind === 'set').map(row => row.date)
+    const history = [...new Set([...scheduledDates, ...customDates])].filter(date => date <= today).sort()
+    return { goal: read('gf_weekly_goal', 0), dates: history.filter(date => date >= from), firstWorkout: history[0] ?? null }
+  },
+  async saveWeeklyGoal(goal) {
+    if (!Number.isInteger(goal) || goal < 0 || goal > 7) throw new Error('Choose a goal of zero to seven training days.')
+    localStorage.setItem('gf_weekly_goal', JSON.stringify(goal))
+    return { goal }
+  },
   async coaching(today, zone, plan) {
     const profile = getProfile()
     const custom=customSessions(guestCustomEntries())
@@ -42,8 +54,19 @@ export const guestBehaviour = {
     const enabled=read('gf_reminders',false)
     const settings=read('gf_reminder_settings') ?? {zone,weekdays,minute:usualMinute(recent.map(s=>read(sessionKey(s.date))?.startedAt),zone)}
     const clock=reminderClock(settings.zone)
-    const notification=enabled && settings.weekdays.includes(clock.weekday) && ![...sessions,...custom].some(s=>s.date===clock.date && (s.sets?.length && s.sets.some(set=>set.done) || s.skipped))
-      ? {date:clock.date,minute:settings.minute,dismissed:read('gf_reminder_dismissed')===clock.date}:null
+    const snooze = read('gf_reminder_snooze')
+    const dismissed = read('gf_reminder_dismissed')
+    const loggedOn = date => [...sessions,...custom].some(s => s.date === date && (s.sets?.some(set => set.done) || s.skipped))
+    let notification = null
+    if (enabled && (!settings.pausedUntil || settings.pausedUntil <= clock.date) && !loggedOn(clock.date)) {
+      const carry = snooze?.date === shiftDate(clock.date, -1) && !loggedOn(snooze.date) &&
+        snoozeCarriesTo({ date: snooze.date, dismissed: dismissed === snooze.date, snoozedUntil: snooze.until }, settings.zone, clock.date)
+      if (carry) notification = { date: snooze.date, minute: snooze.minute, dismissed: false, snoozedUntil: snooze.until }
+      else if (settings.weekdays.includes(clock.weekday)) {
+        notification = { date: clock.date, minute: scheduledReminderMinute(settings, clock.weekday), dismissed: dismissed === clock.date,
+          snoozedUntil: snooze?.date === clock.date ? snooze.until : null }
+      }
+    }
     return {...review,plateau:stalledLift(recent),enabled,minute:settings.minute,settings,notification}
   },
   async coachAction(today, zone, plan, action, date, details={}) {
@@ -80,9 +103,21 @@ export const guestBehaviour = {
           const prescription = recoveryWorkout(scheduledWorkout(plan,today))
           localStorage.setItem(sessionKey(today), JSON.stringify({ prescription, startedAt: new Date().toISOString(), entries: {}, adjustmentVersion: 0 }))
         }
-      } else if (action === 'dismiss') localStorage.setItem('gf_reminder_dismissed', JSON.stringify(reminderClock(review.settings.zone).date))
+      } else if (action === 'dismiss') localStorage.setItem('gf_reminder_dismissed', JSON.stringify(review.notification?.date ?? reminderClock(review.settings.zone).date))
+      else if (action === 'snooze') {
+        const notification = review.notification
+        if (notification && !notification.dismissed && !(Date.parse(notification.snoozedUntil) > Date.now())) {
+          localStorage.setItem('gf_reminder_snooze', JSON.stringify({
+            date: notification.date, minute: notification.minute, until: new Date(Date.now() + 30 * 60_000).toISOString(),
+          }))
+        }
+      } else if (action === 'pauseReminders' || action === 'resumeReminders') {
+        if (!review.enabled) return review
+        const pausedUntil = action === 'pauseReminders' ? shiftDate(reminderClock(review.settings.zone).date, 7) : null
+        localStorage.setItem('gf_reminder_settings', JSON.stringify({ ...review.settings, pausedUntil }))
+      }
       else if(action==='enable' && details.settings){
-        localStorage.setItem('gf_reminder_settings',JSON.stringify(details.settings));localStorage.setItem('gf_reminders','true')
+        localStorage.setItem('gf_reminder_settings',JSON.stringify({ ...review.settings, ...details.settings }));localStorage.setItem('gf_reminders','true')
       }else localStorage.setItem('gf_reminders', JSON.stringify(action === 'enable'))
       return guestBehaviour.coaching(today, zone, plan)
     }

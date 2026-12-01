@@ -1095,3 +1095,34 @@ body:has(.timer-bar.visible) { padding-bottom:132px; }
   .routine-choice > :is(.btn-row, button) { justify-self:start; justify-content:start; }
   .history-pager > strong { order:-1; flex-basis:100%; text-align:center; }
 }
+
+/* Batches D and E: meal shortcuts, reminders, coaching and sharing */
+.meal-quick, .diet-swap { padding:10px 12px; border:1px solid var(--border); border-radius:var(--field-radius); }
+.meal-quick-list, .meal-mode, .coach-context-links, .training-notice {
+  display:flex; gap:8px 12px; flex-wrap:wrap; align-items:center;
+}
+.meal-quick-list, .meal-pantry { padding-block:8px; }
+.meal-mode button[aria-pressed="true"] { border-color:var(--amber); background:var(--amber-dim); color:var(--amber); }
+.meal-servings { max-width:14rem; }
+.meal-pantry { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:6px; }
+label.meal-check { display:flex; align-items:center; gap:10px; padding-block:6px; min-height:36px; cursor:pointer; }
+.meal-check input { width:1rem; min-width:1rem; height:1rem; }
+.diet-week .shopping-checklist { list-style:none; padding-inline-start:0; }
+.shopping-checklist label:has(:checked) { color:var(--text-2); text-decoration:line-through; }
+.weekly-goal { display:grid; gap:12px; grid-template-columns:minmax(0,1fr) minmax(0,180px); }
+.weekly-goal progress { width:min(100%,240px); accent-color:var(--amber); }
+.progress-milestone { color:var(--amber); }
+.share-preview, .settings-grid .card > label { display:grid; gap:6px; margin-block:10px; }
+.share-preview textarea { resize:vertical; border:1px solid var(--field-border); border-radius:var(--field-radius); background:var(--field-bg); color:var(--text); padding:10px; font:inherit; }
+.training-notice { justify-content:center; }
+.settings-reminders { scroll-margin-top:96px; }
+.settings-reminders .reminder-editor > button { margin-top:10px; }
+.settings-reminders .weekday-buttons button { padding-inline:8px; }
+.reminder-editor details > p { margin-top:8px; }
+.coach-context-links { margin-block:6px 10px; }
+.coach-context-link { white-space:normal; text-decoration:underline; text-underline-offset:3px; }
+.coach-context-preview { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; color:var(--text-2); font-size:.85rem; }
+@media (max-width:520px) {
+  .weekly-goal { grid-template-columns:minmax(0,1fr); }
+  .settings-grid .settings-reminders { grid-column:1 / -1; }
+}

@@ -16,10 +16,11 @@ import { useAuth } from '../lib/AuthProvider.jsx'
 import { useRestTimer } from '../lib/useRestTimer.js'
 import { adjustWorkout } from '../lib/workoutAdjustments.js'
 import { PlateCalculator, RecapHistoryLink, RestBar, WorkoutRecap } from '../components/WorkoutTools.jsx'
+import CoachLink from '../components/CoachLink.jsx'
 
 const loadFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
 
-function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, saving, progress }) {
+function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, saving, progress, date }) {
   const all = data.sets.every(s => s.done), any = data.sets.some(s => s.done)
   const records = progress ? personalRecords(data.sets, progress.previous) : []
   const target = progress?.suggestion
@@ -36,6 +37,10 @@ function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, saving, progr
       {target && <div className="workout-suggestion">
         <strong>{target.kind === 'deload' ? 'Lighter session' : 'Suggested weight'} · {loadFormat.format(target.weightKg)} kg</strong>
         <p className="muted small">{target.reason}</p>
+      </div>}
+      {!ex.timed && date && <div className="coach-context-links">
+        <CoachLink kind="why" date={date} slug={ex.id}>Why this exercise?</CoachLink>
+        <CoachLink kind="next" date={date} slug={ex.id}>What should I lift next?</CoachLink>
       </div>}
       <div className="sets-row">
         {data.sets.map((s, i) => {
@@ -406,7 +411,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
           const canSwapToday = kept < ex.sets && (!kept || exercises.length < 8)
           return <div key={ex.id} className="contents">
             {i > 0 && <div className="rest-row"><span>Rest</span><i /><span>{main[i - 1].restSeconds}s</span></div>}
-            <Card ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} onEdit={editSet} saving={saving}
+            <Card ex={ex} data={entries[ex.id]} date={date} active={firstUndone === ex.id} onTap={tap} onEdit={editSet} saving={saving}
               progress={prescription.recovery ? null : progress?.[ex.id]} onRepeat={prescription.recovery ? null : logWorkingSet}
               onSwap={options.length && (canSwapToday || !historical) ? () => openAdjustment({ type: 'swap', from: ex.id, options,
                 kept, scope: canSwapToday ? 'today' : 'future', canSwapToday }) : null} />

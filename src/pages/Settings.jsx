@@ -1,42 +1,123 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
-import { dateKey } from '../lib/storage.js'
 import { weekStart } from '../lib/dietPlan.js'
+import { hasTrainingProfile } from '../lib/workoutPlan.js'
+import { useLocalDate } from '../lib/useLocalDate.js'
+import Modal from '../components/Modal.jsx'
+import ReminderEditor from '../components/ReminderEditor.jsx'
+
+function ReminderPreferences({ today }) {
+  const { ready, profile, favourites, data } = useAccountData()
+  const [params] = useSearchParams()
+  const jumpToReminders = params.has('reminders')
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const [state, setState] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    if (!ready) return
+    let active = true
+    const load = async () => {
+      try {
+        const plan = hasTrainingProfile(profile) ? await data.getPlan(profile, favourites) : null
+        const review = await data.coaching(today, zone, plan)
+        if (active) setState({ review, plan })
+      } catch (err) { if (active) setError(err.message) }
+    }
+    load()
+    return () => { active = false }
+  }, [data, ready, profile, favourites, today, zone, retry])
+  const loaded = Boolean(state)
+  useEffect(() => {
+    if (loaded && jumpToReminders) document.getElementById('settings-reminders')?.scrollIntoView({ block: 'start' })
+  }, [loaded, jumpToReminders])
+  async function act(action, date, details) {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const review = await data.coachAction(today, zone, state.plan, action, date, details)
+      setState(current => ({ ...current, review }))
+      setNotice('Reminder preferences saved.')
+    } catch (err) { setError(err.message) }
+    finally { setBusy(false) }
+  }
+  return <section className="card settings-reminders" id="settings-reminders">
+    <h2>Time zone and reminders</h2>
+    {state && <ReminderEditor review={state.review} act={act} busy={busy} />}
+    {!state && !error && <p role="status">Loading reminder preferences…</p>}
+    {notice && <p role="status">{notice}</p>}
+    {error && <p className="error" role="alert">{error}{!state && <button className="amber-link" onClick={() => { setError(''); setRetry(n => n + 1) }}>Try again</button>}</p>}
+  </section>
+}
 
 export default function Settings() {
-  const {ready,profile,data,resetNutrition}=useAccountData()
+  const {ready,profile,data,resetNutrition,saveProfile}=useAccountData()
   const [message,setMessage]=useState('')
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
-  async function reset(question, action, success){
-    if(!window.confirm(question))return
+  const [confirm, setConfirm] = useState(null)
+  async function reset(){
+    if (!confirm) return
     setBusy(true);setError('');setMessage('')
-    try {await action();setMessage(success)}
+    try {await confirm.action();setMessage(confirm.success);setConfirm(null)}
     catch(err){setError(err.message)}finally{setBusy(false)}
   }
   const navigate=useNavigate()
-  const today=dateKey()
+  const [today] = useLocalDate()
+  async function changeUnits(unit) {
+    if (!profile || profile.unit === unit) return
+    setBusy(true)
+    setError('')
+    try {
+      const kg = profile.bodyweightKg
+      await saveProfile({ unit, bodyweightKg: kg, bodyweight: unit === 'lbs' ? Number((kg * 2.205).toFixed(2)) : kg })
+      setMessage('Units saved.')
+    } catch (err) { setError(err.message) }
+    finally { setBusy(false) }
+  }
   return <Layout><h1>Settings</h1><div className="settings-grid">
     <section className="card"><h2>Profile and preferences</h2>
       <div className="btn-row">
         <Link className="btn-primary" to="/onboarding">Training preferences</Link>
         <Link className="btn-ghost" to="/onboarding?setup=nutrition">Nutrition preferences</Link>
       </div>
-      {profile && <button className="btn-ghost" onClick={()=>{
-        if(window.confirm('Start your training questions again? Your current plan stays active until you save the replacement answers.'))
-          navigate('/onboarding?restart=training')
-      }}>Redo training answers</button>}</section>
+      {profile && <label>Bodyweight unit<select value={profile.unit} disabled={busy} onChange={event => changeUnits(event.target.value)}>
+        <option value="kg">Kilograms (kg)</option><option value="lbs">Pounds (lb)</option>
+      </select></label>}
+      {hasTrainingProfile(profile) && <button className="btn-ghost" onClick={() => setConfirm({
+        title: 'Redo training answers?',
+        text: 'You’ll open a fresh training form. Your existing plan stays active until you save the new answers.',
+        label: 'Redo training answers', action: () => navigate('/onboarding?restart=training'), success: '',
+      })}>Redo training answers</button>}</section>
     <section className="card stack"><h2>Nutrition</h2>
-      <button className="btn-ghost" disabled={!ready || busy} onClick={()=>reset('Clear the meal suggestions and swaps for the week of '+weekStart(today)+'? Logged food stays in your diary.',
-        ()=>data.resetMealPlan(today),'This week’s meal plan was cleared.')}>Reset this week’s meal plan</button>
-      <button className="btn-ghost" disabled={!profile || busy} onClick={()=>reset('Clear nutrition targets, meal preferences and activity answers? Your food diary, measurements, allergies and health restrictions stay saved.',
-        resetNutrition,
-        'Nutrition setup reset. Choose Nutrition preferences to start again.')}>Reset nutrition setup</button></section>
-    <section className="card"><h2>Reminders</h2><Link to="/plan?reminders=1">Edit training reminders</Link></section>
+      <button className="btn-ghost" disabled={!ready || busy} onClick={() => setConfirm({
+        title: 'Reset this week’s meal plan?',
+        text: 'Clear meal suggestions and swaps for the week of ' + weekStart(today) + '. Your food diary entries stay saved.',
+        label: 'Clear weekly meal plan', action: () => data.resetMealPlan(today), success: 'This week’s meal plan was cleared.',
+      })}>Reset this week’s meal plan</button>
+      <button className="btn-ghost" disabled={!profile || busy} onClick={() => setConfirm({
+        title: 'Reset nutrition setup?',
+        text: 'Clear nutrition targets, meal preferences and activity answers. Your food diary, measurements, allergies and health restrictions stay saved.',
+        label: 'Clear nutrition setup', action: resetNutrition, success: 'Nutrition setup reset. Choose Nutrition preferences to start again.',
+      })}>Reset nutrition setup</button></section>
+    <ReminderPreferences today={today} />
     <section className="card stack"><h2>Workouts and measurements</h2>
       <Link to="/history">Edit or reset a dated workout</Link><Link to="/body-progress">Edit or delete a dated body entry</Link></section>
-    {message && <p role="status">{message}</p>}{error && <p role="alert">{error}</p>}
-  </div></Layout>
+    {message && <p role="status">{message}</p>}{error && !confirm && <p role="alert">{error}</p>}
+  </div>
+  <Modal open={Boolean(confirm)} titleId="settings-confirm-title" onClose={busy ? undefined : () => { setConfirm(null); setError('') }}>
+    <h2 id="settings-confirm-title">{confirm?.title}</h2>
+    <p>{confirm?.text}</p>
+    {error && <p className="error" role="alert">{error}</p>}
+    <div className="btn-row">
+      <button type="button" className="btn-primary" disabled={busy} onClick={reset}>{busy ? 'Saving…' : confirm?.label}</button>
+      <button type="button" className="btn-ghost" disabled={busy} onClick={() => { setConfirm(null); setError('') }}>Cancel</button>
+    </div>
+  </Modal>
+  </Layout>
 }

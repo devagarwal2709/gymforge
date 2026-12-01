@@ -1,7 +1,7 @@
 import { accountWorkoutPlan } from './workout-plans.js'
 import { readCustomSessions } from './custom-sessions.js'
 import { isSessionComplete } from './account-data.js'
-import { checkin,reminderClock } from '../src/lib/trainingCheckin.js'
+import { checkin,reminderClock,scheduledReminderMinute,snoozeCarriesTo } from '../src/lib/trainingCheckin.js'
 import { mondayOf,trainingDays,usualMinute,stalledLift } from '../src/lib/behaviour.js'
 import { shiftDate } from '../src/lib/bodyProgress.js'
 
@@ -31,8 +31,18 @@ export async function trainingSnapshot(db, userId, today, zone) {
   const settings=reminder ?? events.find(e=>e.type==='reminder.last')?.payload ?? {minute,zone,weekdays}
   const clock=reminderClock(settings.zone)
   let notification=null
-  if(reminder && reminder.weekdays.includes(clock.weekday) && ![...sessions,...custom].some(s=>s.date===clock.date && (s.sets.length || s.skippedAt))){
-    notification=await db.notification.upsert({where:{userId_date:{userId,date:clock.date}},create:{userId,date:clock.date,minute},update:{minute},select:{date:true,minute:true,dismissed:true}})
+  const loggedOn = date => [...sessions,...custom].some(s => s.date === date && (s.sets.some(set => set.done) || s.skippedAt))
+  const fields = { date:true, minute:true, dismissed:true, snoozedUntil:true }
+  if (reminder && (!reminder.pausedUntil || reminder.pausedUntil <= clock.date) && !loggedOn(clock.date)) {
+    const previousDate = shiftDate(clock.date, -1)
+    const previous = await db.notification.findUnique({ where: { userId_date: { userId, date: previousDate } }, select: fields })
+    if (snoozeCarriesTo(previous, settings.zone, clock.date) && !loggedOn(previousDate)) notification = previous
+    else if (reminder.weekdays.includes(clock.weekday)) {
+      const dueMinute = scheduledReminderMinute(reminder, clock.weekday)
+      notification = await db.notification.upsert({ where: { userId_date: { userId, date: clock.date } },
+        create: { userId, date: clock.date, minute: dueMinute }, update: { minute: dueMinute }, select: fields })
+    }
   }
-  return {plan,result:{...review,plateau:stalledLift(recent),enabled:!!reminder,notification,minute,settings:{minute:settings.minute,zone:settings.zone,weekdays:settings.weekdays}}}
+  return {plan,result:{...review,plateau:stalledLift(recent),enabled:!!reminder,notification,minute,
+    settings:{minute:settings.minute,zone:settings.zone,weekdays:settings.weekdays,minutesByDay:settings.minutesByDay ?? {},pausedUntil:settings.pausedUntil ?? null}}}
 }

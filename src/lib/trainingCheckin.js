@@ -33,3 +33,23 @@ export function reminderClock(zone,now=new Date()){
   const [h,m]=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now).split(':').map(Number)
   return {date,weekday:dayIndex(date),minute:h*60+m}
 }
+
+export function scheduledReminderMinute(settings, weekday) {
+  return settings.minutesByDay?.[weekday] ?? settings.minute
+}
+
+export function snoozeCarriesTo(notification, zone, date) {
+  const snoozed = Date.parse(notification?.snoozedUntil)
+  return Boolean(notification && !notification.dismissed && Number.isFinite(snoozed) &&
+    notification.date < date && reminderClock(zone, new Date(snoozed)).date === date)
+}
+
+export function reminderDue(review, now = new Date()) {
+  const notification = review?.notification
+  if (!review?.enabled || !notification || notification.dismissed) return false
+  const clock = reminderClock(review.settings.zone, now)
+  const snoozed = Date.parse(notification.snoozedUntil)
+  if (Number.isFinite(snoozed) && snoozed > now.getTime()) return false
+  return (notification.date === clock.date && clock.minute >= notification.minute) ||
+    snoozeCarriesTo(notification, review.settings.zone, clock.date)
+}

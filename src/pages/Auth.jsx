@@ -46,7 +46,10 @@ export default function Auth({ mode }) {
     try {
       if (mode === 'login') {
         await login(email, password)
-        navigate(location.state?.next === '/coach' ? '/coach' : '/plan')
+        const coachSearch = location.state?.coachSearch
+        navigate(location.state?.next === '/coach' ? {
+          pathname: '/coach', search: typeof coachSearch === 'string' && coachSearch.startsWith('?') ? coachSearch : '',
+        } : '/plan')
       } else if (mode === 'register') {
         await register(email, password, consent)
         navigate('/onboarding')

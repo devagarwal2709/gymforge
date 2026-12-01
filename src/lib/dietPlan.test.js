@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { changeDayDiet, applyMealSwap, mealAlternatives, weeklyShoppingList, dietInputs, generateDiet, weekStart } from './dietPlan.js'
+import { changeDayDiet, applyMealSwap, filterMealAlternatives, mealAlternatives, weeklyShoppingList, dietInputs, generateDiet, weekStart } from './dietPlan.js'
 import foods from '../data/dietIngredients.json' with { type: 'json' }
 
 const profile = { age: 28, sex: 'female', heightCm: 165, bodyweightKg: 65, activity: 'moderate',
   nutritionSafety: 'standard', goal: 'build_muscle', mealsPerDay: 4, cuisine: 'Indian' }
 const week = '2026-11-23'
+it('narrows eligible swaps by active prep, budget staples and all pantry ingredients', () => {
+  const allowed = [
+    { name: 'Masoor dal rice', ingredients: { lentils: 100, rice: 100, spinach: 60 } },
+    { name: 'Jeera tofu rice', ingredients: { tofu: 100, rice: 100, spinach: 65 } },
+  ]
+  expect(filterMealAlternatives(allowed, { maxMinutes: 15 })).toEqual([])
+  expect(filterMealAlternatives(allowed, { maxMinutes: 20, lowerCost: true })).toEqual([allowed[0]])
+  expect(filterMealAlternatives(allowed, { pantry: ['rice', 'tofu', 'spinach'] })).toEqual([allowed[1]])
+})
 describe('weekly meal plans', () => {
   it.each(['veg','vegan','non_veg','eggetarian'])('validates all seven days and weighed ingredients for %s', dietType => {
     const inputs = dietInputs({ ...profile, dietType, allergies: 'nuts and mustard' })

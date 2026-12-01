@@ -100,7 +100,8 @@ export function workoutProgress(slugs, sessions, records, before, planStartDate,
     const last = lastSession?.sets.filter(set => set.exerciseSlug === slug && set.done && set.reps > 0)
       .sort((a, b) => b.setNumber - a.setNumber)[0]
     return [slug, { suggestion: suggestion(efforts[0], efforts[1], before, planStartDate), previous: previous[slug] ?? {},
-      lastSet: last ? { reps: last.reps, weight: last.weightKg, rpe: last.rpe ?? null } : null,
+      suggestionBasis: efforts[0] ? { date: efforts[0].date, weight: efforts[0].weight } : null,
+      lastSet: last ? { reps: last.reps, weight: last.weightKg, rpe: last.rpe ?? null, date: lastSession.date, setNumber: last.setNumber } : null,
       bests: bests.get(slug) ?? {} }]
   }))
 }

@@ -1,5 +1,6 @@
 import { api } from './api.js'
-import { mealTypes } from './meals.js'
+import { mealTypes, recentFoodPortions } from './meals.js'
+import { shiftDate } from './bodyProgress.js'
 
 const prefix = 'gf_diary_'
 const presetsKey = prefix + 'presets'
@@ -23,6 +24,13 @@ export function browserDiaryImport() {
 }
 
 export const guestMeals = {
+  async recentMealFoods(date) {
+    const items = []
+    for (let offset = 0; offset >= -14; offset--) {
+      for (const type of [...mealTypes].reverse()) items.push(...readList(slotKey(shiftDate(date, offset), type)).reverse())
+    }
+    return recentFoodPortions(items)
+  },
   async diary(date) {
     return { entries: mealTypes.flatMap(type => readList(slotKey(date, type)).map(e => ({ ...e, type, date }))), presets: readList(presetsKey) }
   },
@@ -34,6 +42,7 @@ export const guestMeals = {
 }
 
 export const accountMeals = {
+  async recentMealFoods(date) { return (await api('GET', '/meals/recent?date=' + date)).items },
   diary: date => api('GET', '/meals?date=' + date),
   addMealItems: (date, type, entries) => api('POST', '/meals/items', { date, type, entries }),
   removeMealItem: (date, type, id) => api('DELETE', '/meals/items/' + id + '?' + new URLSearchParams({ date, type })),

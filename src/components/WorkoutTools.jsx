@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Modal from './Modal.jsx'
+import ShareRecap from './ShareRecap.jsx'
 
 const platesKg = [25, 20, 15, 10, 5, 2.5, 1.25, 0.5, 0.25]
 
@@ -65,6 +66,7 @@ export function WorkoutRecap({ name, completed, total, exercises, partial, recor
     {!!records.length && <p><strong>Personal best:</strong> {records[0]}{records.length > 1 && ' and ' + (records.length - 1) + ' more'}</p>}
     {next && <p className="muted"><strong>Next session:</strong> {next}</p>}
     {children}
+    {completed > 0 && <ShareRecap name={name} completed={completed} exercises={exercises} records={records} />}
   </section>
 }
 

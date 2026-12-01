@@ -1,4 +1,13 @@
 export const mealTypes = ['Breakfast', 'Lunch', 'Dinner', 'Snack']
+export function recentFoodPortions(entries) {
+  const unique = new Map()
+  for (const { food, grams } of entries) {
+    const key = JSON.stringify([food.source, food.sourceId])
+    if (!unique.has(key)) unique.set(key, { food, grams })
+    if (unique.size === 8) break
+  }
+  return [...unique.values()]
+}
 export const macros = [
   { label: 'Calories', codes: ['1008', '2048', '2047'], unit: 'kcal' },
   { label: 'Protein', codes: ['1003'], unit: 'g' },

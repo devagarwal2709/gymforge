@@ -75,7 +75,10 @@ const importInput = z.discriminatedUnion('action', [
         changes:z.array(z.object({date:localDate,workout:importedWorkout,details:z.array(z.string().max(150)).max(12)})).max(7)
       })).max(2000).optional(),
       freezes: z.array(localDate), schedules: z.array(z.object({ date: localDate, weekdays: z.array(z.number().int().min(0).max(6)).max(7) })),
-      minute:z.number().int().min(0).max(1439).optional(),weekdays:z.array(z.number().int().min(0).max(6)).max(7).optional(),reminders: z.boolean(), zone: z.string().max(80).refine(zone => {
+      minute:z.number().int().min(0).max(1439).optional(),weekdays:z.array(z.number().int().min(0).max(6)).max(7).optional(),
+      minutesByDay: z.record(z.string().regex(/^[0-6]$/), z.number().int().min(0).max(1439)).optional(),
+      weeklyGoal: z.number().int().min(0).max(7).optional(),
+      pausedUntil: localDate.nullable().optional(),reminders: z.boolean(), zone: z.string().max(80).refine(zone => {
         try { new Intl.DateTimeFormat('en', { timeZone: zone }); return true } catch { return false }
       }),
     }).optional(),
@@ -140,12 +143,14 @@ async function saveProfile(tx, userId, update, current = null) {
 
 async function importData(tx, userId, data) {
   if (data.coaching) {
-    const { freezes, schedules, reminders, zone,minute,weekdays } = data.coaching
+    const { freezes, schedules, reminders, zone,minute,weekdays,minutesByDay,pausedUntil,weeklyGoal } = data.coaching
     await tx.behaviourEvent.createMany({ data: [
       ...freezes.map(date => ({ userId, type: 'freeze', key: mondayOf(date), payload: { date } })),
       ...schedules.map(payload => ({ userId, type: 'schedule', key: payload.date, payload })),
+      ...(weeklyGoal ? [{ userId, type: 'weekly-goal', key: 'days', payload: { days: weeklyGoal } }] : []),
     ], skipDuplicates: true })
-    if (reminders) await tx.reminderSettings.create({ data: { userId, zone, minute:minute ?? 1080, weekdays: weekdays ?? schedules.at(-1)?.weekdays ?? [] } })
+    if (reminders) await tx.reminderSettings.create({ data: { userId, zone, minute:minute ?? 1080,
+      weekdays: weekdays ?? schedules.at(-1)?.weekdays ?? [], minutesByDay, pausedUntil } })
   }
   if (data.metrics?.length) await tx.bodyMetric.createMany({ data: data.metrics.map(row => ({ ...row, userId })) })
   if (data.custom?.length) await tx.customWorkoutEntry.createMany({data:data.custom.map(row => ({...row,userId})),skipDuplicates:true})

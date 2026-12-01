@@ -1,8 +1,21 @@
 import {expect,it} from 'vitest'
 import {generatePlan,planInputs} from './workoutPlan.js'
 import {makeupOffer,applyWeekChoices,decisionKey,upcomingDecision} from './makeup.js'
-import {checkin,selectedChoice,reminderClock} from './trainingCheckin.js'
+import {checkin,selectedChoice,reminderClock,reminderDue,scheduledReminderMinute} from './trainingCheckin.js'
 const start='2026-11-30'
+it('uses a weekday override and delays a snoozed reminder', () => {
+  const settings = { zone: 'Asia/Kolkata', minute: 1200, minutesByDay: { 2: 480 } }
+  const now = new Date('2026-12-02T02:30:00Z')
+  const notification = { date: '2026-12-02', minute: scheduledReminderMinute(settings, 2), snoozedUntil: '2026-12-02T03:00:00Z' }
+  const review = { settings, notification, enabled: true }
+  expect(scheduledReminderMinute(settings, 1)).toBe(1200)
+  expect(reminderDue(review, now)).toBe(false)
+  expect(reminderDue(review, new Date(notification.snoozedUntil))).toBe(true)
+  expect(reminderDue(review, new Date('2026-12-03T03:00:00Z'))).toBe(false)
+  const overnight = { ...review, notification: { ...notification, snoozedUntil: '2026-12-02T19:00:00Z' } }
+  expect(reminderDue(overnight, new Date('2026-12-02T18:45:00Z'))).toBe(false)
+  expect(reminderDue(overnight, new Date('2026-12-02T19:00:00Z'))).toBe(true)
+})
 const inputs=(days,today,extra={})=>{
   const profile={days,age:25,nutritionSafety:'standard',experience:'over_6mo',goal:'build_muscle',equipment:'full_gym',sessionMinutes:45,planStartDate:start}
   const plan={...generatePlan(planInputs(profile)),version:'one'}

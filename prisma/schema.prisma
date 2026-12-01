@@ -360,6 +360,7 @@ model MealLogItem {
   id String
   grams Float
   food Json
+  createdAt DateTime @default(now()) @map("created_at")
   log MealLog @relation(fields: [logId], references: [id], onDelete: Cascade)
   @@id([logId, id])
   @@map("meal_log_items")
@@ -426,6 +427,8 @@ model ReminderSettings {
   zone String
   minute Int
   weekdays Int[]
+  minutesByDay Json @default("{}") @map("minutes_by_day")
+  pausedUntil String? @map("paused_until")
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@map("reminder_settings")
 }
@@ -435,6 +438,7 @@ model Notification {
   date String
   minute Int
   dismissed Boolean @default(false)
+  snoozedUntil DateTime? @map("snoozed_until")
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([userId,date])
   @@map("notifications")

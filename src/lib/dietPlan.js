@@ -2,25 +2,41 @@ import ingredients from '../data/dietIngredients.json' with { type: 'json' }
 import { nutritionTargets } from './nutrition.js'
 
 // The first two ingredients have adjustable portions. The rest are fixed grams.
+// Prep estimates assume cooked grains and legumes are available.
 const recipes = [
-  ['Jeera tofu rice', 'indian', 'tofu', 'rice', { spinach: 65, oil: 5, cumin: 1 }],
-  ['Moong millet khichdi', 'indian', 'moong', 'millet', { carrot: 60, oil: 4, cumin: 1 }],
-  ['Rajma chawal', 'indian', 'rajma', 'rice', { carrot: 50, oil: 4, cumin: 1 }],
-  ['Chana and aloo', 'indian', 'chana', 'potato', { spinach: 60, oil: 5, cumin: 1 }],
-  ['Masoor dal rice', 'indian', 'lentils', 'rice', { spinach: 60, cumin: 1 }],
-  ['Tofu matar pulao', 'indian', 'tofu', 'brownRice', { peas: 65, cumin: 1 }],
-  ['Dahi rice with dal', 'indian', 'yogurt', 'rice', { lentils: 80, cumin: 1 }],
-  ['Egg and potato jeera bowl', 'indian', 'egg', 'potato', { spinach: 60, yogurt: 70, cumin: 1 }],
-  ['Chicken pulao', 'indian', 'chicken', 'rice', { peas: 60, oil: 5, cumin: 1 }],
-  ['Fish and jeera rice', 'indian', 'fish', 'brownRice', { carrot: 60, oil: 5, cumin: 1 }],
-  ['Chicken and gobi rice', 'indian', 'chicken', 'brownRice', { gobi: 75, cumin: 1 }],
-  ['Tofu and millet bowl', 'mixed', 'tofu', 'millet', { carrot: 75 }],
-  ['Spinach lentil bowl', 'mixed', 'lentils', 'brownRice', { spinach: 75 }],
-  ['Greek yogurt with banana and almonds', 'mixed', 'yogurt', 'banana', { almonds: 15 }],
-  ['Roast chicken and potatoes', 'mixed', 'chicken', 'potato', { carrot: 80 }],
-  ['Tilapia and millet', 'mixed', 'fish', 'millet', { spinach: 70 }],
-  ['Egg and brown rice bowl', 'mixed', 'egg', 'brownRice', { tofu: 80, spinach: 50 }],
+  ['Jeera tofu rice', 'indian', 'tofu', 'rice', { spinach: 65, oil: 5, cumin: 1 }, 20],
+  ['Moong millet khichdi', 'indian', 'moong', 'millet', { carrot: 60, oil: 4, cumin: 1 }, 25],
+  ['Rajma chawal', 'indian', 'rajma', 'rice', { carrot: 50, oil: 4, cumin: 1 }, 20],
+  ['Chana and aloo', 'indian', 'chana', 'potato', { spinach: 60, oil: 5, cumin: 1 }, 25],
+  ['Masoor dal rice', 'indian', 'lentils', 'rice', { spinach: 60, cumin: 1 }, 20],
+  ['Tofu matar pulao', 'indian', 'tofu', 'brownRice', { peas: 65, cumin: 1 }, 25],
+  ['Dahi rice with dal', 'indian', 'yogurt', 'rice', { lentils: 80, cumin: 1 }, 10],
+  ['Egg and potato jeera bowl', 'indian', 'egg', 'potato', { spinach: 60, yogurt: 70, cumin: 1 }, 20],
+  ['Chicken pulao', 'indian', 'chicken', 'rice', { peas: 60, oil: 5, cumin: 1 }, 35],
+  ['Fish and jeera rice', 'indian', 'fish', 'brownRice', { carrot: 60, oil: 5, cumin: 1 }, 25],
+  ['Chicken and gobi rice', 'indian', 'chicken', 'brownRice', { gobi: 75, cumin: 1 }, 30],
+  ['Tofu and millet bowl', 'mixed', 'tofu', 'millet', { carrot: 75 }, 20],
+  ['Spinach lentil bowl', 'mixed', 'lentils', 'brownRice', { spinach: 75 }, 15],
+  ['Greek yogurt with banana and almonds', 'mixed', 'yogurt', 'banana', { almonds: 15 }, 5],
+  ['Roast chicken and potatoes', 'mixed', 'chicken', 'potato', { carrot: 80 }, 45],
+  ['Tilapia and millet', 'mixed', 'fish', 'millet', { spinach: 70 }, 25],
+  ['Egg and brown rice bowl', 'mixed', 'egg', 'brownRice', { tofu: 80, spinach: 50 }, 20],
 ]
+
+const lowerCostMains = new Set(['moong', 'rajma', 'chana', 'lentils', 'egg'])
+
+export function mealPrep(name) {
+  const recipe = recipes.find(item => item[0] === name)
+  return recipe ? { minutes: recipe[5], lowerCost: lowerCostMains.has(recipe[2]) } : null
+}
+
+export function filterMealAlternatives(options, { maxMinutes, lowerCost, pantry }) {
+  return options.filter(meal => {
+    const info = mealPrep(meal.name)
+    return (!maxMinutes || info?.minutes <= maxMinutes) && (!lowerCost || info?.lowerCost) &&
+      (!pantry || Object.keys(meal.ingredients).every(id => pantry.includes(id)))
+  })
+}
 
 const aliases = {
   dairy: 'milk', lactose: 'milk', paneer: 'milk', ghee: 'milk', curd: 'milk', yogurt: 'milk',

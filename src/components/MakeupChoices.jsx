@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { makeupPolicy } from '../lib/makeupPolicy.js'
 import { decisionKey } from '../lib/makeup.js'
+import CoachLink from './CoachLink.jsx'
 const labels={move:'Move to a rest day',spread:'Spread the sets',easy:'Take an easy return session',skip:'Skip this workout'}
 
 export default function MakeupChoices({review,busy,act}){
@@ -24,6 +25,7 @@ export default function MakeupChoices({review,busy,act}){
     </section>}
     {review.active.map(d=><div className="makeup-option" key={d.source}><strong>{d.source} · {labels[d.kind]}</strong>
       {d.changes.map(c=><p key={c.date}>{c.date} · {c.details.join(' · ')}</p>)}
+      <CoachLink kind="change" date={d.source}>Why did my plan change?</CoachLink>
       <button className="btn-ghost" disabled={busy || d.started} onClick={()=>act('undo',d.source)}>{d.started?'Workout already started':'Undo change'}</button></div>)}
   </>
 }

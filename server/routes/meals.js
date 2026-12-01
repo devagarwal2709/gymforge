@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { prisma } from '../db.js'
 import { requireAuth } from '../auth/middleware.js'
 import { localDate, writeAccount } from '../account-data.js'
-import { mealTypes } from '../../src/lib/meals.js'
+import { mealTypes, recentFoodPortions } from '../../src/lib/meals.js'
+import { shiftDate } from '../../src/lib/bodyProgress.js'
 
 const uuid = z.string().uuid()
 const name = z.string().trim().min(1).max(512)
@@ -39,6 +40,16 @@ export async function importDiary(tx, userId, diary) {
 const router = Router()
 const wrap = fn => (req, res, next) => fn(req, res).catch(next)
 router.use(requireAuth)
+router.get('/recent', wrap(async (req, res) => {
+  const date = localDate.parse(req.query.date)
+  const logs = await prisma.mealLog.findMany({
+    where: { userId: req.userId, date: { gte: shiftDate(date, -14), lte: date } },
+    orderBy: [{ date: 'desc' }, { id: 'desc' }],
+    select: { items: { take: 100, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], select: { food: true, grams: true, createdAt: true } } },
+  })
+  const items = logs.flatMap(log => log.items).sort((a, b) => b.createdAt - a.createdAt)
+  res.json({ items: recentFoodPortions(items) })
+}))
 router.get('/', wrap(async (req, res) => {
   const date = localDate.parse(req.query.date)
   const [logs, presets] = await Promise.all([

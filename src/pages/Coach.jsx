@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { api, authenticatedFetch } from '../lib/api.js'
@@ -16,6 +16,11 @@ const STARTERS = [
   ['Nutrition targets', 'What are my saved calorie and macro targets?'],
 ]
 const LIMIT = 600
+const contextualQuestions = {
+  why: 'Why is this exercise in my workout?',
+  next: 'What should I lift next for this exercise?',
+  change: 'Why did my plan change on this date?',
+}
 
 async function readReply(body, receive) {
   const reader = body.getReader()
@@ -40,6 +45,13 @@ async function readReply(body, receive) {
 
 export default function Coach() {
   const { user, loading } = useAuth()
+  const { search } = useLocation()
+  const [params] = useSearchParams()
+  const kind = params.get('context')
+  const date = params.get('date')
+  const slug = params.get('exercise')
+  const context = Object.hasOwn(contextualQuestions, kind) && /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') &&
+    (kind === 'change' || slug && slug.length <= 200) ? { kind, date, ...(slug ? { slug } : {}) } : null
   return (
     <Layout pageClass="coach-page">
       <header className="coach-heading">
@@ -48,17 +60,17 @@ export default function Coach() {
         <p className="muted">Ask about your plan, see what you’ve logged, or find an exercise.</p>
       </header>
       {loading ? <p role="status">Loading your account…</p> : user
-        ? <CoachChat key={user.id} />
+        ? <CoachChat key={user.id + search} preset={context} />
         : <div className="card coach-gate">
             <h2>Bring your training history</h2>
             <p>Log in to ask about your saved plan and workouts.</p>
-            <Link to="/login" state={{ next: '/coach' }} className="btn-primary">Log in to use Coach</Link>
+            <Link to="/login" state={{ next: '/coach', coachSearch: context ? search : '' }} className="btn-primary">Log in to use Coach</Link>
           </div>}
     </Layout>
   )
 }
 
-function CoachChat() {
+function CoachChat({ preset }) {
   const { reload } = useAccountData()
   const [deciding, setDeciding] = useState(false)
   async function decide(id, approve) {
@@ -79,7 +91,8 @@ function CoachChat() {
   const [chatId, setChatId] = useState(null)
   const [messages, setMessages] = useState([])
   const [matches, setMatches] = useState([])
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState(() => preset ? contextualQuestions[preset.kind] : '')
+  const [context, setContext] = useState(preset)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [loadingChat, setLoadingChat] = useState(false)
@@ -116,6 +129,7 @@ function CoachChat() {
     setMessages([])
     setMatches([])
     setDraft('')
+    setContext(null)
     setError('')
     input.current?.focus()
   }
@@ -131,6 +145,7 @@ function CoachChat() {
       setMessages(chat.messages)
       setMatches([])
       setDraft('')
+      setContext(null)
     } catch {
       if (request === opening.current) setError('Couldn’t open that chat.')
     } finally {
@@ -138,7 +153,7 @@ function CoachChat() {
     }
   }
 
-  async function send(text) {
+  async function send(text, selectedContext) {
     const question = text.trim()
     if (!question || question.length > LIMIT || controller.current || loadingChat) return
     const request = new AbortController()
@@ -150,10 +165,12 @@ function CoachChat() {
       const response = await authenticatedFetch('POST', '/coach/messages', {
         text: question, conversationId: chatId || undefined,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        ...(selectedContext ? { context: selectedContext } : {}),
       }, request.signal)
       await readReply(response.body, event => {
         if (event.type === 'started') {
           setDraft('')
+          setContext(null)
           setMatches([])
           setChatId(event.conversationId)
           setMessages(current => [...current, event.message])
@@ -225,7 +242,11 @@ function CoachChat() {
           </p>}
           <div ref={messagesEnd} />
         </div>
-        <form className="coach-compose" onSubmit={event => { event.preventDefault(); send(draft) }}>
+        <form className="coach-compose" onSubmit={event => { event.preventDefault(); send(draft, context) }}>
+          {context && <div className="coach-context-preview">
+            <span>{context.kind === 'change' ? 'Schedule change' : context.slug.replaceAll('_', ' ')} · {context.date}</span>
+            <button type="button" className="amber-link small" onClick={() => setContext(null)}>Clear context</button>
+          </div>}
           {error && <p className="error" role="alert">{error}</p>}
           <label className="mono-label" htmlFor="coach-question">Your question</label>
           <textarea ref={input} id="coach-question" rows={2} maxLength={LIMIT} value={draft}

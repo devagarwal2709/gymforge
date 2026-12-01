@@ -3,11 +3,11 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { prisma } from '../db.js'
 import { requireAuth } from '../auth/middleware.js'
-import { accountError, recordId, writeAccount } from '../account-data.js'
+import { accountError, exerciseSlug, localDate, recordId, writeAccount } from '../account-data.js'
 import { coachBoundary, recentWindow, reviewCoachReply } from '../coach/safety.js'
 import { coachConfig } from '../coach/provider.js'
 import { adherence, coachIntent, knowledge, nutritionAnswer, nutritionContext, proposePlanChange, searchFoods } from '../coach/tools.js'
-import { getProfile, getPlan, getRecentLogs, searchExercises, localCoachReply } from '../coach/context.js'
+import { getProfile, getPlan, getRecentLogs, searchExercises, localCoachReply, contextualCoachReply } from '../coach/context.js'
 
 const router = Router()
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next)
@@ -24,6 +24,10 @@ const replyLimit = z.object({
   text: z.string().trim().min(1).max(600),
   conversationId: recordId.optional(),
   timezone: timezoneField.optional(),
+  context: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('change'), date: localDate }),
+    z.object({ kind: z.enum(['why', 'next']), date: localDate, slug: exerciseSlug }),
+  ]).optional(),
 })
 const summary = { id: true, title: true, updatedAt: true }
 const messageFields = { id: true, role: true, text: true, proposal: true }
@@ -61,7 +65,7 @@ async function reserveReply(tx, cap, reserve, now) {
 }
 
 router.post('/messages', wrap(async (req, res) => {
-  const { text, conversationId, timezone } = replyLimit.parse(req.body)
+  const { text, conversationId, timezone, context: requestedContext } = replyLimit.parse(req.body)
   const userId = req.userId
   const provider = coachConfig()
   const now = new Date()
@@ -81,7 +85,7 @@ router.post('/messages', wrap(async (req, res) => {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 8,
     })
     const boundary = coachBoundary(text, profile, history.length > 0)
-    const useAI = !boundary && coachIntent(text) === 'training' && provider && await reserveReply(tx, provider.monthlyMicros, provider.reserveMicros, now)
+    const useAI = !boundary && !requestedContext && coachIntent(text) === 'training' && provider && await reserveReply(tx, provider.monthlyMicros, provider.reserveMicros, now)
     const message = await tx.coachMessage.create({
       data: { conversationId: conversation.id, role: 'user', text }, select: messageFields,
     })
@@ -103,7 +107,9 @@ router.post('/messages', wrap(async (req, res) => {
     if (!answer) {
       const intent = coachIntent(text)
       const today = recentWindow(now, timezone).lte
-      if (intent === 'proposal') {
+      if (requestedContext) {
+        answer = await contextualCoachReply(prisma, userId, requestedContext, today)
+      } else if (intent === 'proposal') {
         const result = proposePlanChange(text, turn.profile)
         answer = result.answer
         proposal = result.proposal

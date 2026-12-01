@@ -243,6 +243,8 @@ const serverData = {
   saveCustom: (row, owner) => api('POST', '/custom-workouts', row, owner),
   ...accountMeals,
   coaching: (today, zone) => api('GET', '/behaviour?' + new URLSearchParams({ today, zone })),
+  weeklyGoal: today => api('GET', '/behaviour/weekly-goal?' + new URLSearchParams({ today })),
+  saveWeeklyGoal: days => api('PUT', '/behaviour/weekly-goal', { days }),
   coachAction: (today, zone, _plan, action, date, details) => api('POST', '/behaviour', { today, zone, action, date, ...details }),
   progress: today => api('GET', '/body-progress?today=' + today),
   async measurements(from, to) {

@@ -81,8 +81,9 @@ export function getBrowserImport() {
   const diary = browserDiaryImport()
   const metrics = browserMetrics()
   const coaching = { freezes: read('gf_freezes', []), schedules: read('gf_training_schedules', []),
-    reminders: read('gf_reminders', false), zone: Intl.DateTimeFormat().resolvedOptions().timeZone,...read('gf_reminder_settings',{}),makeup:read('gf_makeup',[]) }
-  return profile || favourites.length || sessions.length || custom.length || diary || metrics.length || coaching.freezes.length || coaching.reminders
+    reminders: read('gf_reminders', false), zone: Intl.DateTimeFormat().resolvedOptions().timeZone,...read('gf_reminder_settings',{}),
+    makeup:read('gf_makeup',[]), weeklyGoal:read('gf_weekly_goal', 0) }
+  return profile || favourites.length || sessions.length || custom.length || diary || metrics.length || coaching.freezes.length || coaching.reminders || coaching.weeklyGoal
     ? { profile, favourites, sessions, custom, diary, metrics, coaching } : null
 }
 

@@ -6,8 +6,9 @@ import { api } from '../lib/api.js'
 import { useAccountData } from '../lib/accountData.jsx'
 import { useLocalDate } from '../lib/useLocalDate.js'
 import { catalogueFood, macros, mealTotals, mealTypes } from '../lib/meals.js'
+import { shiftDate } from '../lib/bodyProgress.js'
 
-function FoodPicker({ custom, add, busy }) {
+function FoodPicker({ custom, recent, add, busy }) {
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState(null)
   const [choice, setChoice] = useState(null)
@@ -27,15 +28,20 @@ function FoodPicker({ custom, add, busy }) {
     return () => { active = false; clearTimeout(timer) }
   }, [term, retry])
 
-  function pick(food, portions = []) {
+  function pick(food, portions = [], amount = 100) {
     setChoice({ food, portions })
     setPortion('0')
-    setQuantity('100')
+    setQuantity(String(amount))
   }
   const result = search?.term === term ? search : null
   const grams = Number(quantity) * (choice?.portions[Number(portion) - 1]?.grams ?? 1)
   return <div className="meal-fields">
     <label>Find a food<input type="search" maxLength="80" placeholder="Try rajma, rice or apple" value={query} onChange={e => { setQuery(e.target.value); setChoice(null) }} /></label>
+    {!choice && !term && recent.length > 0 && <details className="meal-quick"><summary>Recent foods and portions</summary>
+      <div className="meal-quick-list">{recent.map(({ food, grams }) =>
+        <button className="btn-ghost sm" type="button" key={JSON.stringify([food.source, food.sourceId])}
+          onClick={() => pick(food, [], grams)}>{food.name} · {+grams.toFixed(2)} g</button>)}</div>
+    </details>}
     {!choice && custom.filter(p => p.name.toLowerCase().includes(term.toLowerCase())).map(p =>
       <button className="btn-ghost" key={p.id} onClick={() => pick(p.items[0].food)}>{p.name} · My food</button>)}
     {!choice && term.length >= 2 && (!result ? <p role="status">Searching…</p> : result.error
@@ -76,7 +82,7 @@ function CustomFood({ save, busy }) {
     <button className="btn-ghost" disabled={busy}>Save custom food</button></form></details>
 }
 
-function Day({ date }) {
+function Day({ date, today }) {
   const { data } = useAccountData()
   const [diary, setDiary] = useState(null)
   const [error, setError] = useState('')
@@ -85,6 +91,9 @@ function Day({ date }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [previous, setPrevious] = useState([])
+  const [recent, setRecent] = useState([])
+  const [copies, setCopies] = useState({})
   const pending = useRef(null)
   const lock = useRef(false)
   useEffect(() => {
@@ -92,6 +101,18 @@ function Day({ date }) {
     data.diary(date).then(result => { if (active) setDiary(result) }).catch(err => { if (active) setError(err.message) })
     return () => { active = false }
   }, [data, date, retry])
+  useEffect(() => {
+    let active = true
+    data.diary(shiftDate(date, -1)).then(result => {
+      if (active) setPrevious(result.entries.filter(entry => entry.type === 'Breakfast'))
+    }).catch(() => {})
+    return () => { active = false }
+  }, [data, date])
+  useEffect(() => {
+    let active = true
+    data.recentMealFoods(date).then(items => { if (active) setRecent(items) }).catch(() => {})
+    return () => { active = false }
+  }, [data, date, diary])
   async function mutate(key, action, message) {
     if (lock.current) return false
     lock.current = true
@@ -111,8 +132,9 @@ function Day({ date }) {
     } catch (err) { setError(err.message); return false }
     finally { lock.current = false; setBusy(false) }
   }
-  const add = items => mutate(JSON.stringify(['add', type, items]), id =>
-    data.addMealItems(date, type, items.map((item, i) => ({ ...item, id: id(i) }))), 'Added to ' + type.toLowerCase() + '.')
+  const addTo = (items, destination, meal, message) => mutate(JSON.stringify(['add', destination, meal, items]), id =>
+    data.addMealItems(destination, meal, items.map(({ food, grams }, i) => ({ food, grams, id: id(i) }))), message)
+  const add = items => addTo(items, date, type, 'Added to ' + type.toLowerCase() + '.')
   const save = (kind, name, items) => mutate(JSON.stringify([kind, name, items]), id =>
     data.saveMealPreset({ id: id(0), kind, name, items }), kind === 'food' ? 'Custom food saved.' : 'Meal saved for reuse.')
   if (!diary) return error ? <p role="alert">{error} <button onClick={() => { setError(''); setRetry(n => n + 1) }}>Try again</button></p> : <p role="status">Loading meals…</p>
@@ -125,10 +147,17 @@ function Day({ date }) {
     <DailyNutrients entries={diary.entries} />
     <div className="card meal-fields"><label>Log to<select value={type} disabled={busy} onChange={e => setType(e.target.value)}>
       {mealTypes.map(m => <option key={m}>{m}</option>)}</select></label>
-      <FoodPicker custom={diary.presets.filter(p => p.kind === 'food')} add={add} busy={busy} />
+      {previous.length > 0 && previous.length <= 100 && <button type="button" className="btn-ghost" disabled={busy} onClick={() => {
+        if (diary.entries.some(item => item.type === 'Breakfast') && !window.confirm('Add the previous breakfast to the existing breakfast on this date?')) return
+        addTo(previous, date, 'Breakfast', 'Breakfast copied from ' + shiftDate(date, -1) + '.')
+      }}>{date === today ? 'Repeat yesterday’s breakfast' : 'Repeat previous day’s breakfast'}</button>}
+      {diary.presets.some(p => p.kind === 'meal') && <details className="meal-quick" open>
+        <summary>Saved meals</summary>
+        <div className="meal-quick-list">{diary.presets.filter(p => p.kind === 'meal').map(p =>
+          <button className="btn-ghost sm" type="button" key={p.id} disabled={busy} onClick={() => add(p.items)}>Log {p.name}</button>)}</div>
+      </details>}
+      <FoodPicker custom={diary.presets.filter(p => p.kind === 'food')} recent={recent} add={add} busy={busy} />
       <CustomFood save={save} busy={busy} />
-      {diary.presets.some(p => p.kind === 'meal') && <details><summary>Use a saved meal</summary>
-        {diary.presets.filter(p => p.kind === 'meal').map(p => <button className="btn-ghost" key={p.id} disabled={busy} onClick={() => add(p.items)}>Add {p.name}</button>)}</details>}
       {error && <p role="alert" className="error">{error}</p>}
       <p role="status">{notice}</p>
     </div>
@@ -137,6 +166,21 @@ function Day({ date }) {
       {diary.entries.filter(e => e.type === m).map(e => <div className="meal-line" key={e.id}><span>{e.food.name} · {+e.grams.toFixed(2)} g
           {e.food.source === 'Open Food Facts' && /^\d{8,14}$/.test(e.food.sourceId) && <> · <a href={'https://world.openfoodfacts.org/product/' + e.food.sourceId} target="_blank" rel="noreferrer">Open Food Facts</a></>}</span>
         <button className="amber-link" disabled={busy} aria-label={'Remove ' + e.food.name} onClick={() => mutate('remove' + e.id, () => data.removeMealItem(date, m, e.id), 'Food removed.')}>Remove</button></div>)}
+      {diary.entries.some(entry => entry.type === m) && <details className="meal-quick"><summary>Copy {m.toLowerCase()} to another day</summary>
+        <form className="meal-fields" onSubmit={event => {
+          event.preventDefault()
+          const target = copies[m]
+          const items = diary.entries.filter(entry => entry.type === m)
+          if (target && target !== date && target <= today && items.length <= 100 &&
+            window.confirm('Add ' + items.length + ' items to ' + m.toLowerCase() + ' on ' + target + '? Existing items will remain.')) {
+            addTo(items, target, m, m + ' copied to ' + target + '.')
+          }
+        }}>
+          <label>Destination date<input type="date" required max={today} value={copies[m] ?? ''}
+            onChange={event => setCopies(state => ({ ...state, [m]: event.target.value }))} /></label>
+          <button className="btn-ghost" disabled={busy || !copies[m] || copies[m] === date}>Copy meal</button>
+        </form>
+      </details>}
       {m === type && selected.length > 0 && selected.length <= 100 && <form className="meal-fields" onSubmit={async e => {
         e.preventDefault()
         const items = selected.map(({ food, grams }) => ({ food, grams }))
@@ -158,5 +202,5 @@ export default function MealDiary() {
     if (jumpToDiary) diary.current?.focus()
   }, [jumpToDiary])
   return <section className="meal-diary" ref={diary} tabIndex={-1} aria-label="Meal diary"><h2>Meal diary</h2><label>Diary date<input type="date" value={date} max={today} onChange={e => setChosen(e.target.value === today ? '' : e.target.value)} /></label>
-    <Day key={date} date={date} /></section>
+    <Day key={date} date={date} today={today} /></section>
 }

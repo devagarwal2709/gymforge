@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAccountData } from '../lib/accountData.jsx'
 import MakeupChoices from './MakeupChoices.jsx'
 import ReminderEditor from './ReminderEditor.jsx'
-import { reminderClock } from '../lib/trainingCheckin.js'
+import { reminderClock, reminderDue } from '../lib/trainingCheckin.js'
+import { useBrowserReminders } from '../lib/useBrowserReminders.js'
 import { UpcomingWorkoutMove, UsualTrainingDays } from './TrainingScheduleEditor.jsx'
+import { scheduledWorkout } from '../lib/workoutPlan.js'
 
 export default function TrainingReview({ today, plan, onPlanChange }) {
   const { data, profile } = useAccountData()
@@ -50,6 +52,9 @@ export default function TrainingReview({ today, plan, onPlanChange }) {
       document.querySelector('.reminder-editor')?.scrollIntoView({block:'center'})
   },[loaded])
   const notification = review?.notification
+  const due = reminderDue(review, now)
+  const reminderPath = scheduledWorkout(plan, today) ? '/workout' : '/workout?mode=custom'
+  useBrowserReminders(notification, due, reminderPath)
   return <section className="card training-review"><h2>Training check-in</h2>
     {error && <p role="alert" className="error">{error} <button onClick={() => { setError(''); setRetry(n => n + 1) }}>Retry</button></p>}
     {!review ? !error && <p role="status">Loading training history…</p> : <>
@@ -65,11 +70,19 @@ export default function TrainingReview({ today, plan, onPlanChange }) {
         <button className="btn-primary" disabled={busy} onClick={() => act('recovery')}>Start easy return</button></div>}
       <details><summary>Weekly review · week of {review.weekly.start}</summary>
         <p>{review.weekly.wins} completed · {review.weekly.misses} missed.</p>
-        <p>{review.weekly.misses ? 'Choose a time for your next scheduled session.' : review.weekly.wins ? 'Keep the training times that worked last week.' : 'Start with the next session on your plan.'}</p></details>
+        {review.offer ? <button className="btn-ghost sm" type="button" onClick={() => document.querySelector('.makeup-offer button')?.focus()}>
+          Review options for {review.offer.name}
+        </button> : review.weekly.misses ? <Link className="btn-ghost sm" to="/settings?reminders=1">Set a time for your next workout</Link> :
+          review.weekly.wins ? <Link className="btn-ghost sm" to="/history">See what worked last week</Link> :
+          <Link className="btn-ghost sm" to="/workout">Open your next session</Link>}
+      </details>
       {review.plateau && <p><strong>Lift check-in</strong> · {review.plateau.slug.replaceAll('_',' ')} had the same best set in three logged sessions ({review.plateau.kg} kg × {review.plateau.reps}). Review the logs before changing the load.</p>}
       <ReminderEditor review={review} busy={busy} act={act}/>
-      {notification && notification.date===reminderDate && !notification.dismissed && reminderClock(review.settings.zone,now).minute >= notification.minute &&
-        <p role="status">Your planned workout is ready. <button className="amber-link" disabled={busy} onClick={() => act('dismiss')}>Dismiss reminder</button></p>}
+      {due && <div className="btn-row reminder-actions">
+        <Link className="btn-primary sm" to={reminderPath}>Open workout</Link>
+        <button className="btn-ghost sm" disabled={busy} onClick={() => act('snooze')}>Snooze 30 min</button>
+        <button className="amber-link" disabled={busy} onClick={() => act('dismiss')}>Dismiss reminder</button>
+      </div>}
     </>}
   </section>
 }

@@ -3,6 +3,52 @@ import { readCustomSessions } from '../custom-sessions.js'
 import { isSessionComplete } from '../account-data.js'
 import { accountWorkoutPlan } from '../workout-plans.js'
 import { recentWindow } from './safety.js'
+import { accountWorkoutProgress } from '../workout-progress.js'
+import { legacyWorkout, plannedExercises, scheduledWorkout } from '../../src/lib/workoutPlan.js'
+import { shiftDate } from '../../src/lib/bodyProgress.js'
+import { setText } from '../../src/lib/exerciseTracking.js'
+
+export async function contextualCoachReply(db, userId, context, today) {
+  if (context.kind === 'change') {
+    const event = await db.behaviourEvent.findFirst({
+      where: { userId, key: context.date, type: { in: ['makeup', 'makeup.archive'] } },
+      select: { payload: true, type: true }, orderBy: { occurredAt: 'desc' },
+    })
+    const change = event?.payload
+    if (!change) return 'I couldn’t find a saved schedule change for ' + context.date + '. Open Plan to see the latest schedule.'
+    const reason = change.reason ? ' The recorded reason was ' + change.reason + '.' : ''
+    const details = change.changes.map(item => item.date + ' · ' + item.details.join(', '))
+    const message = change.kind === 'skip' ? 'You recorded a skip for ' + change.name + '.' :
+      change.upcoming ? 'You chose to move the upcoming workout to an available rest day.' :
+        change.kind === 'move' ? 'The make-up plan moved remaining work to a rest day.' :
+          change.kind === 'spread' ? 'The make-up plan redistributed a limited number of sets.' : 'The plan scheduled an easier return session.'
+    return [change.source + ' · ' + message + reason, ...details,
+      event.type === 'makeup.archive' ? 'This change is archived in History.' : 'Source: your saved schedule change in History.'].join('\n')
+  }
+  if (context.date > today) return 'Open your current workout for a recommendation based on saved logs.'
+  const session = await db.workoutSession.findUnique({
+    where: { userId_date: { userId, date: context.date } }, select: { prescription: true },
+  })
+  const plan = session ? null : (await accountWorkoutPlan(db, userId, { draft: true })).plan
+  const workout = session ? session.prescription ?? legacyWorkout : scheduledWorkout(plan, context.date)
+  const ex = workout?.exercises.find(item => item.id === context.slug)
+  const name = ex?.name ?? plannedExercises.get(context.slug)?.name
+  if (!name) return 'I couldn’t identify this exercise from your saved workout or the exercise library.'
+  if (context.kind === 'why') {
+    if (!ex) return name + ' isn’t in the saved or current workout for ' + context.date + '. Open your workout to check the latest prescription.'
+    return [name + ' is in ' + workout.name + '.', ex.reason ?? 'It belongs to your saved workout prescription.',
+      ex.cue && 'Form cue: ' + ex.cue, 'Source: ' + (session ? 'saved workout for ' : 'current schedule for ') + context.date + '.'].filter(Boolean).join('\n')
+  }
+  const before = shiftDate(context.date, 1)
+  const progress = (await accountWorkoutProgress(userId, [context.slug], before))[context.slug]
+  const last = progress?.lastSet
+  if (!last) return 'I don’t have a recent recorded set with reps for ' + name + '. Start with the rep range in your workout and record a manageable set.'
+  const evidence = 'Source: ' + last.date + ' · set ' + last.setNumber + ' · ' + setText({ reps: last.reps, weightKg: last.weight }) + '.'
+  const recommendation = progress.suggestion ? name + ' · Suggested load ' + progress.suggestion.weightKg + ' kg. ' + progress.suggestion.reason +
+    ' Planned session used: ' + progress.suggestionBasis.date + ' at ' + progress.suggestionBasis.weight + ' kg.' :
+    'Use your last logged set on ' + name + ' as a reference. Follow the rep range in your workout and choose a manageable load.'
+  return recommendation + '\n' + evidence
+}
 
 export async function getProfile(db, userId) {
   return db.profile.findUnique({

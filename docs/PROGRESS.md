@@ -374,3 +374,13 @@ Custom workouts can start from an existing routine, a separate copy, a past work
 History shows scheduled and custom workouts on one calendar, with filters, weekly activity, bests and a bodyweight chart. CSV export includes the workouts shown for the selected period and available body measurements. Batch C uses existing tables.
 
 Use `npm.cmd run db:production` in the Windows project terminal when a future release needs a production migration. On the first successful run, the helper encrypts the direct Neon migration URL for this Windows user under Local AppData. Later runs reuse it. To replace it after rotation, run `npm.cmd run db:production -- -Refresh`.
+
+### Experience Batches D and E
+
+The food diary repeats the previous day's breakfast, suggests recent foods with the last used portions, logs saved meals and copies a meal to another date. Copying adds to the destination diary. Weekly meal plans have a veg or non-veg switch for each day, swap filters, a servings selector and a checkable shopping list. Prep time and budget are estimates. Changes to servings scale cooking quantities only. Shopping and browser-alert preferences are saved on the current device.
+
+Workout and History links can open Coach with an exercise or schedule question ready to send. Contextual answers use the account's saved prescription, sets or schedule changes. Plan changes proposed in Coach still require approval.
+
+Reminders support weekday times, a week-long pause, a 30-minute snooze, direct links to workout logging and optional browser alerts while LiftStreak is open. Settings brings together units, reminder time zone and reset confirmations that name the affected records. History has an optional weekly training-days goal, first-workout and personal-best milestones, and shareable recaps with a preview before copying or sharing.
+
+Apply `20261202010000_flexible_reminders` with `npm.cmd run db:production` before deploying. It adds reminder overrides, pause and snooze state, and timestamps to order recent food portions. No package install or seed is needed.

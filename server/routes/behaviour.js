@@ -9,14 +9,18 @@ import { requireAuth } from '../auth/middleware.js'
 import { accountError, localDate, writeAccount } from '../account-data.js'
 import { mondayOf, recoveryWorkout, trainingDays } from '../../src/lib/behaviour.js'
 import { scheduledWorkout } from '../../src/lib/workoutPlan.js'
+import { shiftDate } from '../../src/lib/bodyProgress.js'
 
 const router = Router()
 const wrap = fn => (req, res, next) => fn(req, res).catch(next)
 const args = z.object({ today: localDate, zone: z.string().max(80).refine(zone => {
   try { new Intl.DateTimeFormat('en', { timeZone: zone }); return true } catch { return false }
 }) })
-const actions = args.extend({ action: z.enum(['freeze','recovery','enable','disable','dismiss','apply','undo','moveUpcoming']), date: localDate.optional(), target: localDate.optional(), choice:z.string().max(12000).optional(), reason:z.enum(['sick','injured','travelling','other']).default('other'),
-  settings:z.object({minute:z.number().int().min(0).max(1439),weekdays:z.array(z.number().int().min(0).max(6)).min(1).max(7),zone:args.shape.zone}).optional() })
+const minute = z.number().int().min(0).max(1439)
+const reminderMinutes = z.record(z.string().regex(/^[0-6]$/), minute)
+const actions = args.extend({ action: z.enum(['freeze','recovery','enable','disable','dismiss','apply','undo','moveUpcoming','pauseReminders','resumeReminders','snooze']), date: localDate.optional(), target: localDate.optional(), choice:z.string().max(12000).optional(), reason:z.enum(['sick','injured','travelling','other']).default('other'),
+  settings:z.object({minute,weekdays:z.array(z.number().int().min(0).max(6)).min(1).max(7),zone:args.shape.zone,
+    minutesByDay: reminderMinutes.optional() }).optional() })
 
 // The daily Vercel job materializes local-day reminders. Opening Plan also catches up after downtime.
 router.get('/schedule', wrap(async (req, res) => {
@@ -24,13 +28,43 @@ router.get('/schedule', wrap(async (req, res) => {
     throw accountError(401, 'UNAUTHORIZED', 'Scheduler authorization required')
   }
   const count = await prisma.$executeRaw`INSERT INTO notifications(user_id,date,minute)
-    SELECT user_id, to_char(local_day,'YYYY-MM-DD'), minute FROM reminder_settings
+    SELECT user_id, to_char(local_day,'YYYY-MM-DD'),
+      COALESCE((minutes_by_day ->> ((extract(isodow FROM local_day)::int - 1)::text))::int, minute)
+    FROM reminder_settings
     CROSS JOIN LATERAL (SELECT (now() AT TIME ZONE zone)::date AS local_day) d
     WHERE (extract(isodow FROM local_day)::integer - 1) = ANY(weekdays)
+      AND (paused_until IS NULL OR paused_until <= to_char(local_day,'YYYY-MM-DD'))
     ON CONFLICT(user_id,date) DO NOTHING`
   res.json({ count })
 }))
 router.use(requireAuth)
+
+router.get('/weekly-goal', wrap(async (req, res) => {
+  const today = localDate.parse(req.query.today)
+  const from = mondayOf(today)
+  const userId = req.userId
+  const scheduled = { userId, sets: { some: { done: true } } }
+  const custom = { userId, kind: 'set' }
+  const [goal, planned, personal, firstPlan, firstCustom] = await Promise.all([
+    prisma.behaviourEvent.findUnique({ where: { userId_type_key: { userId, type: 'weekly-goal', key: 'days' } } }),
+    prisma.workoutSession.findMany({ where: { ...scheduled, date: { gte: from, lte: today } }, select: { date: true } }),
+    prisma.customWorkoutEntry.findMany({ where: { ...custom, date: { gte: from, lte: today } }, select: { date: true }, distinct: ['date'] }),
+    prisma.workoutSession.findFirst({ where: { ...scheduled, date: { lte: today } }, orderBy: { date: 'asc' }, select: { date: true } }),
+    prisma.customWorkoutEntry.findFirst({ where: { ...custom, date: { lte: today } }, orderBy: { date: 'asc' }, select: { date: true } }),
+  ])
+  const dates = [...new Set([...planned, ...personal].map(row => row.date))].sort()
+  const firstWorkout = [firstPlan?.date, firstCustom?.date].filter(Boolean).sort()[0] ?? null
+  res.json({ goal: goal?.payload.days ?? 0, dates, firstWorkout })
+}))
+router.put('/weekly-goal', wrap(async (req, res) => {
+  const { days } = z.object({ days: z.number().int().min(0).max(7) }).parse(req.body)
+  const userId = req.userId
+  await writeAccount(userId, tx => tx.behaviourEvent.upsert({
+    where: { userId_type_key: { userId, type: 'weekly-goal', key: 'days' } },
+    create: { userId, type: 'weekly-goal', key: 'days', payload: { days } }, update: { payload: { days } },
+  }))
+  res.json({ goal: days })
+}))
 
 router.get('/changes',wrap(async(req,res)=>{
   const {from,to}=z.object({from:localDate,to:localDate}).parse(req.query)
@@ -85,13 +119,26 @@ router.post('/', wrap(async (req,res) => {
       }
     } else if (action === 'enable') {
       const data = settings ?? review.settings
+      if (!data.weekdays.length) throw accountError(400, 'BAD_REQUEST', 'Choose at least one reminder day.')
       await tx.reminderSettings.upsert({ where: { userId }, create: { userId, ...data }, update: data })
+    } else if (action === 'pauseReminders' || action === 'resumeReminders') {
+      const pausedUntil = action === 'pauseReminders' ? shiftDate(reminderClock(review.settings.zone).date, 7) : null
+      await tx.reminderSettings.updateMany({ where: { userId }, data: { pausedUntil } })
+    } else if (action === 'snooze') {
+      if (review.notification && !review.notification.dismissed) {
+        const { date } = review.notification
+        const now = new Date()
+        await tx.notification.updateMany({
+          where: { userId, date, OR: [{ snoozedUntil: null }, { snoozedUntil: { lte: now } }] },
+          data: { snoozedUntil: new Date(now.getTime() + 30 * 60_000) },
+        })
+      }
     } else if (action === 'disable') {
       await tx.behaviourEvent.upsert({where:{userId_type_key:{userId,type:'reminder.last',key:'settings'}},
         create:{userId,type:'reminder.last',key:'settings',payload:review.settings},update:{payload:review.settings}})
       await tx.reminderSettings.deleteMany({ where: { userId } })
     } else {
-      await tx.notification.updateMany({ where: { userId, date: reminderClock(review.settings.zone).date }, data: { dismissed: true } })
+      await tx.notification.updateMany({ where: { userId, date: review.notification?.date ?? reminderClock(review.settings.zone).date }, data: { dismissed: true } })
     }
     return (await trainingSnapshot(tx,userId,today,zone)).result
   })

@@ -13,6 +13,8 @@ import MeasurementTrend from '../components/MeasurementTrend.jsx'
 import { routineFromHistory } from '../lib/routinePresets.js'
 import { downloadProgressCsv } from '../lib/progressCsv.js'
 import { dayIndex, hasTrainingProfile, scheduledWorkout } from '../lib/workoutPlan.js'
+import WeeklyGoal from '../components/WeeklyGoal.jsx'
+import CoachLink from '../components/CoachLink.jsx'
 
 const label = key => new Date(key + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
@@ -185,6 +187,7 @@ export default function History() {
   const openDay = focusDate >= from && focusDate <= calendarEnd ? focusDate : ''
   const nextSession = upcoming.get(openDay)
   return <Layout pageClass="history-page"><h1>Training progress</h1>
+    <WeeklyGoal today={today} revision={retry} />
     <details className="card"><summary>Log a forgotten workout</summary>
       <label>Workout date<input type="date" max={today} value={entryDate} onChange={e=>setEntryDate(e.target.value)}/></label>
       {entryDate && entryDate<=today && <div className="btn-row"><Link className="btn-ghost" to={'/workout?date='+entryDate}>Open scheduled workout</Link>
@@ -208,7 +211,9 @@ export default function History() {
     </section>}
     {!!current?.changes?.length && <section className="card"><h2>Schedule changes</h2>
       {current.changes.map(d=><details key={d.source}><summary>{label(d.source)} · {d.name} · {d.kind==='skip'?'Skipped':d.kind==='move'?'Moved':d.kind==='easy'?'Easy return':'Redistributed'}</summary>
-        {d.changes.map(c=><p key={c.date}>{label(c.date)} · {c.details.join(' · ')}</p>)}</details>)}</section>}
+        {d.changes.map(c=><p key={c.date}>{label(c.date)} · {c.details.join(' · ')}</p>)}
+        <CoachLink kind="change" date={d.source}>Why did my plan change?</CoachLink>
+      </details>)}</section>}
     {!current ? <p role="status">Loading history…</p> : current.error ? <p role="alert">{current.error} <button onClick={() => { setResult(null); setRetry(retry + 1) }}>Try again</button></p>
       : <Results {...history} today={today} revision={retry} focusDate={openDay} selectedDate={openDay ? null : selectedDate} selectedSession={selectedSession} refresh={()=>setRetry(n=>n+1)} />}
     {bodyResult?.error ? <p className="muted small" role="status">Bodyweight history couldn’t load. Workout progress is still available.</p> :

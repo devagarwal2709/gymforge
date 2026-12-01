@@ -31,3 +31,19 @@ self.addEventListener('fetch', event => {
     })())
   }
 })
+
+self.addEventListener('notificationclick', event => {
+  if (event.notification.tag !== 'liftstreak-training') return
+  event.notification.close()
+  event.waitUntil((async () => {
+    const path = event.notification.data?.route === '/#/workout?mode=custom' ? '/#/workout?mode=custom' : '/#/workout'
+    const route = new URL(path, self.location.origin).href
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const existing = windows.find(client => new URL(client.url).origin === self.location.origin)
+    if (existing) {
+      const opened = await existing.navigate(route).catch(() => null)
+      if (opened) return opened.focus()
+    }
+    return self.clients.openWindow(route)
+  })())
+})
