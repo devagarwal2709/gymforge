@@ -344,3 +344,7 @@ Updated the public interface, reset emails, favicon and sharing artwork. The hom
 ### Motion update
 
 Adapted the supplied motion patterns to React and plain CSS. The homepage carousel links to custom workouts, nutrition and history. Exercise guides with two frames offer a keyboard-operated comparison slider. The library filters expand in place on phones and open as a popover on larger screens. Workout counts, meal panels, Coach feedback and dialogs use short transitions with reduced-motion support. This is a frontend-only change.
+
+### Form and dropdown polish
+
+Unified dropdowns, date and time inputs, and expandable sections across the app. Browsers with customizable select menus use LiftStreak's colors inside the menu. Other browsers use their system menu. The Plan check-in now gives reminder settings, weekday buttons and missed-workout actions room to fit on smaller screens.

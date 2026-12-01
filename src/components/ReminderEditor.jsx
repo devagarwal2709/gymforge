@@ -10,7 +10,8 @@ export default function ReminderEditor({review,act,busy}){
   const [zone,setZone]=useState(review.settings.zone)
   const [days,setDays]=useState(review.settings.weekdays)
   const zones=[...new Set([review.settings.zone,Intl.DateTimeFormat().resolvedOptions().timeZone,'UTC',...(Intl.supportedValuesOf?.('timeZone') ?? [])])]
-  return <details className="reminder-editor" open={params.has('reminders') || undefined}><summary>Training reminders · {review.enabled?'On':'Off'}</summary>
+  return <details className="reminder-editor" open={params.has('reminders') || undefined}>
+    <summary><span>Training reminders <span className="reminder-status" data-enabled={review.enabled}>{review.enabled ? 'On' : 'Off'}</span></span></summary>
     <p>Shown inside LiftStreak while it’s open. Pick the days and local time you want.</p>
     <form onSubmit={e=>{
       e.preventDefault()
