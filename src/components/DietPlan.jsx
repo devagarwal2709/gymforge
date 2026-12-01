@@ -61,7 +61,7 @@ function CurrentWeek({ data, profile, today }) {
       }}><option value="veg">Vegetarian</option><option value="non_veg">Non-vegetarian</option></select></label>}
       <p><strong>{Math.round(meals.reduce((n, m) => n + m.calories, 0))} kcal · {Math.round(meals.reduce((n, m) => n + m.protein, 0))} g protein</strong>
         <br /><small>Daily targets {plan.inputs.calories} kcal · {plan.inputs.protein} g protein</small></p>
-      {meals.map((meal, i) => <details key={i}><summary>Meal {i + 1} · {meal.name}</summary>
+      {meals.map((meal, i) => <details className="meal-transition" key={[day,plan.dayDiets?.[day],i].join('-')}><summary>Meal {i + 1} · {meal.name}</summary>
         <p>{Math.round(meal.calories)} kcal · {Math.round(meal.protein)} g protein</p>
         <ul>{Object.entries(meal.ingredients).map(([id, grams]) => <li key={id}>{ingredients[id].name} · {grams} g</li>)}</ul>
         <SwapPicker key={day + meal.name} plan={plan} day={day} slot={i} busy={busy} onSwap={swap} />

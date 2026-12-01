@@ -220,7 +220,9 @@ function CoachChat() {
           {matches.length > 0 && <div className="coach-results">
             {matches.map(exercise => <Link key={exercise.slug} to={'/exercises/' + encodeURIComponent(exercise.slug)}>{exercise.name} ↗</Link>)}
           </div>}
-          {busy && <p className="coach-wait muted" role="status">Preparing your reply…</p>}
+          {busy && <p className="coach-wait muted" role="status">Preparing your reply<span className="count-accessible">…</span>
+            {[0,1,2].map(i => <span aria-hidden="true" key={i} style={{ '--i': i }}>.</span>)}
+          </p>}
           <div ref={messagesEnd} />
         </div>
         <form className="coach-compose" onSubmit={event => { event.preventDefault(); send(draft) }}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { fetchExercises, fetchExerciseMeta, titleCase } from '../lib/library.js'
@@ -21,6 +21,17 @@ export default function Exercises() {
   const [params] = useSearchParams()
   const [f, setF] = useState({ q: params.get('q') || '', muscle: '', equipment: '', level: '', favOnly: false })
   const q = useDebounced(f.q, 250)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const toolbar = useRef(null)
+  const filterButton = useRef(null)
+  useEffect(() => {
+    if (!filtersOpen) return
+    function dismiss(event) {
+      if (!toolbar.current?.contains(event.target)) setFiltersOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [filtersOpen])
   const [meta, setMeta] = useState(null)
   const [retry, setRetry] = useState(0)
   const [metaError, setMetaError] = useState(false)
@@ -30,6 +41,7 @@ export default function Exercises() {
   const [error, setError] = useState('')
   const set = (k, v) => setF(s => ({ ...s, [k]: v }))
   const { muscle, equipment, level, favOnly } = f
+  const activeFilters = [muscle, equipment, level, favOnly].filter(Boolean).length
   const loadPage = useCallback(offset => {
     const query = { q, muscle, equipment, level, limit: PAGE, offset }
     return favOnly ? data.searchFavourites(favourites, query) : fetchExercises(query)
@@ -80,7 +92,20 @@ export default function Exercises() {
 
       <input className="search-input" type="search" aria-label="Search exercises" placeholder="Search exercises…" value={f.q} onChange={e => set('q', e.target.value)} />
       {meta && (
-        <div className="filters">
+        <div className="library-toolbar" ref={toolbar} onKeyDown={event => {
+          if (event.key === 'Escape' && filtersOpen) {
+            setFiltersOpen(false)
+            filterButton.current?.focus()
+          }
+        }} onBlur={event => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setFiltersOpen(false)
+        }}>
+          <button className="btn-ghost sm" ref={filterButton} aria-expanded={filtersOpen} aria-controls="library-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+            Filters{activeFilters > 0 && ' (' + activeFilters + ')'}
+          </button>
+          {activeFilters > 0 && <button type="button" className="amber-link clear-filters"
+            onClick={() => setF(s => ({ ...s, muscle: '', equipment: '', level: '', favOnly: false }))}>Clear filters</button>}
+          <div id="library-filters" hidden={!filtersOpen}><div className="filters">
           <select className="select" aria-label="Muscle group" value={f.muscle} onChange={e => set('muscle', e.target.value)}>
             <option value="">All muscles</option>{meta.muscles.map(m => <option key={m} value={m}>{titleCase(m)}</option>)}
           </select>
@@ -91,6 +116,7 @@ export default function Exercises() {
             <option value="">All levels</option>{meta.levels.map(m => <option key={m} value={m}>{titleCase(m)}</option>)}
           </select>
           <button className={'chip' + (f.favOnly ? ' on' : '')} disabled={!ready} onClick={() => set('favOnly', !f.favOnly)}>★ Favorites</button>
+          </div></div>
         </div>
       )}
 

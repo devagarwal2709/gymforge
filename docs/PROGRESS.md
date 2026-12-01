@@ -340,3 +340,7 @@ The migration adds 13 movements to the 876-entry catalogue. It also creates the 
 ### LiftStreak brand and public homepage
 
 Updated the public interface, reset emails, favicon and sharing artwork. The homepage includes readable HTML, app structured data, canonical and social tags, robots.txt and a sitemap. When liftstreak.in is connected, switch the public origin in index.html, public/robots.txt and public/sitemap.xml together and update the production APP_URL. Historical records and storage identifiers retain their existing identity.
+
+### Motion update
+
+Adapted the supplied motion patterns to React and plain CSS. The homepage carousel links to custom workouts, nutrition and history. Exercise guides with two frames offer a keyboard-operated comparison slider. The library filters expand in place on phones and open as a popover on larger screens. Workout counts, meal panels, Coach feedback and dialogs use short transitions with reduced-motion support. This is a frontend-only change.

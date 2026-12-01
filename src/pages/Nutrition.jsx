@@ -89,7 +89,7 @@ export default function Nutrition() {
 
       <h3 className="section-heading">What to ignore for now</h3>
       <div className="stack">
-        {IGNORE.map(([t, d]) => <div className="card" key={t}><div className="row-name">{t}</div><p className="muted small">{d}</p></div>)}
+        {IGNORE.map(([t, d]) => <details name="nutrition-tips" className="card nutrition-tip" key={t}><summary className="row-name">{t}</summary><p className="muted small">{d}</p></details>)}
       </div>
 
       <div className="btn-row spaced">

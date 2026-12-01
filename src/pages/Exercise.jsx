@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
+import ExerciseFrames from '../components/ExerciseFrames.jsx'
 import Video from '../components/Video.jsx'
 import { EXERCISES, WORKOUT } from '../data.js'
-import { fetchExercise, IMG_BASE, titleCase } from '../lib/library.js'
+import { fetchExercise, titleCase } from '../lib/library.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import { useAccountData } from '../lib/accountData.jsx'
 
@@ -100,9 +101,7 @@ export default function Exercise() {
       </div>
 
       {view.images?.length > 0 && (
-        <div className="ex-imgs">
-          {view.images.slice(0, 2).map(p => <img key={p} src={IMG_BASE + p} alt={view.name} loading="lazy" />)}
-        </div>
+        <ExerciseFrames key={slug} images={view.images} name={view.name} />
       )}
 
       <Video slug={slug} />

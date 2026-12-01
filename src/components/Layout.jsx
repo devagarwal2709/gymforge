@@ -40,6 +40,7 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
               : <Link to="/login" className="account-link">Log in <span aria-hidden="true">↗</span></Link>}
           </div>
         </div>
+        <div className="reading-progress" aria-hidden="true" />
       </nav>
       {!['/plan','/privacy','/login','/register','/forgot-password','/reset-password','/onboarding'].includes(pathname) && <TrainingNotice/>}
       <main id="main-content" tabIndex={-1} className={`page ${pageClass}`}>

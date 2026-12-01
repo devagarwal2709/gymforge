@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { currentWeekDays } from '../lib/makeup.js'
+import Count from '../components/Count.jsx'
 import CustomWorkout from './CustomWorkout.jsx'
 import Layout from '../components/Layout.jsx'
 import Modal from '../components/Modal.jsx'
@@ -327,7 +328,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
       <div className="session-layout">
       <aside className="session-index" aria-label="Session overview">
         <h2>Your session</h2>
-        <div className="session-tally"><strong>{loggedSets}<small> / {totalSets}</small></strong><span>sets logged</span></div>
+        <div className="session-tally"><strong><Count value={loggedSets} /><small> / {totalSets}</small></strong><span>sets logged</span></div>
         <progress aria-label="Main sets logged" value={loggedSets} max={totalSets} />
         <div className="lift-jumps">
           {exercises.map(ex => {
@@ -383,7 +384,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
         <div className="nav-inner">
           <div>
             <div className="mono-label tight">Rest timer</div>
-            <div className={'timer-value' + (timer.left <= 10 && timer.left > 0 ? ' urgent' : '')}>{Math.floor(timer.left / 60)}:{String(timer.left % 60).padStart(2, '0')}</div>
+            <div className={'timer-value' + (timer.left <= 10 && timer.left > 0 ? ' urgent' : '')}>{Math.floor(timer.left / 60)}:<span className="timer-digit" key={timer.left}>{String(timer.left % 60).padStart(2, '0')}</span></div>
           </div>
           <div className="timer-next muted small">Up next<strong>{timer.next}</strong></div>
           <button className="btn-ghost sm" disabled={!timer.show} onClick={() => setTimer(s => ({ ...s, show: false }))}>Skip rest</button>

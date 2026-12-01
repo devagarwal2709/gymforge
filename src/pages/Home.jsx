@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { DAYS, SPLITS } from '../data.js'
 import Layout from '../components/Layout.jsx'
 
+import TrainingCarousel from '../components/TrainingCarousel.jsx'
+
 export default function Home() {
   const [days, setDays] = useState(3)
   const split = SPLITS[days]
@@ -10,9 +12,6 @@ export default function Home() {
   return (
     <Layout pageClass="home-page">
       <section className="forge-hero">
-        <div className="hero-image" aria-hidden="true">
-          <div className="streak-emblem"><i/><i/><i/></div>
-        </div>
         <div className="hero-content">
           <p className="eyebrow hero-eyebrow"><span /> Training for your first 90 days</p>
           <h1>Your next<br /><em>stronger set.</em></h1>
@@ -22,17 +21,13 @@ export default function Home() {
             <Link to="/exercises" className="btn-ghost">Browse exercises</Link>
           </div>
         </div>
-        <Link className="hero-session" to="/workout?mode=custom">
-          <span className="session-marker" aria-hidden="true" />
-          <span><span className="mono-label">Train your way</span><strong>Build a custom workout</strong></span>
-          <span className="link-arrow" aria-hidden="true">↗</span>
-        </Link>
+        <TrainingCarousel />
       </section>
 
       <section className="home-preview" aria-labelledby="preview-title">
         <div className="preview-heading">
           <h2 id="preview-title">Preview your training week.</h2>
-          <div className="preview-switch" role="group" aria-label="Training days per week">
+          <div className="preview-switch" style={{ "--selected": days - 3 }} role="group" aria-label="Training days per week">
             {[3, 4, 5, 6].map(count => (
               <button key={count} type="button" aria-pressed={count === days} onClick={() => setDays(count)}>
                 {count} days
