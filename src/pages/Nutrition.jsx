@@ -22,14 +22,14 @@ export default function Nutrition() {
     return (
       <Layout back="/plan" backLabel="My plan">
         <div className="page-header">
-          <h1>Nutrition targets</h1>
-          <p className="muted">{restricted
+          <h1>{p?.nutritionMode==='log'?'Food diary':'Nutrition'}</h1>
+          <p className="muted">{p?.nutritionMode==='log' ? 'Log meals and portions here.' : p?.nutritionMode==='later' ? 'You can set up nutrition targets whenever you’re ready.' : restricted
             ? 'Talk with a qualified healthcare professional about nutrition targets for your situation.'
-            : 'Complete your nutrition profile to see your energy and macro estimates.'}</p>
+            : p?.nutritionMode==='estimate' && p.age && !p.sex ? 'Food logging is available. To get calorie estimates, choose a sex in your profile.' : 'Complete your nutrition profile to see your energy and macro estimates.'}</p>
         </div>
         <Link className="btn-primary" to="/onboarding">Edit profile</Link>
         <Link className="btn-ghost" to="/body-progress">Body progress</Link>
-        <MealDiary />
+        {p?.nutritionMode!=='later' && <MealDiary />}
       </Layout>
     )
   }
@@ -63,7 +63,7 @@ export default function Nutrition() {
         ))}
       </div>
 
-      <h3 className="section-heading">High-protein food examples</h3>
+      {!p.allergies?.trim() && p.dietType!=='mixed' && <><h3 className="section-heading">High-protein food examples</h3>
       <p className="muted small">Check ingredients against your allergies before using these examples.</p>
       <div className="grid-2 tight-top">
         {FOODS.filter(([, name]) => {
@@ -79,6 +79,7 @@ export default function Nutrition() {
         ))}
       </div>
 
+      </>}
       <div className="cues">
         <div className="mono-label tight amber-text">When to eat — keep it simple</div>
         <div>→ Eat a protein meal 1–2 hours before training if you can.</div>

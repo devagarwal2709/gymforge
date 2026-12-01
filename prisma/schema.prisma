@@ -111,6 +111,7 @@ model PasswordReset {
 }
 
 model Profile {
+  nutritionMode String @default("estimate")
   adaptiveMaintenance Int? @map("adaptive_maintenance")
   id              String           @id @default(cuid())
   userId          String           @unique
@@ -371,6 +372,7 @@ model MealPreset {
   @@map("meal_presets")
 }
 model MealPlan {
+  dayDiets Json?
   id Int @id @default(autoincrement())
   userId String @map("user_id")
   week String

@@ -2,7 +2,7 @@ import { DAYS, SPLITS, WARMUP, WORKOUT } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import catalogue from '../data/planExercises.json' with { type: 'json' }
 
-export const PLAN_VERSION = 1
+export const PLAN_VERSION = 2
 export const plannedExercises = new Map(catalogue.map(exercise => [exercise.slug, exercise]))
 const equipment = {
   bodyweight: ['body only', 'none'],
@@ -44,7 +44,9 @@ const needsClearance = /\b(?:surgery|fracture|concussion|heart|chest pain|dizz\w
 export function planInputs(profile, favourites = []) {
   const note = profile.injuries?.trim() ?? ''
   const restricted = note && !/^(?:no|none|n\/a|no injuries|nothing)[.! ]*$/i.test(note)
-  const omit = restricted && !needsClearance.test(note)
+  const unknownPart = note.split(/[,;]/).map(part=>part.trim()).filter(Boolean)
+    .some(part=>!exclusions.some(([pattern])=>pattern.test(part)))
+  const omit = restricted && !unknownPart && !needsClearance.test(note)
     ? [...new Set(exclusions.flatMap(([test, patterns]) => test.test(note) ? patterns : []))] : []
   return {
     days: profile.days, experience: profile.experience, goal: profile.goal, equipment: profile.equipment,
@@ -120,7 +122,7 @@ export function generatePlan(input) {
   ]
   if (limited) reasons.push(paused
     ? 'LiftStreak couldn’t match your injury note to movements it can exclude. Ask a qualified professional which movements to avoid before starting a plan.'
-    : 'Movements linked to your avoid note were left out. Ask a qualified professional which exercises suit you before training around an injury.')
+    : 'Excluded movement patterns: ' + input.omit.map(pattern=>movement[pattern][0]).join(', ') + '. Ask a qualified professional which exercises suit you before training around an injury.')
   return { name: bodyweight ? 'Bodyweight plan' : name, minutes, equipment: input.equipment, reasons, days }
 }
 

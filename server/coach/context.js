@@ -9,7 +9,7 @@ export async function getProfile(db, userId) {
     select: {
       goal: true, experience: true, days: true, equipment: true, sessionMinutes: true,
       age: true, sex: true, heightCm: true, bodyweightKg: true, activity: true,
-      bodyFatPercent: true, nutritionSafety: true, adaptiveMaintenance: true, dietType: true, allergies: true, cuisine: true, mealsPerDay: true, planStartDate: true, createdAt: true, nutritionTarget: { select: { calories: true } },
+      bodyFatPercent: true, nutritionMode: true, nutritionSafety: true, adaptiveMaintenance: true, dietType: true, allergies: true, cuisine: true, mealsPerDay: true, planStartDate: true, createdAt: true, nutritionTarget: { select: { calories: true } },
     },
   })
 }

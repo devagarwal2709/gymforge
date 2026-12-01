@@ -32,7 +32,8 @@ const aliases = {
 }
 const recognized = new Set([...Object.values(ingredients).flatMap(f => f.tags),
   'peanut','peanuts','gluten','wheat','sesame','shellfish','shrimp','cashew','cashews','walnut','walnuts'])
-const diets = { vegan: ['milk','egg','chicken','fish'], veg: ['egg','chicken','fish'], eggetarian: ['chicken','fish'], non_veg: [] }
+export const allergyOptions = [...recognized].sort()
+const diets = { mixed: ['egg','chicken','fish'], vegan: ['milk','egg','chicken','fish'], veg: ['egg','chicken','fish'], eggetarian: ['chicken','fish'], non_veg: [] }
 
 export function weekStart(date) {
   const day = new Date(date + 'T12:00:00Z')
@@ -88,7 +89,9 @@ function savedMeal({ name, calories, protein, ingredients }) {
   return { name, calories: +calories.toFixed(6), protein: +protein.toFixed(6), ingredients }
 }
 
-export function generateDiet(inputs, week) {
+const includesMeat = meal => ['chicken','fish'].some(id=>Object.hasOwn(meal.ingredients,id))
+
+export function generateDiet(inputs, week, requireMeat=false) {
   const allowed = allowedRecipes(inputs)
   const count = inputs.meals
   const candidates = allowed.map(r => portions(r, Math.max(inputs.calories, inputs.floor * 1.012) / count, inputs.protein / count))
@@ -99,6 +102,7 @@ export function generateDiet(inputs, week) {
   let seed, bestScore = Infinity
   for (const a of ordered) for (const b of ordered) {
     for (let n = 1; n <= count; n++) {
+      if(requireMeat && !includesMeat(a) && (n===count || !includesMeat(b))) continue
       const cal = n * a.calories + (count - n) * b.calories
       const prot = n * a.protein + (count - n) * b.protein
       const score = Math.abs(cal / inputs.calories - 1) + Math.abs(prot / inputs.protein - 1)
@@ -122,6 +126,7 @@ export function generateDiet(inputs, week) {
         (inputs.cuisine && !inputs.cuisine.includes(m.cuisine) ? 1.5 : 0) + m.score
       let best = original
       for (const candidate of ordered) {
+        if(requireMeat && !includesMeat(candidate) && !meals.some((m,i)=>i!==slot && includesMeat(m))) continue
         if (within(calories - original.calories + candidate.calories, protein - original.protein + candidate.protein) &&
             rank(candidate) < rank(best)) best = candidate
       }
@@ -141,14 +146,22 @@ export function mealAlternatives(plan, day, slot) {
   const others = meals.filter((_, i) => i !== slot)
   const calories = others.reduce((n, m) => n + m.calories, 0)
   const protein = others.reduce((n, m) => n + m.protein, 0)
-  const { inputs } = plan
+  const inputs = { ...plan.inputs, diet: plan.dayDiets?.[day] ?? plan.inputs.diet }
   const options = []
   for (const recipe of allowedRecipes(inputs)) {
     if (recipe[0] === meals[slot].name) continue
     const candidate = savedMeal(portions(recipe, Math.max(1, inputs.calories - calories), Math.max(1, inputs.protein - protein)))
+    if(plan.dayDiets?.[day]==='non_veg' && !includesMeat(candidate) && !others.some(includesMeat)) continue
     if (meetsTargets(inputs, calories + candidate.calories, protein + candidate.protein)) options.push(candidate)
   }
   return options
+}
+
+export function changeDayDiet(plan, {day,diet}) {
+  if (plan?.inputs.diet !== 'mixed' || !['veg','non_veg'].includes(diet) || !plan.days[day]) throw new Error('Open a mixed meal plan first.')
+  if ((plan.dayDiets?.[day] ?? 'veg') === diet) return plan
+  const meals = generateDiet({...plan.inputs,diet},plan.week,diet==='non_veg').days[day]
+  return {...plan, dayDiets:{...plan.dayDiets,[day]:diet},days:plan.days.map((items,index)=>index===day ? meals : items)}
 }
 
 export function applyMealSwap(plan, { day, slot, from, to }) {

@@ -1,6 +1,46 @@
 # LiftStreak — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated November 30, 2026.
+Update this file at the end of every checkpoint. Last updated December 1, 2026.
+
+## Batch B · Profile and nutrition
+
+Settings is available from Plan and the footer. A user can redo training answers, clear nutrition setup, clear one week's meal suggestions, or open a dated workout or measurement for correction. Resetting nutrition setup preserves the food diary, measurements, allergies and safety answers.
+
+New profiles may defer nutrition or use the diary alone. Existing profiles keep estimate mode. Each calculation still requires an eligible adult profile. The server stores height in centimetres and weight in kilograms. The form accepts feet and inches. Body progress shows a weight chart, a dated entry list and controls to edit or delete an entry.
+
+Injury selections use the plan generator's movement exclusions. Existing text remains available. A restriction the generator cannot interpret pauses plan generation. Allergy selections use the recipe filter's vocabulary. An unknown allergy blocks meal generation until clarified.
+
+Mixed plans start with vegetarian days. Changing one day uses the same allergy and nutrition rules. A non-vegetarian day requires an eligible meat or fish meal. When a change cannot meet the rules, the current day stays saved. The migration adds a nutrition mode on profiles and day preferences on meal plans.
+
+Verification: 122 unit tests, syntax checks and the production build passed. A disposable PostgreSQL deployment verified mixed-day changes after reload, diary preservation after a plan reset, account isolation and the log-only target gate. Chrome at phone width exercised guest setup, signed-in profile editing, weight corrections and reset confirmation. Live Vercel and physical-device checks remain open.
+
+### Changed files
+
+| File | Purpose |
+|---|---|
+| prisma/schema.prisma | Declares nutrition mode and per-day diet choices. |
+| prisma/migrations/20261201000000_profile_preferences/migration.sql | Adds both fields and defaults existing profiles to estimate mode. |
+| server/account-data.js | Validates mixed diet and nutrition mode in account writes and imports. |
+| server/app.js | Handles direct requests for Settings. |
+| server/coach/context.js | Supplies the saved nutrition mode to Coach’s target checks. |
+| server/routes/diet-plans.js | Saves individual day changes and clears a selected week's plan. |
+| src/App.jsx | Registers Settings and its page title. |
+| src/components/Layout.jsx | Links to Settings from the footer. |
+| src/components/ProfileFields.jsx | Provides the height input and searchable preference checkboxes. |
+| src/components/DietPlan.jsx | Switches the selected day between vegetarian and non-vegetarian meals. |
+| src/lib/accountData.jsx | Handles profile changes and scoped resets for guests and accounts. |
+| src/lib/dietPlan.js | Generates and swaps meals within the selected day's diet and allergies. |
+| src/lib/dietPlan.test.js | Checks day isolation, allergens and nutrition opt-outs. |
+| src/lib/nutrition.js | Suppresses targets when the profile chooses food logging or defers setup. |
+| src/lib/workoutPlan.js | Explains excluded movements and pauses for an unrecognised restriction. |
+| src/lib/workoutPlan.test.js | Tests a known and unknown restriction saved together. |
+| src/pages/BodyProgress.jsx | Displays date-based weight history with edit and delete controls. |
+| src/pages/Nutrition.jsx | Shows the chosen nutrition experience. |
+| src/pages/Onboarding.jsx | Collects the new choices while retaining earlier answers. |
+| src/pages/Plan.jsx | Opens Settings and reflects the food-only choice. |
+| src/pages/Settings.jsx | Groups profile actions and confirms the scope of each reset. |
+| src/styles.css | Lays out the preference selectors and dated measurements. |
+
 
 ## Batch A · Workout history
 

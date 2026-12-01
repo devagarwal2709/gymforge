@@ -7,7 +7,7 @@ export const ACTIVITY = {
 }
 
 export const NUTRITION_FIELDS = [
-  'age', 'sex', 'heightCm', 'bodyFatPercent', 'activity', 'nutritionSafety',
+  'nutritionMode', 'age', 'sex', 'heightCm', 'bodyFatPercent', 'activity', 'nutritionSafety',
   'sessionMinutes', 'dietType', 'allergies', 'cuisine', 'mealsPerDay', 'planStartDate',
 ]
 
@@ -19,6 +19,7 @@ export function estimateBmr({ bodyweightKg, heightCm, age, sex, bodyFatPercent }
 export function nutritionStatus(profile) {
   if (profile && (profile.age < 18 && profile.age != null ||
       ['pregnant_or_breastfeeding', 'professional_support', 'prefer_not'].includes(profile.nutritionSafety))) return 'restricted'
+  if (profile?.nutritionMode && profile.nutritionMode !== 'estimate') return 'disabled'
   if (!profile || !Number.isInteger(profile.age) || profile.age > 120 ||
       !Number.isFinite(profile.heightCm) || profile.heightCm < 80 || profile.heightCm > 250 ||
       !Number.isFinite(profile.bodyweightKg) || profile.bodyweightKg < 20 || profile.bodyweightKg > 400 ||

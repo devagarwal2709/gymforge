@@ -53,6 +53,12 @@ function CurrentWeek({ data, profile, today }) {
       <button className="btn-primary" disabled={busy} onClick={generate}>{busy ? 'Loading…' : 'Build my meal plan'}</button></>}
     {meals && <><label>Week of {plan.week}<select disabled={busy} value={day} onChange={e => setDay(Number(e.target.value))}>
       {['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map((label, i) => <option key={label} value={i}>{label}</option>)}</select></label>
+      {profile.dietType==='mixed' && <label>Meals for this day<select disabled={busy} value={plan.dayDiets?.[day] ?? 'veg'} onChange={async e=>{
+        const diet=e.target.value
+        setBusy(true);setError('')
+        try {setPlan(await data.swapMeal(profile,today,{day,diet}))}
+        catch(err){setError(err.message)}finally{setBusy(false)}
+      }}><option value="veg">Vegetarian</option><option value="non_veg">Non-vegetarian</option></select></label>}
       <p><strong>{Math.round(meals.reduce((n, m) => n + m.calories, 0))} kcal · {Math.round(meals.reduce((n, m) => n + m.protein, 0))} g protein</strong>
         <br /><small>Daily targets {plan.inputs.calories} kcal · {plan.inputs.protein} g protein</small></p>
       {meals.map((meal, i) => <details key={i}><summary>Meal {i + 1} · {meal.name}</summary>

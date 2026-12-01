@@ -48,6 +48,7 @@ describe('workout plans', () => {
   })
 
   it('excludes marked movement patterns and pauses for notes it cannot safely apply', () => {
+    expect(planFor({injuries:'Knee, unrecognised area'}).days.every(day=>!day.exercises.length)).toBe(true)
     const knee = planFor({ injuries: 'Avoid squats for my knee' })
     expect(knee.days.flatMap(day => day.exercises).map(exercise => exercise.pattern)).not.toContain('squat')
     expect(knee.reasons.join(' ')).toContain('qualified professional')

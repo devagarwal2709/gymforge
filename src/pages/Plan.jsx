@@ -51,7 +51,7 @@ export default function Plan() {
   const sessions = plan.days.filter(day => day.exercises.length)
 
   return (
-    <Layout right={<Link to="/onboarding" className="nav-link">Edit answers <span aria-hidden="true">↗</span></Link>}>
+    <Layout right={<Link to="/settings" className="nav-link">Settings <span aria-hidden="true">↗</span></Link>}>
       <div className="page-header plan-intro">
         <div className="eyebrow">Your Plan — Week {week} of 12</div>
         <h1>{plan.name}</h1>
@@ -110,7 +110,7 @@ export default function Plan() {
           ))}
         </div> : <p className="muted para">{nutritionStatus(p) === 'restricted'
           ? 'For nutrition targets, consult a qualified healthcare professional.'
-          : <Link className="amber-link" to="/onboarding">Complete your nutrition profile</Link>}</p>}
+          : p.nutritionMode==='log' ? <Link to="/nutrition">Open food diary</Link> : <Link className="amber-link" to="/onboarding">Set up nutrition</Link>}</p>}
       </div>
 
     </Layout>

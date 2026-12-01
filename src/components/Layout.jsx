@@ -58,6 +58,7 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
         <div className="site-bar">
           <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />LIFT<span>STREAK</span></Link>
           <small>© {new Date().getFullYear()} LiftStreak</small>
+          <Link to="/settings" className="nav-link">Settings</Link>
           <Link to="/privacy" className="nav-link">Privacy and account</Link>
           <Link to="/exercises" className="nav-link">Exercise library <span aria-hidden="true">↗</span></Link>
         </div>

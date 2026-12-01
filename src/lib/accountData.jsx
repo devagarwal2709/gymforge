@@ -5,7 +5,7 @@ import { offlineData } from './offlineWorkout.js'
 import { SPLITS } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import { useAuth } from './AuthProvider.jsx'
-import { applyMealSwap, dietInputs, generateDiet, weekStart } from './dietPlan.js'
+import { changeDayDiet, applyMealSwap, dietInputs, generateDiet, weekStart } from './dietPlan.js'
 import { guestBehaviour, rememberSchedule } from './guestBehaviour.js'
 import { guestBody } from './bodyData.js'
 import { guestMeals, accountMeals } from './mealData.js'
@@ -101,7 +101,7 @@ function nutritionFields(profile) {
 
 function profileInput(profile) {
   const { goal, experience, days, equipment, unit, bodyweight, bodyweightKg, injuries } = profile
-  const kg = unit === 'lbs' && Number.isFinite(bodyweight) ? bodyweight / 2.205 : bodyweightKg
+  const kg = bodyweightKg ?? (unit === 'lbs' ? bodyweight / 2.205 : bodyweight)
   return { ...nutritionFields(profile), goal, experience, days, equipment, unit, bodyweightKg: kg, injuries }
 }
 
@@ -111,18 +111,28 @@ function listFavourites(favourites, query) {
     : Promise.resolve({ items: [], total: 0 })
 }
 
+const clearedNutritionAnswers = {nutritionMode:'later',activity:null,dietType:null,cuisine:null,mealsPerDay:null,bodyFatPercent:null}
+
 const guestData = {
+  async resetNutrition() {
+    const current=getProfile()
+    if(!current) throw new Error('Set up your profile first.')
+    return guestData.saveProfile({...current,...clearedNutritionAnswers})
+  },
   ...guestCustom,
   ...guestMeals,
   ...guestBody,
   ...guestBehaviour,
+  async resetMealPlan(date) {
+    if(read('gf_diet_plan')?.week===weekStart(date)) localStorage.removeItem('gf_diet_plan')
+  },
   async swapMeal(_profile, date, change) {
     const update = () => {
       const plan = read('gf_diet_plan')
       if (!plan || plan.week !== weekStart(date) || JSON.stringify(plan.inputs) !== JSON.stringify(dietInputs(getProfile()))) {
         throw new Error('Your plan changed. Reload the meal plan.')
       }
-      const updated = applyMealSwap(plan, change)
+      const updated = change.diet ? changeDayDiet(plan,change) : applyMealSwap(plan, change)
       localStorage.setItem('gf_diet_plan', JSON.stringify(updated))
       return updated
     }
@@ -200,6 +210,10 @@ const guestData = {
 }
 
 const serverData = {
+  async resetNutrition() {
+    return profileView((await api('PATCH','/me',clearedNutritionAnswers)).profile)
+  },
+  resetMealPlan: date=>api('DELETE','/diet-plans/current?date='+date),
   async listCustom(kind, from, to, owner) {
     const query = new URLSearchParams({ kind, ...(from ? { from, to } : {}) })
     return (await api('GET', '/custom-workouts?' + query, undefined, owner)).rows
@@ -215,7 +229,7 @@ const serverData = {
   saveMetric: row => api('PUT', '/body-progress', row),
   changeTarget: (today, reset) => api('POST', '/body-progress/target', { today, reset }),
   async swapMeal(_profile, date, change) {
-    return (await api('POST', '/diet-plans/swap', { ...change, date })).plan
+    return (await api('POST', change.diet ? '/diet-plans/day-diet' : '/diet-plans/swap', { ...change, date })).plan
   },
   async dietPlan(_profile, date, save) {
     const result = save ? await api('POST', '/diet-plans/generate', { date }) : await api('GET', '/diet-plans/current?date=' + date)
@@ -348,6 +362,11 @@ function AccountData({ children, loading, user }) {
     setSnapshot(current => ({ ...current, profile: saved, pendingImport: null }))
   }
 
+  async function resetNutrition() {
+    const profile = await data.resetNutrition()
+    setSnapshot(current=>({...current,profile}))
+  }
+
   async function changeTarget(today, reset) {
     await data.changeTarget(today, reset)
     if (user) await reload()
@@ -391,7 +410,7 @@ function AccountData({ children, loading, user }) {
   return (
     <AccountDataContext.Provider value={{
       data, ready: snapshot !== null, profile: snapshot?.profile, favourites: snapshot?.favourites,
-      error, reload, changeTarget, saveProfile, saveFavourite, notice, pendingImport: Boolean(snapshot?.pendingImport),
+      error, reload, changeTarget, resetNutrition, saveProfile, saveFavourite, notice, pendingImport: Boolean(snapshot?.pendingImport),
       decideImport, importBusy, importError,
     }}>
       <Fragment key={revision}>{children}</Fragment>

@@ -717,3 +717,10 @@ body:has(.modal[open]) { overflow: hidden; }
 .streak-tools p {color:var(--text-2);max-width:48ch}
 
 .hero-content h1 em { white-space: normal; }
+
+.profile-picker { min-width: 0; grid-column: 1 / -1; }
+.profile-options { display: flex; flex-wrap: wrap; gap: .5rem; max-height: 15rem; overflow: auto; }
+.profile-options label { display: inline-flex; align-items: center; gap: .4rem; padding: .5rem; }
+.profile-options input[type=checkbox] { width: 1rem; height: 1rem; }
+.measurement-list { padding: 0; list-style: none; max-height: 16rem; overflow: auto; }
+.measurement-list li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyMealSwap, mealAlternatives, weeklyShoppingList, dietInputs, generateDiet, weekStart } from './dietPlan.js'
+import { changeDayDiet, applyMealSwap, mealAlternatives, weeklyShoppingList, dietInputs, generateDiet, weekStart } from './dietPlan.js'
 import foods from '../data/dietIngredients.json' with { type: 'json' }
 
 const profile = { age: 28, sex: 'female', heightCm: 165, bodyweightKg: 65, activity: 'moderate',
@@ -61,4 +61,19 @@ it('checks every offered replacement against the full day and updates the seven-
   }
   expect(count).toBeGreaterThan(0)
   expect(() => applyMealSwap(plan, { day: 0, slot: 0, from: 'old meal', to: 'unknown' })).toThrow()
+})
+
+it('switches only the selected mixed day, keeps allergy exclusions, and can switch back',()=>{
+  const inputs=dietInputs({...profile,dietType:'mixed',allergies:'fish'})
+  const base=generateDiet(inputs,week)
+  const changed=changeDayDiet(base,{day:4,diet:'non_veg'})
+  expect(changed.days[4].some(meal=>'chicken' in meal.ingredients)).toBe(true)
+  expect(changed.days.flat().some(meal=>'fish' in meal.ingredients)).toBe(false)
+  expect(changed.days[3]).toBe(base.days[3])
+  expect(changeDayDiet(changed,{day:4,diet:'veg'}).days[4]).toEqual(base.days[4])
+  expect(()=>changeDayDiet(generateDiet(dietInputs({...profile,dietType:'mixed',allergies:'chicken,fish'}),week),{day:1,diet:'non_veg'})).toThrow()
+})
+
+it.each(['log','later'])('disables meal targets in %s mode even with complete previous answers',mode=>{
+  expect(()=>dietInputs({...profile,dietType:'veg',nutritionMode:mode})).toThrow()
 })

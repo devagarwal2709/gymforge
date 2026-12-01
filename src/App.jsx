@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useLayoutEffect } from 'react'
 import { Link, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './lib/AuthProvider.jsx'
+import Settings from './pages/Settings.jsx'
 import Privacy from './pages/Privacy.jsx'
 import Layout from './components/Layout.jsx'
 import Home from './pages/Home.jsx'
@@ -30,6 +31,7 @@ const pages = {
   '/register': ['Create an account', 'Create an account to sync your training across devices.'],
   '/forgot-password': ['Forgot password', 'Request a password reset email for your LiftStreak account.'],
   '/reset-password': ['Reset password', 'Choose a new password for your LiftStreak account.'],
+  '/settings': ['Settings','Manage your profile and reset selected records.'],
   '/privacy': ['Privacy and account', 'Review data use, export your records or delete your account.'],
 }
 
@@ -78,6 +80,7 @@ export default function App() {
       <ScrollTop />
       <Boundary key={pathname}>
         <Routes>
+          <Route path="/settings" element={<Settings />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/" element={<Home />} />
           <Route path="/onboarding" element={<Onboarding />} />
