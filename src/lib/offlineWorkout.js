@@ -43,6 +43,10 @@ export function offlineData(server, owner, notice) {
   }
   const customKey = row => [owner,'custom',row.kind,row.date,row.id]
   return { ...server,
+    async pendingCustomSets(date, sessionId) {
+      return (await pending()).filter(({ custom }) =>
+        custom?.kind === 'set' && custom.date === date && custom.payload.sessionId === sessionId).length
+    },
     async listCustom(kind, from = '', to = '9999-12-31') {
       return locked(async () => {
         try {
@@ -85,7 +89,7 @@ export function offlineData(server, owner, notice) {
             tx.objectStore('workouts').put(row,customKey(row))
           })
           notice('Saved on this device. Your custom workout will sync when you reconnect.')
-          return row
+          return { ...row, syncPending: true }
         }
         await transaction(['workouts'],'readwrite',tx => tx.objectStore('workouts').put(row,customKey(row)))
         return row
@@ -109,8 +113,8 @@ export function offlineData(server, owner, notice) {
     }),
     async loadWorkout(date) {
       return locked(async () => {
-        const rows = (await pending()).filter(row => row.date === date)
-        if (rows.length) return rows.at(-1).view
+        const rows = (await pending()).filter(row => !row.custom && row.date === date)
+        if (rows.length) return { ...rows.at(-1).view, syncPending: true }
         try {
           const session = await server.loadWorkout(date)
           await save(date, session)
@@ -136,7 +140,7 @@ export function offlineData(server, owner, notice) {
           return await read(date)
         } catch (err) {
           notice(err instanceof TypeError ? 'Saved on this device. Sets will sync when you reconnect.' : 'Set queued. Sync needs attention: ' + err.message)
-          return view
+          return { ...view, syncPending: true }
         }
       })
     },
@@ -148,8 +152,18 @@ export function offlineData(server, owner, notice) {
       await save(date,cleared)
       return cleared
     }) },
-    async deleteSet(...args) { return locked(async () => { await drain(); return server.deleteSet(...args) }) },
-    async adjustWorkout(...args) { return locked(async () => { await drain(); return server.adjustWorkout(...args) }) },
+    async deleteSet(date, ...args) { return locked(async () => {
+      await drain()
+      const updated = await server.deleteSet(date, ...args)
+      await save(date, updated)
+      return updated
+    }) },
+    async adjustWorkout(date, ...args) { return locked(async () => {
+      await drain()
+      const updated = await server.adjustWorkout(date, ...args)
+      await save(date, updated)
+      return updated
+    }) },
   }
 }
 export async function clearOffline(owner) {

@@ -1025,3 +1025,35 @@ details > summary:hover { color: var(--amber); }
 @media (max-width:430px) {
   .home-starts { grid-template-columns:minmax(0,1fr); }
 }
+
+/* Batch B: workout controls, recap and schedule editing */
+.gym-actions { margin-block:16px 10px; }
+.gym-actions button, .rest-actions button, .custom-gym-lift button { min-height:44px; }
+.gym-actions button, .workout-swap { white-space:normal; }
+.workout-sync { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; margin-block:8px; }
+.workout-sync button { min-height:36px; }
+.workout-last { margin-block:8px; }
+.workout-options button { display:grid; gap:3px; justify-items:start; text-align:left; }
+.workout-options small { color:var(--text-2); }
+.workout-change-preview { padding-inline-start:20px; }
+.workout-recap { display:grid; justify-items:start; gap:8px; margin-block:18px; }
+.workout-recap h2 { font-size:clamp(25px,4vw,36px); }
+.workout-recap .eyebrow { margin:0; }
+.workout-plate-fields { margin-block:14px; }
+.training-schedule-editor > :is(.weekday-buttons, .btn-row, .checkin-fields, .card) { margin-block:10px; }
+.training-schedule-editor .weekday-buttons button { flex:1 1 52px; padding-inline:6px; }
+.training-schedule-editor > button:last-child { margin-top:8px; }
+.custom-gym-lift { scroll-margin-top:96px; }
+.custom-gym-lift > button { margin-top:10px; }
+.custom-gym-lift ul { list-style:none; margin-top:10px; }
+.rest-actions { display:flex; gap:6px; flex-wrap:wrap; }
+.timer-bar .nav-inner { max-width:800px; }
+body:has(.timer-bar.visible) { padding-bottom:132px; }
+.page:has(.timer-bar.visible) { padding-bottom:24px; }
+@media (max-width:560px) {
+  .gym-actions > button { flex:1 1 100%; }
+  .timer-bar .nav-inner { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:6px 10px; }
+  .timer-bar .timer-next { display:block; }
+  .rest-actions { grid-column:1 / -1; }
+  .rest-actions > button { flex:1; }
+}

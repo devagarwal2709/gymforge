@@ -69,7 +69,7 @@ export function getBrowserWorkoutSessions(before) {
         weightKg: Number.isFinite(set.weight) && set.weight >= 0 ? set.weight : null,
       }
     }).filter(Boolean))
-    return sets.length || prescription ? [{ date, prescription, sets, skipped: Boolean(session.skipped) }] : []
+    return sets.length || prescription ? [{ date, prescription, sets, skipped: Boolean(session.skipped), endedEarly: Boolean(session.endedEarly) }] : []
   })
 }
 

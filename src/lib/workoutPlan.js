@@ -45,6 +45,12 @@ export function hasTrainingProfile(profile) {
   return Boolean(profile?.goal && profile.experience && SPLITS[profile.days] && profile.equipment)
 }
 
+export function usualTrainingDays(profile) {
+  const defaults = SPLITS[profile?.days]?.schedule.flatMap((day, index) => day === 'Rest' ? [] : [index]) ?? []
+  const selected = [...new Set(profile?.trainingWeekdays)].filter(day => Number.isInteger(day) && day >= 0 && day <= 6)
+  return selected.length === defaults.length ? selected.sort((a, b) => a - b) : defaults
+}
+
 export function planInputs(profile, favourites = []) {
   const note = profile.injuries?.trim() ?? ''
   const restricted = note && !/^(?:no|none|n\/a|no injuries|nothing)[.! ]*$/i.test(note)
@@ -56,6 +62,9 @@ export function planInputs(profile, favourites = []) {
     days: profile.days, experience: profile.experience, goal: profile.goal, equipment: profile.equipment,
     minutes: profile.sessionMinutes ?? 45, omit, restricted: Boolean(restricted),
     favourites: [...new Set(favourites.filter(slug => plannedExercises.has(slug)))].sort(),
+    ...(profile.trainingWeekdays?.length ? { weekdays: usualTrainingDays(profile) } : {}),
+    ...(Object.keys(profile.exerciseSwaps ?? {}).length ? { swaps: Object.fromEntries(Object.entries(profile.exerciseSwaps)
+      .filter(([from, to]) => plannedExercises.has(from) && plannedExercises.has(to)).sort(([a], [b]) => a.localeCompare(b))) } : {}),
   }
 }
 
@@ -117,7 +126,15 @@ export function generatePlan(input) {
       exercises.push(prescription(choice, input, input.favourites.includes(choice.slug)))
       if (exercises.length >= limit) break
     }
-    return { index, name: exercises.length ? bodyweight ? 'Bodyweight full body' : session[1] : 'Rest', exercises }
+    const used = new Set(exercises.map(exercise => exercise.id))
+    const preferred = exercises.map(exercise => {
+      const alternative = candidates.find(candidate => candidate.slug === input.swaps?.[exercise.id])
+      if (!alternative || used.has(alternative.slug) || !alternativeReason(plannedExercises.get(exercise.id), alternative)) return exercise
+      used.add(alternative.slug)
+      const replacement = prescription(alternative, input, false)
+      return { ...replacement, reason: 'Your saved alternative. ' + alternativeReason(plannedExercises.get(exercise.id), alternative) }
+    })
+    return { index, name: preferred.length ? bodyweight ? 'Bodyweight full body' : session[1] : 'Rest', exercises: preferred }
   })
   const reasons = [
     input.days + ' selected days per week · up to ' + minutes + ' minutes per workout.',
@@ -127,7 +144,12 @@ export function generatePlan(input) {
   if (limited) reasons.push(paused
     ? 'LiftStreak couldn’t match your injury note to movements it can exclude. Ask a qualified professional which movements to avoid before starting a plan.'
     : 'Excluded movement patterns: ' + input.omit.map(pattern=>movement[pattern][0]).join(', ') + '. Ask a qualified professional which exercises suit you before training around an injury.')
-  return { name: bodyweight ? 'Bodyweight plan' : name, minutes, equipment: input.equipment, reasons, days }
+  const training = days.filter(day => day.exercises.length)
+  const schedule = input.weekdays?.length === training.length ? days.map(({ index }) => {
+    const position = input.weekdays.indexOf(index)
+    return position < 0 ? { index, name: 'Rest', exercises: [] } : { ...training[position], index }
+  }) : days
+  return { name: bodyweight ? 'Bodyweight plan' : name, minutes, equipment: input.equipment, reasons, days: schedule }
 }
 
 export function dayIndex(date) {
@@ -136,6 +158,7 @@ export function dayIndex(date) {
 
 export function scheduledWorkout(plan, date) {
   if(plan?.overrides?.[date]) return plan.overrides[date]
+  if(plan?.makeupSources?.[date]) return null
   const day = plan?.days[dayIndex(date)]
   return day?.exercises.length ? { name: day.name, exercises: day.exercises } : null
 }

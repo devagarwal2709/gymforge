@@ -4,9 +4,10 @@ import { useAccountData } from '../lib/accountData.jsx'
 import MakeupChoices from './MakeupChoices.jsx'
 import ReminderEditor from './ReminderEditor.jsx'
 import { reminderClock } from '../lib/trainingCheckin.js'
+import { UpcomingWorkoutMove, UsualTrainingDays } from './TrainingScheduleEditor.jsx'
 
 export default function TrainingReview({ today, plan, onPlanChange }) {
-  const { data } = useAccountData()
+  const { data, profile } = useAccountData()
   const navigate = useNavigate()
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const [review, setReview] = useState(null)
@@ -39,7 +40,7 @@ export default function TrainingReview({ today, plan, onPlanChange }) {
     try {
       setReview(await data.coachAction(today, zone, plan, action, date, details))
       setNotice(action==='disable'?'Reminders turned off.':'Changes saved.')
-      if(action==='apply' || action==='undo')onPlanChange()
+      if(['apply','undo','moveUpcoming'].includes(action))onPlanChange()
       if (action === 'recovery') navigate('/workout')
     } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
@@ -57,6 +58,8 @@ export default function TrainingReview({ today, plan, onPlanChange }) {
         <div><strong>{review.streak} sessions</strong><p>Current training streak · rest days are free</p></div></div>
       {review.freezeDate && <button className="btn-ghost" disabled={busy} onClick={() => act('freeze', review.freezeDate)}>Use this week’s streak freeze for {review.freezeDate}</button>}
       <MakeupChoices review={review} busy={busy} act={act}/>
+      <UsualTrainingDays key={profile.days} profile={profile}/>
+      <UpcomingWorkoutMove options={review.upcoming ?? []} busy={busy} act={act}/>
       {notice && <p role="status">{notice}</p>}
       {review.recovery && !review.offer && <div><h3>Ease back in</h3><p>Your last two scheduled sessions were missed. Today you can do one easy set of each of up to two lifts.</p>
         <button className="btn-primary" disabled={busy} onClick={() => act('recovery')}>Start easy return</button></div>}

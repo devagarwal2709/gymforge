@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { customSessions } from '../lib/customSessions.js'
 import { setText } from '../lib/exerciseTracking.js'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
 import { useLocalDate } from '../lib/useLocalDate.js'
 import { historyRange, summarizeHistory } from '../lib/workoutHistory.js'
+import { dayNumber } from '../lib/bodyProgress.js'
+import { WorkoutRecap } from '../components/WorkoutTools.jsx'
 
 const label = key => new Date(key + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
@@ -16,7 +18,7 @@ function Bars({ rows }) {
   </li>)}</ul>
 }
 
-function Results({ days, trends, weeks, refresh }) {
+function Results({ days, trends, weeks, refresh, selectedDate, selectedSession }) {
   const {data}=useAccountData()
   const [error,setError]=useState('')
   const [resetting,setResetting]=useState(false)
@@ -29,6 +31,10 @@ function Results({ days, trends, weeks, refresh }) {
   }
   const [choice, setChoice] = useState('')
   const [metric, setMetric] = useState('weight')
+  const highlighted = days.find(day => day.date === selectedDate && (selectedSession ? day.id === selectedSession : !day.custom))
+  useEffect(() => {
+    if (highlighted) document.getElementById('history-recap-' + highlighted.id)?.focus()
+  }, [highlighted])
   if (!days.length) return <p className="card">No workouts saved in this period.</p>
   const slug = trends.has(choice) ? choice : trends.keys().next().value
   const points = trends.get(slug)?.points ?? []
@@ -51,8 +57,13 @@ function Results({ days, trends, weeks, refresh }) {
       {Array.from(weeks).reverse().map(([week, totals]) => <div key={week}><h3>Week of {label(week)}</h3>
         <Bars rows={Array.from(totals, ([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)} /></div>)}
     </section>}
-    {days.length>0 && <section className="card"><h2>Workout log</h2>{days.map(day => <details key={day.date+day.id}><summary>
+    {days.length>0 && <section className="card"><h2>Workout log</h2>{days.map(day => <details key={day.date+day.id} open={day === highlighted || undefined}>
+      <summary tabIndex={0} id={'history-recap-' + day.id}>
       {label(day.date)} · {day.name} · {day.status}</summary>
+      {day.lifts.length > 0 && <WorkoutRecap name={day.name} partial={day.partial} total={day.total}
+        completed={day.lifts.reduce((count, lift) => count + lift.sets.length, 0)} exercises={day.lifts.length}>
+        {!day.custom && <Link className="amber-link" to={'/workout?date=' + day.date + '&view=recap'}>View personal bests and next target →</Link>}
+      </WorkoutRecap>}
       {day.lifts.length ? day.lifts.map(lift => <div key={lift.name}><strong>{lift.name}</strong><ul>{lift.sets.map(set =>
         <li key={set.setNumber}>{day.custom ? <CustomSet date={day.date} set={set} refresh={refresh}/> : <>Set {set.setNumber} · {set.reps ?? '—'} reps · {set.weightKg == null ? 'Weight unrecorded' : set.weightKg + ' kg'}{set.rpe != null && ' · RPE ' + set.rpe}</>}</li>)}</ul></div>) : <p>No working sets logged.</p>}
       {day.custom ? <button disabled={resetting} onClick={()=>reset(day)}>Reset this workout</button>
@@ -94,7 +105,13 @@ export default function History() {
   const { data, ready } = useAccountData()
   const [today] = useLocalDate()
   const [entryDate,setEntryDate]=useState(today)
-  const [page, setPage] = useState(0)
+  const [params] = useSearchParams()
+  const selectedDate = params.get('date')
+  const selectedSession = params.get('session')
+  const [page, setPage] = useState(() => {
+    const offset = dayNumber(historyRange(today, 0).from) - dayNumber(selectedDate ?? today)
+    return Number.isFinite(offset) && offset > 0 ? Math.ceil(offset / 28) : 0
+  })
   const [retry, setRetry] = useState(0)
   const { from, to } = historyRange(today, page)
   const [result, setResult] = useState(null)
@@ -120,6 +137,6 @@ export default function History() {
       {current.changes.map(d=><details key={d.source}><summary>{label(d.source)} · {d.name} · {d.kind==='skip'?'Skipped':d.kind==='move'?'Moved':d.kind==='easy'?'Easy return':'Redistributed'}</summary>
         {d.changes.map(c=><p key={c.date}>{label(c.date)} · {c.details.join(' · ')}</p>)}</details>)}</section>}
     {!current ? <p role="status">Loading history…</p> : current.error ? <p role="alert">{current.error} <button onClick={() => { setResult(null); setRetry(retry + 1) }}>Try again</button></p>
-      : <Results {...current.history} refresh={()=>setRetry(n=>n+1)} />}
+      : <Results {...current.history} selectedDate={selectedDate} selectedSession={selectedSession} refresh={()=>setRetry(n=>n+1)} />}
   </Layout>
 }

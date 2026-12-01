@@ -1,5 +1,5 @@
 import { selectedChoice,reminderClock } from '../../src/lib/trainingCheckin.js'
-import { decisionKey } from '../../src/lib/makeup.js'
+import { decisionKey, upcomingDecision } from '../../src/lib/makeup.js'
 import { randomUUID } from 'node:crypto'
 import { trainingSnapshot } from '../training-snapshot.js'
 import { Router } from 'express'
@@ -15,7 +15,7 @@ const wrap = fn => (req, res, next) => fn(req, res).catch(next)
 const args = z.object({ today: localDate, zone: z.string().max(80).refine(zone => {
   try { new Intl.DateTimeFormat('en', { timeZone: zone }); return true } catch { return false }
 }) })
-const actions = args.extend({ action: z.enum(['freeze','recovery','enable','disable','dismiss','apply','undo']), date: localDate.optional(), choice:z.string().max(12000).optional(), reason:z.enum(['sick','injured','travelling','other']).default('other'),
+const actions = args.extend({ action: z.enum(['freeze','recovery','enable','disable','dismiss','apply','undo','moveUpcoming']), date: localDate.optional(), target: localDate.optional(), choice:z.string().max(12000).optional(), reason:z.enum(['sick','injured','travelling','other']).default('other'),
   settings:z.object({minute:z.number().int().min(0).max(1439),weekdays:z.array(z.number().int().min(0).max(6)).min(1).max(7),zone:args.shape.zone}).optional() })
 
 // The daily Vercel job materializes local-day reminders. Opening Plan also catches up after downtime.
@@ -43,24 +43,28 @@ router.get('/', wrap(async (req,res) => {
   res.json((await trainingSnapshot(prisma, req.userId, today, zone)).result)
 }))
 router.post('/', wrap(async (req,res) => {
-  const { today, zone, action, date,choice,reason,settings } = actions.parse(req.body)
+  const { today, zone, action, date,target,choice,reason,settings } = actions.parse(req.body)
   if (today !== new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())) {
     throw accountError(409, 'DATE_CHANGED', 'Refresh Plan for your current local date.')
   }
   const userId = req.userId
   const result = await writeAccount(userId, async tx => {
     const { plan, result: review } = await trainingSnapshot(tx, userId, today, zone)
-    if(action==='apply'){
+    if(action==='apply' || action==='moveUpcoming'){
       const existing=review.active.find(d=>d.source===date)
+      if(action==='moveUpcoming' && existing?.upcoming && existing.changes[0]?.date===target) return review
       if(existing && decisionKey(existing)===choice && (existing.kind!=='skip' || reason===existing.reason)) return review
       let selection
-      try {selection=selectedChoice(review,date,choice,reason,plan?.version)}
+      try {
+        selection = action === 'moveUpcoming' ? upcomingDecision(review, today, date, target, plan?.version) :
+          { ...selectedChoice(review,date,choice,reason,plan?.version), appliedOn: today }
+      }
       catch(err){throw accountError(409,'OFFER_CHANGED',err.message)}
       await tx.behaviourEvent.create({data:{userId,type:'makeup',key:date,payload:selection}})
       await tx.behaviourEvent.create({data:{userId,type:'makeup.apply',key:randomUUID(),payload:selection}})
     }else if(action==='undo'){
       const decision=review.active.find(d=>d.source===date)
-      if(!decision || await tx.workoutSession.count({where:{userId,date:{in:decision.changes.map(c=>c.date)}}}))
+      if(!decision || decision.started || await tx.workoutSession.count({where:{userId,date:{in:decision.changes.map(c=>c.date)}}}))
         throw accountError(409,'WORKOUT_STARTED','A changed workout has already started, or the week has ended.')
       await tx.behaviourEvent.deleteMany({where:{userId,type:'makeup',key:date}})
       await tx.behaviourEvent.create({data:{userId,type:'makeup.undo',key:randomUUID(),payload:{source:date}}})

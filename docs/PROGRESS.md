@@ -356,3 +356,13 @@ The first-visit homepage gives equal space to building a training plan and loggi
 Training setup previews the generated week and hands off to Plan, which offers separate nutrition setup. Training and nutrition drafts are saved in the current tab and cleared after submission. Nutrition setup can save without training preferences, with a separate goal for its estimates. Existing profiles continue to use their training goal as the fallback until an explicit nutrition goal is set.
 
 Apply `20261201010000_independent_nutrition_setup` before deploying. The migration makes training answers optional for a nutrition-only profile and adds its nutrition goal. Chrome covered the guest flow at 320, 390, 768 and 1440 pixels. A disposable PostgreSQL database verified creating nutrition first, generating a workout plan later and preserving each flow's preferences.
+
+### Experience Batch B
+
+Scheduled and custom workouts have larger set controls, a previous-set shortcut, a barbell plate calculator and an adjustable rest timer. Active timers survive a refresh in the same tab. Signed-in users can see when a set is queued on this device and retry syncing it. Scheduled plan changes and finishing a scheduled workout early require a connection for signed-in users.
+
+During a scheduled workout, Equipment busy? offers compatible alternatives and explains the match. A swap can change the remaining sets, save a preference for future plans, or do both. A partially swapped exercise keeps its original logged sets and does not drive automatic load increases. The Plan check-in lets users choose their regular weekdays or confirm a one-time move to an available rest day in the current week. Shortening or making up a workout shows the affected sets before saving.
+
+Workout recaps show saved sets, personal bests where history is available and a next-session suggestion. A scheduled workout finished early remains visible in History as a partial session, with the option to resume it.
+
+Apply `20261201020000_workout_experience` before deploying. It stores usual training days, exercise preferences and the finish-early timestamp. No new packages or seed changes are required.

@@ -31,6 +31,10 @@ export const profileInput = z.object({
   cuisine: z.string().max(100).nullable().optional(),
   mealsPerDay: z.number().int().min(1).max(8).nullable().optional(),
   planStartDate: localDate.nullable().optional(),
+  trainingWeekdays: z.array(z.number().int().min(0).max(6)).max(6)
+    .refine(days => new Set(days).size === days.length, 'Choose each day once').optional(),
+  exerciseSwaps: z.record(z.string().min(1).max(200), z.string().min(1).max(200))
+    .refine(swaps => Object.keys(swaps).length <= 200, 'Too many exercise preferences').optional(),
 })
 
 export const recordId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/, 'Invalid record ID')

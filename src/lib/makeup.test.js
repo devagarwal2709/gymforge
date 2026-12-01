@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {generatePlan,planInputs} from './workoutPlan.js'
-import {makeupOffer,applyWeekChoices,decisionKey} from './makeup.js'
+import {makeupOffer,applyWeekChoices,decisionKey,upcomingDecision} from './makeup.js'
 import {checkin,selectedChoice,reminderClock} from './trainingCheckin.js'
 const start='2026-11-30'
 const inputs=(days,today,extra={})=>{
@@ -8,6 +8,16 @@ const inputs=(days,today,extra={})=>{
   const plan={...generatePlan(planInputs(profile)),version:'one'}
   return {today,start,profile,plan,sessions:[],custom:[],freezes:[],decisions:[],schedules:[],...extra}
 }
+it('moves one upcoming session to a safe unused rest day and keeps the set prescription', () => {
+  const state = inputs('3', '2026-12-05')
+  state.plan = { ...generatePlan(planInputs({ ...state.profile, trainingWeekdays: [1, 3, 5] })), version: 'one' }
+  const choice = upcomingDecision(checkin(state), state.today, '2026-12-05', '2026-12-06', 'one')
+  const adjusted = applyWeekChoices(state.plan, state.profile, [choice])
+  expect(adjusted.makeupSources[choice.source]).toBe('Moved')
+  expect(adjusted.overrides['2026-12-06'].exercises).toEqual(state.plan.days[5].exercises)
+  const busy = checkin({ ...state, sessions: [{ date: '2026-12-06', sets: [] }] })
+  expect(() => upcomingDecision(busy, state.today, '2026-12-05', '2026-12-06', 'one')).toThrow()
+})
 it.each([
   ['3','2026-12-01','2026-11-30',['spread','skip']],
   ['4','2026-12-02','2026-12-01',['move','spread','skip']],

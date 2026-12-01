@@ -7,7 +7,10 @@ import { fetchExercises } from '../lib/library.js'
 import { trackingLabels, setText } from '../lib/exerciseTracking.js'
 import { dateKey } from '../lib/storage.js'
 import { customDraftKey, readCustomDraft } from '../lib/customWorkoutData.js'
-import { hasTrainingProfile } from '../lib/workoutPlan.js'
+import { hasTrainingProfile, scheduledWorkout } from '../lib/workoutPlan.js'
+import { shiftDate } from '../lib/bodyProgress.js'
+import { useRestTimer } from '../lib/useRestTimer.js'
+import { PlateCalculator, RecapHistoryLink, RestBar, WorkoutRecap } from '../components/WorkoutTools.jsx'
 
 const uuid = () => crypto.randomUUID()
 const blank = () => ({ name:'', exercises:[], sessionId:null })
@@ -15,14 +18,14 @@ function makeRow(kind,payload) { return { id:uuid(), kind, date:dateKey(), paylo
 
 export default function CustomWorkout() {
   const { user, loading } = useAuth()
-  const { data,profile,favourites } = useAccountData()
+  const { data,profile,favourites,notice } = useAccountData()
   return <Layout back="/workout" backLabel="Scheduled workout">
     <div className="page-header"><div className="eyebrow">Workout</div><h1>Custom workout</h1></div>
-    {loading ? <p role="status">Loading…</p> : <Builder key={user?.id || 'guest'} owner={user?.id || 'guest'} data={data} profile={profile} favourites={favourites}/>}
+    {loading ? <p role="status">Loading…</p> : <Builder key={user?.id || 'guest'} owner={user?.id || 'guest'} data={data} profile={profile} favourites={favourites} syncNotice={notice}/>}
   </Layout>
 }
 
-function Builder({ owner, data, profile, favourites }) {
+function Builder({ owner, data, profile, favourites, syncNotice }) {
   const key = customDraftKey(owner)
   const [params]=useSearchParams()
   const [draft,setDraft] = useState(() => {
@@ -32,16 +35,22 @@ function Builder({ owner, data, profile, favourites }) {
   const [routines,setRoutines] = useState([])
   const [personal,setPersonal] = useState([])
   const [scheduled,setScheduled]=useState(false)
+  const [plateOpen, setPlateOpen] = useState(false)
+  const [recap, setRecap] = useState(null)
+  const [pendingSets, setPendingSets] = useState(0)
+  const [queuedSets, setQueuedSets] = useState(0)
+  const [retryingSync, setRetryingSync] = useState(false)
   const chosenDate=draft.date || dateKey()
+  const rest = useRestTimer(JSON.stringify([owner, 'custom']), Boolean(draft.sessionId) && chosenDate === dateKey())
   useEffect(()=>{
     let active=true
     if(hasTrainingProfile(profile)) data.getPlan(profile,favourites).then(plan=>{
-      const day=(new Date(chosenDate+'T12:00:00').getDay()+6)%7
-      if(active)setScheduled(Boolean(plan?.days[day]?.exercises.length))
+      if(active)setScheduled(Boolean(scheduledWorkout(plan, chosenDate)))
     }).catch(()=>{if(active)setScheduled(false)})
     return ()=>{active=false}
   },[data,profile,favourites,chosenDate])
   const [logged,setLogged] = useState([])
+  const [recent, setRecent] = useState([])
   useEffect(() => {
     let active=true
     if (draft.sessionId) {
@@ -49,9 +58,18 @@ function Builder({ owner, data, profile, favourites }) {
       data.listCustom('set',today,today).then(rows=>{
         if(active)setLogged(current=>[...new Map([...rows.filter(r=>r.payload.sessionId===draft.sessionId),...current].map(r=>[r.id,r])).values()])
       }).catch(err=>{if(active)setError(err.message)})
-    } else setLogged([])
+      data.listCustom('set', shiftDate(today, -84), shiftDate(today, -1)).then(rows => {
+        if (active) setRecent(rows)
+      }).catch(() => {})
+    } else { setLogged([]); setRecent([]) }
     return ()=>{active=false}
   },[data,draft.sessionId,chosenDate])
+  useEffect(() => {
+    if (!data.pendingCustomSets || !draft.sessionId) return
+    let active = true
+    data.pendingCustomSets(chosenDate, draft.sessionId).then(count => { if (active) setQueuedSets(count) }).catch(() => {})
+    return () => { active = false }
+  }, [data, draft.sessionId, chosenDate, logged, syncNotice])
   const [query,setQuery] = useState('')
   const [matches,setMatches] = useState([])
   const [searchError,setSearchError] = useState('')
@@ -60,7 +78,9 @@ function Builder({ owner, data, profile, favourites }) {
   const [notice,setNotice] = useState('')
   const [busy,setBusy] = useState(false)
   const [searched,setSearched] = useState(false)
-  useEffect(() => { sessionStorage.setItem(key,JSON.stringify(draft)) },[draft,key])
+  useEffect(() => {
+    try { sessionStorage.setItem(key, JSON.stringify(draft)) } catch {}
+  }, [draft, key])
   useEffect(() => {
     let active = true
     Promise.all([data.listCustom('routine'),data.listCustom('movement')]).then(([saved, moves]) => {
@@ -95,15 +115,67 @@ function Builder({ owner, data, profile, favourites }) {
     setDraft({...draft,exercises})
   }
   const personalMatches = personal.map(row=>row.payload).filter(ex=>ex.name.toLowerCase().includes(query.trim().toLowerCase()))
+  if (recap) return <WorkoutRecap {...recap}>
+    <div className="btn-row">
+      <RecapHistoryLink date={recap.date} id={recap.id} />
+      <button className="btn-ghost" type="button" onClick={() => setRecap(null)}>Start another workout</button>
+    </div>
+  </WorkoutRecap>
+
+  function finish() {
+    const movements = draft.exercises.filter(ex => logged.some(row => row.payload.exercise.slug === ex.slug))
+    const records = movements.flatMap(ex => {
+      const earlier = recent.filter(row => row.payload.exercise.slug === ex.slug).map(row => row.payload)
+      const current = logged.filter(row => row.payload.exercise.slug === ex.slug).map(row => row.payload)
+      const metric = { weight: 'weightKg', reps: 'reps', time: 'seconds', distance: 'distanceKm' }[ex.mode]
+      const previous = earlier.map(set => set[metric]).filter(Number.isFinite)
+      return previous.length && Math.max(...current.map(set => set[metric])) > Math.max(...previous) ? [ex.name + ' · Best in the last 12 weeks'] : []
+    })
+    const first = movements[0]
+    const last = first && logged.filter(row => row.payload.exercise.slug === first.slug).sort((a, b) => b.payload.loggedAt - a.payload.loggedAt)[0]
+    rest.stop()
+    setRecap({ name: draft.name, date: chosenDate, id: draft.sessionId, completed: logged.length, exercises: movements.length,
+      records, next: last && 'Start with ' + setText(last.payload) + ' on ' + first.name + ' if it felt manageable.' })
+    setDraft(blank())
+  }
+
   if (draft.sessionId) return <>
     <h2>{draft.name || 'Custom workout'}</h2>
-    {draft.exercises.map((ex,i)=><SetLogger key={i + ex.slug} exercise={ex} session={draft} data={data} saved={logged.filter(row=>row.payload.exercise.slug===ex.slug)} onLog={row=>setLogged(items=>[...items,row])}/>)}
-    {logged.length>0 && <button className="btn-ghost" disabled={busy} onClick={async()=>{
+    <div className="gym-actions btn-row">
+      <button className="btn-ghost" type="button" onClick={() => setPlateOpen(true)}>Plate calculator</button>
+      <button className="btn-primary" type="button" onClick={() => {
+        const last = logged.at(-1)?.payload.exercise.slug
+        const index = draft.exercises.findIndex(ex => ex.slug === last)
+        document.getElementById('custom-lift-' + draft.exercises[(index + 1) % draft.exercises.length]?.slug)?.focus()
+      }}>Next exercise</button>
+    </div>
+    {draft.exercises.map((ex, i) => <SetLogger key={i + ex.slug} exercise={ex} session={draft} data={data}
+      timerKey={JSON.stringify([owner, draft.sessionId, ex.slug])}
+      saved={logged.filter(row => row.payload.exercise.slug === ex.slug)}
+      lastSession={recent.filter(row => row.payload.exercise.slug === ex.slug && row.payload.exercise.mode === ex.mode)
+        .sort((a, b) => b.payload.loggedAt - a.payload.loggedAt)[0]?.payload}
+      onPending={change => setPendingSets(count => count + change)}
+      onLog={row => { setLogged(items => [...items, row]); rest.start(90, ex.name) }} />)}
+    {logged.length > 0 && <p className="workout-sync muted small" role="status">
+      {pendingSets || retryingSync ? 'Saving or syncing…' : owner === 'guest' ? 'Saved on this device' :
+        queuedSets ? 'Saved on this device · Sync pending' : 'Synced to your account'}
+      {queuedSets > 0 && data.sync && <button className="amber-link" disabled={retryingSync} onClick={async () => {
+        setRetryingSync(true)
+        setError('')
+        try {
+          await data.sync()
+          setQueuedSets(await data.pendingCustomSets(chosenDate, draft.sessionId))
+        } catch (err) { setError(err.message) }
+        finally { setRetryingSync(false) }
+      }}>Try sync again</button>}
+    </p>}
+    {logged.length>0 && <button className="btn-ghost" disabled={busy || pendingSets > 0} onClick={async()=>{
       if(!window.confirm('Reset '+draft.name+' on '+chosenDate+' and clear '+logged.length+' sets?'))return
       setBusy(true)
       try {
         await data.resetCustom(chosenDate,draft.sessionId,logged.length)
         setLogged([])
+        rest.stop()
         setDraft({...draft,sessionId:null,credited:false})
         setNotice('Workout reset. Your exercise list is ready to use again.')
       }catch(err){setError(err.message)}finally{setBusy(false)}
@@ -116,8 +188,14 @@ function Builder({ owner, data, profile, favourites }) {
         setDraft({...draft,credited:true})
       } catch(err){setError(err.message)} finally{setBusy(false)}
     }}>{draft.credited?'Counted toward your schedule':'Count as scheduled workout for '+chosenDate}</button>}
-    <div className="btn-row spaced"><button className="btn-primary" onClick={() => { setDraft(blank()); setNotice('Workout finished. Your logged sets are in History.') }}>Finish workout</button>
+    <div className="btn-row spaced"><button className="btn-primary" disabled={busy || pendingSets > 0 || !logged.length} onClick={finish}>Finish workout</button>
     <Link className="btn-ghost" to="/history">View History</Link></div>
+    {!logged.length && <button className="btn-ghost" disabled={pendingSets > 0} onClick={() => {
+      rest.stop()
+      setDraft({ ...draft, sessionId: null })
+    }}>Back to exercise list</button>}
+    <PlateCalculator open={plateOpen} close={() => setPlateOpen(false)} />
+    <RestBar rest={rest} />
   </>
   return <div className="stack">
     {routines.length>0 && <section className="card"><h2>My routines</h2>{routines.map(row=><button key={row.id} className="btn-ghost" onClick={()=>{
@@ -165,40 +243,60 @@ function Builder({ owner, data, profile, favourites }) {
   </div>
 }
 
-function SetLogger({exercise,session,data,saved,onLog}) {
-  const [start,setStart]=useState(null)
+function SetLogger({ exercise, session, data, saved, lastSession, onLog, onPending, timerKey }) {
+  const holdKey = 'gf-exercise-timer-' + timerKey
+  const [start, setStart] = useState(() => {
+    try { return Number(sessionStorage.getItem(holdKey)) || null } catch { return null }
+  })
   const [now,setNow]=useState(Date.now)
   const [seconds,setSeconds]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const timed=['time','distance'].includes(exercise.mode)
+  const last = [...saved].sort((a, b) => b.payload.loggedAt - a.payload.loggedAt)[0]?.payload ?? lastSession
   useEffect(()=>{
     if(start===null) return
     const timer=setInterval(()=>setNow(Date.now()),250)
     return ()=>clearInterval(timer)
   },[start])
-  async function submit(e) {
-    e.preventDefault()
-    const form=new FormData(e.currentTarget)
-    const payload={sessionId:session.sessionId,sessionName:session.name,exercise,loggedAt:Date.now()}
-    for(const k of ['reps','weightKg','distanceKm','seconds']) if(form.has(k))payload[k]=Number(form.get(k))
-    setBusy(true);setError('')
+  async function save(values) {
+    if (busy || start !== null) return
+    const payload = { sessionId: session.sessionId, sessionName: session.name, exercise, loggedAt: Date.now() }
+    for (const field of ['reps', 'weightKg', 'distanceKm', 'seconds']) {
+      if (values[field] != null) payload[field] = Number(values[field])
+    }
+    setBusy(true);setError('');onPending(1)
     try { const row=await data.saveCustom({...makeRow('set',payload),date:session.date || dateKey()});onLog(row) }
     catch(err){setError(err.message)}
-    finally{setBusy(false)}
+    finally{setBusy(false);onPending(-1)}
   }
-  return <section className="card spaced"><h3>{exercise.name}</h3>
-    <form className="stack" onSubmit={submit}>
+  function toggleTimer() {
+    if (start === null) {
+      const time = Date.now()
+      setNow(time)
+      setStart(time)
+      try { sessionStorage.setItem(holdKey, String(time)) } catch {}
+    } else {
+      setSeconds(String(Math.min(86400, Math.max(1, Math.round((Date.now() - start) / 1000)))))
+      setStart(null)
+      try { sessionStorage.removeItem(holdKey) } catch {}
+    }
+  }
+  return <section className="card spaced custom-gym-lift" id={'custom-lift-' + exercise.slug} tabIndex={-1}><h3>{exercise.name}</h3>
+    {lastSession && <p className="muted small">Last session · {setText(lastSession)}</p>}
+    <form className="stack" onSubmit={e => {
+      e.preventDefault()
+      save(Object.fromEntries(new FormData(e.currentTarget)))
+    }}>
       {!timed && <label>Reps<input name="reps" type="number" min="1" max="10000" required/></label>}
       {exercise.mode==='weight' && <label>Weight (kg)<input name="weightKg" type="number" min="0" max="2000" step="any" required/></label>}
       {timed && <><label>Time (seconds)<input name="seconds" type="number" min="1" max="86400" required disabled={start!==null} value={seconds} onChange={e=>setSeconds(e.target.value)}/></label>
-        <button type="button" className="btn-ghost" onClick={()=>{
-          if(start===null){const t=Date.now();setNow(t);setStart(t)}
-          else{setSeconds(String(Math.max(1,Math.round((Date.now()-start)/1000))));setStart(null)}
-        }}>{start===null?'Start timer':'Stop timer · '+Math.floor((now-start)/1000)+' s'}</button></>}
+        <button type="button" className="btn-ghost" onClick={toggleTimer}>{start===null?'Start timer':'Stop timer · '+Math.floor((now-start)/1000)+' s'}</button></>}
       {exercise.mode==='distance' && <label>Distance (km)<input name="distanceKm" type="number" step="any" min="0.000001" max="1000" required/></label>}
       <button className="btn-primary" disabled={busy || start!==null}>Log set</button>
     </form>
+    {last && <button type="button" className="btn-ghost" disabled={busy || start !== null}
+      onClick={() => save(last)}>Repeat last set · {setText(last)}</button>}
     <ul aria-live="polite">{[...saved].sort((a,b)=>a.payload.loggedAt-b.payload.loggedAt).map((row,i)=><li key={row.id}>Set {i+1} · {setText(row.payload)}</li>)}</ul>
     {error && <p role="alert">{error}</p>}</section>
 }

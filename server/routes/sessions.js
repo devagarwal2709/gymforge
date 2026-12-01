@@ -25,14 +25,14 @@ const logInput = setInput.extend({ id: recordId, adjustmentVersion: revision.def
 const actionInput = z.object({
   adjustmentVersion: revision,
   action: z.discriminatedUnion('type', [
-    z.object({ type: z.literal('swap'), from: exerciseSlug, to: exerciseSlug }),
+    z.object({ type: z.literal('swap'), from: exerciseSlug, to: exerciseSlug, scope: z.enum(['today','future','both']).optional() }),
     z.object({ type: z.literal('skip'),reason:z.enum(['sick','injured','travelling','other']).optional() }),
-    z.object({type:z.enum(['resume','shorten'])}),
+    z.object({type:z.enum(['resume','shorten','finish'])}),
   ]),
 })
 const progressInput = z.object({
   before: localDate,
-  slugs: z.string().max(1406).transform(value => value.split(',')).pipe(z.array(exerciseSlug).min(1).max(7)),
+  slugs: z.string().max(1607).transform(value => value.split(',')).pipe(z.array(exerciseSlug).min(1).max(8)),
 })
 
 async function findSession(db, id, userId) {
@@ -113,7 +113,7 @@ router.post('/:id/reset', wrap(async(req,res)=>{
     const count=await tx.sessionSet.count({where:{sessionId:id,done:true}})
     if(count!==input.count)throw accountError(409,'WORKOUT_CHANGED','Your sets changed. Refresh before resetting.')
     await tx.sessionSet.deleteMany({where:{sessionId:id}})
-    return tx.workoutSession.update({where:{id},data:{adjustmentVersion:{increment:1},finishedAt:null,skippedAt:null},include:{sets:true}})
+    return tx.workoutSession.update({where:{id},data:{adjustmentVersion:{increment:1},finishedAt:null,endedEarlyAt:null,skippedAt:null},include:{sets:true}})
   })
   res.json({session:sessionView(session)})
 }))
@@ -135,6 +135,7 @@ router.post('/:id/sets', wrap(async (req, res) => {
     const current = await findSession(tx, sessionId, req.userId)
     checkVersion(current, body.adjustmentVersion)
     if (current.skippedAt) throw accountError(409, 'WORKOUT_SKIPPED', 'Resume this workout before logging sets.')
+    if (current.endedEarlyAt) throw accountError(409, 'WORKOUT_FINISHED', 'Resume this workout before logging sets.')
     const planned = exerciseSlot(current.prescription, body)
     if (!planned) throw accountError(400, 'BAD_REQUEST', 'This exercise or set is outside the saved workout.')
     if (body.done && !planned.timed && body.reps === null) {
@@ -158,12 +159,13 @@ router.post('/:id/sets', wrap(async (req, res) => {
 router.delete('/:id/sets/:slug/:number', wrap(async (req, res) => {
   const sessionId = recordId.parse(req.params.id)
   const slug = exerciseSlug.parse(req.params.slug)
-  const setNumber = z.coerce.number().int().min(1).max(3).parse(req.params.number)
+  const setNumber = z.coerce.number().int().min(1).max(5).parse(req.params.number)
   const version = z.coerce.number().pipe(revision).parse(req.query.version)
   const session = await writeAccount(req.userId, async tx => {
     const current = await findSession(tx, sessionId, req.userId)
     checkVersion(current, version)
     if (current.skippedAt) throw accountError(409, 'WORKOUT_SKIPPED', 'Resume this workout before deleting sets.')
+    if (current.endedEarlyAt) throw accountError(409, 'WORKOUT_FINISHED', 'Resume this workout before deleting sets.')
     await tx.sessionSet.deleteMany({ where: { sessionId, exerciseSlug: slug, setNumber } })
     return saveCompletion(tx, current)
   })
@@ -179,13 +181,19 @@ router.post('/:id/adjust', wrap(async (req, res) => {
     const skipped = Boolean(current.skippedAt)
     const sets = await tx.sessionSet.findMany({ where: { sessionId } })
     const profile = action.type === 'swap' ? await tx.profile.findUnique({ where: { userId: req.userId } }) : null
-    const adjusted = adjustWorkout({ prescription: current.prescription, skipped }, sets, action, profile)
+    const endedEarly = Boolean(current.endedEarlyAt)
+    const adjusted = adjustWorkout({ prescription: current.prescription, skipped, endedEarly }, sets, action, profile)
     if (adjusted.error) throw accountError(409, 'WORKOUT_LIMIT', adjusted.error)
-    if (adjusted.prescription === current.prescription && adjusted.skipped === skipped) return { ...current, sets }
+    if (adjusted.swapPreference) {
+      await tx.profile.update({ where: { userId: req.userId },
+        data: { exerciseSwaps: { ...profile.exerciseSwaps, ...adjusted.swapPreference } } })
+    }
+    if (adjusted.prescription === current.prescription && adjusted.skipped === skipped && Boolean(adjusted.endedEarly) === endedEarly) return { ...current, sets }
     const record = await tx.workoutSession.update({
       where: { id: sessionId }, data: {
         prescription: adjusted.prescription,
         skippedAt: adjusted.skipped ? current.skippedAt ?? new Date() : null,
+        endedEarlyAt: adjusted.endedEarly ? current.endedEarlyAt ?? new Date() : null,
         adjustmentVersion: { increment: 1 },
       },
     })

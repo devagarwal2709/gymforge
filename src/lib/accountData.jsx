@@ -39,6 +39,7 @@ function serverWorkout(session, prescription, plan) {
     saved: Boolean(session),
     prescription, plan,
     skipped: Boolean(session?.skippedAt),
+    endedEarly: Boolean(session?.endedEarlyAt),
     adjustmentVersion: session?.adjustmentVersion ?? 0,
     entries: workoutEntries(prescription, (id, i) => {
       const set = stored.get(`${id}:${i + 1}`)
@@ -51,7 +52,7 @@ function serverWorkout(session, prescription, plan) {
 
 function guestWorkout(saved, fallback, plan) {
   const prescription = saved ? saved.prescription ?? legacyWorkout : fallback
-  return { prescription, plan, skipped: saved?.skipped ?? false, adjustmentVersion: saved?.adjustmentVersion ?? 0,
+  return { prescription, plan, skipped: saved?.skipped ?? false, endedEarly: saved?.endedEarly ?? false, adjustmentVersion: saved?.adjustmentVersion ?? 0,
     entries: workoutEntries(prescription, (id, i) => ({ ...emptySet(), ...browserEntry(saved, id)?.sets?.[i] })),
   }
 }
@@ -66,8 +67,11 @@ function currentGuestWorkout(date, session) {
 }
 
 function saveGuestWorkout(date, session) {
-  const { prescription, entries, skipped, adjustmentVersion } = session
-  write(sessionKey(date), { prescription, entries, skipped, adjustmentVersion, startedAt: read(sessionKey(date))?.startedAt ?? new Date().toISOString() })
+  const { prescription, entries, skipped, endedEarly, adjustmentVersion } = session
+  localStorage.setItem(sessionKey(date), JSON.stringify({
+    prescription, entries, skipped, endedEarly, adjustmentVersion,
+    startedAt: read(sessionKey(date))?.startedAt ?? new Date().toISOString(),
+  }))
   return session
 }
 
@@ -88,6 +92,7 @@ function profileView(profile) {
   return {
     ...nutritionFields(profile), adaptiveMaintenance: profile.adaptiveMaintenance,
     goal, experience, days, equipment, unit, bodyweightKg, injuries,
+    trainingWeekdays: profile.trainingWeekdays, exerciseSwaps: profile.exerciseSwaps,
     bodyweight: unit === 'lbs' ? Number((bodyweightKg * 2.205).toFixed(2)) : bodyweightKg,
     split: SPLITS[days]?.name,
     planStartDate: hasTrainingProfile(profile) ? profile.planStartDate ?? profile.createdAt?.slice(0, 10) : null,
@@ -102,7 +107,8 @@ function nutritionFields(profile) {
 function profileInput(profile) {
   const { goal, experience, days, equipment, unit, bodyweight, bodyweightKg, injuries } = profile
   const kg = bodyweightKg ?? (bodyweight == null ? undefined : unit === 'lbs' ? bodyweight / 2.205 : bodyweight)
-  return { ...nutritionFields(profile), goal, experience, days, equipment, unit, bodyweightKg: kg, injuries }
+  return { ...nutritionFields(profile), goal, experience, days, equipment, unit, bodyweightKg: kg, injuries,
+    trainingWeekdays: profile.trainingWeekdays, exerciseSwaps: profile.exerciseSwaps }
 }
 
 function listFavourites(favourites, query) {
@@ -164,12 +170,12 @@ const guestData = {
     if(Object.values(current.entries).reduce((n,ex)=>n+ex.sets.filter(set=>set.done).length,0)!==count)
       throw new Error('The set count changed. Refresh before resetting.')
     const entries=workoutEntries(current.prescription,emptySet)
-    return saveGuestWorkout(date,{...current,entries,skipped:false,adjustmentVersion:current.adjustmentVersion+1})
+    return saveGuestWorkout(date,{...current,entries,skipped:false,endedEarly:false,adjustmentVersion:current.adjustmentVersion+1})
   },
   async saveSet(date, session, id, index, values) {
     const current = currentGuestWorkout(date, session)
     const entry = current.entries[id]
-    if (current.skipped || !entry?.sets[index]) throw new Error('Reload this workout before logging that set.')
+    if (current.skipped || current.endedEarly || !entry?.sets[index]) throw new Error('Resume this workout before changing sets.')
     const entries = {
       ...current.entries,
       [id]: { sets: entry.sets.map((set, i) => i === index ? { ...set, ...values } : set) },
@@ -183,8 +189,10 @@ const guestData = {
     const current = currentGuestWorkout(date, session)
     const sets = Object.entries(current.entries).flatMap(([exerciseSlug, entry]) =>
       entry.sets.map((set, index) => ({ exerciseSlug, setNumber: index + 1, done: set.done })))
-    const adjusted = adjustWorkout(current, sets, action, profile)
+    const currentProfile = getProfile() ?? profile
+    const adjusted = adjustWorkout(current, sets, action, currentProfile)
     if (adjusted.error) throw new Error(adjusted.error)
+    if (adjusted.swapPreference) await guestData.saveProfile({ exerciseSwaps: { ...currentProfile.exerciseSwaps, ...adjusted.swapPreference } })
     return saveGuestWorkout(date, {
       ...current, ...adjusted, adjustmentVersion: current.adjustmentVersion + 1,
       entries: workoutEntries(adjusted.prescription, (id, index) => current.entries[id]?.sets[index] ?? emptySet()),
@@ -192,8 +200,9 @@ const guestData = {
   },
   async getWorkoutProgress(date, slugs, profile) {
     const sessions = getBrowserWorkoutSessions(date)
-    const records = [...sessions,...customSessions(guestCustomEntries()).filter(s=>s.date<date)].flatMap(session => session.sets.filter(set => set.done && slugs.includes(set.exerciseSlug)))
-    return workoutProgress(slugs, sessions.filter(session => session.date >= progressWindow(date)), records, date, profile?.planStartDate)
+    const custom = customSessions(guestCustomEntries()).filter(session => session.date < date)
+    const records = [...sessions, ...custom].flatMap(session => session.sets.filter(set => set.done && slugs.includes(set.exerciseSlug)))
+    return workoutProgress(slugs, sessions.filter(session => session.date >= progressWindow(date)), records, date, profile?.planStartDate, custom)
   },
   async sessionRange(from, to) { return getBrowserWorkoutSessions().filter(s => s.date >= from && s.date <= to) },
   async history(date) {
@@ -202,6 +211,10 @@ const guestData = {
   async saveProfile(profile) {
     const previous = getProfile()
     const updated = { injuries: '', ...previous, ...profile }
+    if (updated.trainingWeekdays?.length && updated.trainingWeekdays.length !== Number(updated.days)) {
+      if (profile.trainingWeekdays) throw new Error('Choose the same number of weekdays as workouts in your plan.')
+      updated.trainingWeekdays = []
+    }
     updated.adaptiveMaintenance = keepAdaptiveMaintenance(previous, updated)
     const saved = { ...updated, nutrition: nutritionTargets(updated) }
     write('gf_profile', saved)
@@ -370,6 +383,11 @@ function AccountData({ children, loading, user }) {
     setSnapshot(current => ({ ...current, profile: saved, pendingImport: null }))
   }
 
+  async function refreshProfile() {
+    if (user) await reload()
+    else setSnapshot(current => ({ ...current, profile: guestProfile() }))
+  }
+
   async function resetNutrition() {
     const profile = await data.resetNutrition()
     setSnapshot(current=>({...current,profile}))
@@ -418,7 +436,7 @@ function AccountData({ children, loading, user }) {
   return (
     <AccountDataContext.Provider value={{
       data, ready: snapshot !== null, profile: snapshot?.profile, favourites: snapshot?.favourites,
-      error, reload, changeTarget, resetNutrition, saveProfile, saveFavourite, notice, pendingImport: Boolean(snapshot?.pendingImport),
+      error, reload, refreshProfile, changeTarget, resetNutrition, saveProfile, saveFavourite, notice, pendingImport: Boolean(snapshot?.pendingImport),
       decideImport, importBusy, importError,
     }}>
       <Fragment key={revision}>{children}</Fragment>

@@ -20,12 +20,43 @@ export function applyWeekChoices(plan,profile,decisions,pausedWeeks=[]) {
   const overrides={},makeupSources={}
   for(const decision of decisions) {
     if(decision.kind==='skip'){makeupSources[decision.source]='Skipped';continue}
-    if(decision.version!==plan.version || !eligible(profile) || pausedWeeks.includes(mondayOf(decision.source)) ||
-      decisions.some(d=>mondayOf(d.source)===mondayOf(decision.source) && ['sick','injured'].includes(d.reason)))continue
+    if (decision.version !== plan.version || !decision.upcoming && (
+      !eligible(profile) || pausedWeeks.includes(mondayOf(decision.source)) ||
+      decisions.some(d => mondayOf(d.source) === mondayOf(decision.source) && ['sick','injured'].includes(d.reason))
+    )) continue
     makeupSources[decision.source]=({move:'Moved',spread:'Redistributed',easy:'Easy return planned'})[decision.kind]
     for(const {date,workout} of decision.changes) overrides[date]=workout
   }
   return {...plan,overrides,makeupSources}
+}
+
+export function upcomingMoves(today, plan, occupiedDates) {
+  if (!plan) return []
+  const dates = Array.from({ length: 7 - dayIndex(today) }, (_, index) => shiftDate(today, index))
+    .filter(date => !occupiedDates.has(date) && !plan.makeupSources?.[date] && !plan.overrides?.[date])
+  return dates.flatMap(source => {
+    const workout = scheduledWorkout(plan, source)
+    if (!workout) return []
+    const used = new Set(lifts(workout).flatMap(muscles))
+    const targets = dates.filter(date => {
+      if (scheduledWorkout(plan, date)) return false
+      // Keep the same weekly workload and avoid placing the same muscles on adjacent days.
+      return [-1, 1].every(offset => {
+        const neighbor = shiftDate(date, offset)
+        return neighbor === source || (!occupiedDates.has(neighbor) &&
+          !lifts(scheduledWorkout(plan, neighbor)).some(ex => muscles(ex).some(muscle => used.has(muscle))))
+      })
+    })
+    return targets.length ? [{ source, workout, targets }] : []
+  })
+}
+
+export function upcomingDecision(review, today, source, target, version) {
+  const candidate = review.upcoming.find(option => option.source === source && option.targets.includes(target))
+  if (!candidate) throw new Error('That move is no longer available. Refresh your training check-in.')
+  const { workout } = candidate
+  return { source, version, name: workout.name, kind: 'move', upcoming: true, reason: null, appliedOn: today,
+    changes: [{ date: target, workout, details: lifts(workout).map(ex => ex.name + ' × ' + ex.sets + ' sets') }] }
 }
 
 export function currentWeekDays(plan,today){

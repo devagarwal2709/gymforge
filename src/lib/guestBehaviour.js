@@ -1,5 +1,5 @@
 import { checkin,selectedChoice,reminderClock } from './trainingCheckin.js'
-import { applyWeekChoices,decisionKey } from './makeup.js'
+import { applyWeekChoices,decisionKey,upcomingDecision } from './makeup.js'
 import { guestCustomEntries } from './customWorkoutData.js'
 import { customSessions } from './customSessions.js'
 import { read, dateKey, getBrowserHistory, getBrowserWorkoutSessions, getProfile, sessionKey } from './storage.js'
@@ -50,18 +50,20 @@ export const guestBehaviour = {
     const save = async () => {
       if (dateKey() !== today) throw new Error('Refresh Plan for today’s date.')
       const review = await guestBehaviour.coaching(today, zone, plan)
-      if(action==='apply' || action==='undo'){
+      if(action==='apply' || action==='moveUpcoming' || action==='undo'){
         let decisions=read('gf_makeup',[])
         let choice
-        if(action==='apply'){
+        if(action!=='undo'){
           const existing=decisions.find(d=>d.source===date)
+          if(action==='moveUpcoming' && existing?.upcoming && existing.changes[0]?.date===details.target)return review
           if(existing && decisionKey(existing)===details.choice && (existing.kind!=='skip' || existing.reason===details.reason))return review
-          choice=selectedChoice(review,date,details.choice,details.reason ?? 'other',plan?.version)
+          choice=action==='moveUpcoming' ? upcomingDecision(review,today,date,details.target,plan?.version)
+            : selectedChoice(review,date,details.choice,details.reason ?? 'other',plan?.version)
           choice.appliedOn=today
           decisions=[...decisions,choice]
         }else{
           choice=review.active.find(d=>d.source===date)
-          if(!choice || choice.changes.some(c=>read(sessionKey(c.date)))) throw new Error('This workout has already started, or the week has ended.')
+          if(!choice || choice.started || choice.changes.some(c=>read(sessionKey(c.date)))) throw new Error('This workout has already started, or the week has ended.')
           decisions=decisions.filter(d=>d.source!==date)
         }
         localStorage.setItem('gf_makeup',JSON.stringify(decisions))

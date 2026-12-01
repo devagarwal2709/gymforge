@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { decisionKey } from '../../src/lib/makeup.js'
+import { decisionKey, upcomingDecision } from '../../src/lib/makeup.js'
 import { trainingSnapshot } from '../training-snapshot.js'
 import { mondayOf } from '../../src/lib/behaviour.js'
 import { metricInput } from './body-progress.js'
@@ -34,6 +34,7 @@ const importedWorkout = z.object({
     cue: z.string().max(200).optional(),
     mistake: z.string().max(200).optional(),
     reason: z.string().max(240).optional(),
+    swapAdjusted: z.boolean().optional(),
   })).min(1).max(8).refine(exercises => new Set(exercises.map(exercise => exercise.id)).size === exercises.length, 'Duplicate exercise'),
 }).transform(({ name, shortened, recovery, makeupFrom, skipReason, exercises }) => ({
   name, ...(makeupFrom?{makeupFrom}:{}), ...(skipReason?{skipReason}:{}), shortened: Boolean(shortened), recovery: Boolean(recovery), exercises: exercises.map(exercise => {
@@ -52,6 +53,7 @@ const importedWorkout = z.object({
 const importSession = z.object({
   date: localDate,
   skipped: z.boolean().optional(),
+  endedEarly: z.boolean().optional(),
   prescription: importedWorkout.optional(),
   sets: z.array(setInput).max(24),
 }).refine(({ sets }) => new Set(sets.map(set => `${set.exerciseSlug}:${set.setNumber}`)).size === sets.length,
@@ -69,7 +71,7 @@ const importInput = z.discriminatedUnion('action', [
     diary: diaryImport.optional(),
     metrics: z.array(metricInput).optional(),
     coaching: z.object({
-      makeup:z.array(z.object({source:localDate,appliedOn:localDate,name:z.string().max(80),kind:z.enum(['move','easy','spread','skip']),reason:z.string().max(20).nullable(),
+      makeup:z.array(z.object({source:localDate,appliedOn:localDate,name:z.string().max(80),kind:z.enum(['move','easy','spread','skip']),reason:z.string().max(20).nullable(),upcoming:z.boolean().optional(),
         changes:z.array(z.object({date:localDate,workout:importedWorkout,details:z.array(z.string().max(150)).max(12)})).max(7)
       })).max(2000).optional(),
       freezes: z.array(localDate), schedules: z.array(z.object({ date: localDate, weekdays: z.array(z.number().int().min(0).max(6)).max(7) })),
@@ -111,9 +113,15 @@ router.patch('/', wrap(async (req, res) => {
 async function saveProfile(tx, userId, update, current = null) {
   const { planStartDate, ...fields } = update
   const training = hasTrainingProfile({ ...current, ...fields })
+  const weekdays = fields.trainingWeekdays ?? current?.trainingWeekdays ?? []
+  const days = fields.days ?? current?.days
+  if (fields.trainingWeekdays?.length && weekdays.length !== Number(days)) {
+    throw accountError(400, 'BAD_REQUEST', 'Choose the same number of weekdays as workouts in your plan.')
+  }
   const start = training ? current?.planStartDate ?? planStartDate ??
     (hasTrainingProfile(current) ? current.createdAt : new Date()).toISOString().slice(0, 10) : null
-  const data = { ...fields, planStartDate: start, adaptiveMaintenance: keepAdaptiveMaintenance(current, { ...current, ...fields }) }
+  const data = { ...fields, ...(weekdays.length !== Number(days) ? { trainingWeekdays: [] } : {}),
+    planStartDate: start, adaptiveMaintenance: keepAdaptiveMaintenance(current, { ...current, ...fields }) }
   const profile = current
     ? await tx.profile.update({ where: { userId }, data })
     : await tx.profile.create({ data: { injuries: '', ...data, userId } })
@@ -154,8 +162,9 @@ async function importData(tx, userId, data) {
   if (data.profile) await saveProfile(tx, userId, data.profile)
   if (sessions.length) {
     await tx.workoutSession.createMany({
-      data: sessions.map(({ id, date, prescription, skipped }) => ({
+      data: sessions.map(({ id, date, prescription, skipped, endedEarly }) => ({
         id, userId, date, startedAt: null, prescription, skippedAt: skipped ? new Date() : null,
+        endedEarlyAt: endedEarly && !skipped ? new Date() : null,
       })),
     })
     await tx.sessionSet.createMany({
@@ -175,12 +184,15 @@ async function importData(tx, userId, data) {
   }
   for(const decision of data.coaching?.makeup ?? []){
     // Preserve historical choices. Only a currently valid server preview may alter pending workouts.
-    const {source,appliedOn,kind,reason,name,changes}=decision
+    const {source,appliedOn,kind,reason,name,changes,upcoming}=decision
     const now=new Intl.DateTimeFormat('sv-SE',{timeZone:data.coaching.zone}).format(new Date())
-    let type='makeup.archive',payload={source,appliedOn,kind,reason,name,changes}
-    if(mondayOf(now)===mondayOf(source) && source<now){
+    let type='makeup.archive',payload={source,appliedOn,kind,reason,name,changes, ...(upcoming ? { upcoming } : {})}
+    if(mondayOf(now)===mondayOf(source) && (source<now || upcoming)){
       const {plan,result}=await trainingSnapshot(tx,userId,now,data.coaching.zone)
-      const match=result.offer?.source===source && result.offer.options.find(o=>decisionKey(o)===decisionKey(decision))
+      let match
+      if (upcoming) {
+        try { match = upcomingDecision(result, now, source, changes[0]?.date, plan?.version) } catch {}
+      } else match=result.offer?.source===source && result.offer.options.find(o=>decisionKey(o)===decisionKey(decision))
       if(match){type='makeup';payload={...payload,...match,version:plan.version}}
     }
     await tx.behaviourEvent.createMany({data:[{userId,type,key:source,payload}],skipDuplicates:true})

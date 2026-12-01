@@ -35,7 +35,7 @@ export function personalRecords(sets, previous = {}) {
 function attempt(session, slug) {
   const planned = (session.prescription ?? legacyWorkout).exercises.find(exercise => exercise.id === slug)
   const sets = session.sets.filter(set => set.exerciseSlug === slug && set.done && set.weightKg > 0)
-  if (session.prescription?.makeupFrom || !planned || planned.timed || !sets.length) return null
+  if (session.prescription?.makeupFrom || !planned || planned.timed || planned.swapAdjusted || !sets.length) return null
   const weight = Math.min(...sets.map(set => set.weightKg))
   const complete = !session.prescription?.shortened && sets.length === planned.sets &&
     sets.every(set => set.weightKg === weight && Number.isInteger(set.reps) && set.setNumber <= planned.sets)
@@ -81,12 +81,17 @@ function suggestion(last, previous, before, planStartDate) {
   }
 }
 
-export function workoutProgress(slugs, sessions, records, before, planStartDate) {
+export function workoutProgress(slugs, sessions, records, before, planStartDate, custom = []) {
   const ordered = sessions.filter(session => !session.skipped && session.date < before)
     .sort((a, b) => b.date.localeCompare(a.date))
   const previous = bestRepsByLoad(records)
+  const recent = [...ordered, ...custom].sort((a, b) => b.date.localeCompare(a.date))
   return Object.fromEntries(slugs.map(slug => {
     const efforts = ordered.map(session => attempt(session, slug)).filter(Boolean)
-    return [slug, { suggestion: suggestion(efforts[0], efforts[1], before, planStartDate), previous: previous[slug] ?? {} }]
+    const lastSession = recent.find(session => session.sets.some(set => set.exerciseSlug === slug && set.done && set.reps > 0))
+    const last = lastSession?.sets.filter(set => set.exerciseSlug === slug && set.done && set.reps > 0)
+      .sort((a, b) => b.setNumber - a.setNumber)[0]
+    return [slug, { suggestion: suggestion(efforts[0], efforts[1], before, planStartDate), previous: previous[slug] ?? {},
+      lastSet: last ? { reps: last.reps, weight: last.weightKg, rpe: last.rpe ?? null } : null }]
   }))
 }

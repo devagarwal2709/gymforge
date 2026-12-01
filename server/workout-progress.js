@@ -25,5 +25,5 @@ export async function accountWorkoutProgress(userId, slugs, before) {
   ])
   const custom = await readCustomSessions(prisma,userId,{lt:before})
   const records = custom.flatMap(s=>s.sets.filter(set=>slugs.includes(set.exerciseSlug)))
-  return workoutProgress(slugs, sessions, [...records,...best.map(set => ({ ...set, reps: set._max.reps }))], before, profile?.planStartDate)
+  return workoutProgress(slugs, sessions, [...records,...best.map(set => ({ ...set, reps: set._max.reps }))], before, profile?.planStartDate, custom)
 }

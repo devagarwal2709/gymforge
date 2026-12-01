@@ -33,6 +33,7 @@ async function baseWorkoutPlan(db, userId, { save = false, draft = false } = {})
   const [profile, favourites, stored] = await Promise.all([
     db.profile.findUnique({ where: { userId }, select: {
       days: true, experience: true, goal: true, equipment: true, sessionMinutes: true, injuries: true,
+      trainingWeekdays: true, exerciseSwaps: true,
     } }),
     db.userFavourite.findMany({ where: { userId }, select: { exercise: { select: { slug: true } } } }),
     db.workoutPlan.findUnique({ where: { userId }, include: withDays }),

@@ -5,6 +5,7 @@ const labels={move:'Move to a rest day',spread:'Spread the sets',easy:'Take an e
 
 export default function MakeupChoices({review,busy,act}){
   const [reason,setReason]=useState('other')
+  const [preview, setPreview] = useState(null)
   const offer=review.offer
   return <>
     {offer && <section className={offer.options.length === 1 ? 'makeup-offer single-option' : 'makeup-offer'}><h3>Missed {offer.name} · {offer.source}</h3>
@@ -15,7 +16,10 @@ export default function MakeupChoices({review,busy,act}){
         {option.changes.map(c=><p key={c.date}>{c.date} · {c.details.join(' · ')}</p>)}
         {option.kind==='skip' && <label>Reason<select value={reason} onChange={e=>setReason(e.target.value)}>
           <option value="other">Prefer to skip</option><option value="sick">Sick</option><option value="injured">Injured</option><option value="travelling">Travelling</option></select></label>}
-        <button className="btn-ghost" disabled={busy} onClick={()=>act('apply',offer.source,{choice:decisionKey(option),reason})}>{option.kind === 'skip' ? 'Confirm skip' : `Apply · ${labels[option.kind]}`}</button>
+        {preview === offer.source + decisionKey(option) ? <div className="btn-row">
+          <button className="btn-primary" disabled={busy} onClick={()=>act('apply',offer.source,{choice:decisionKey(option),reason})}>Confirm change</button>
+          <button className="btn-ghost" disabled={busy} onClick={() => setPreview(null)}>Cancel</button>
+        </div> : <button className="btn-ghost" disabled={busy} onClick={() => setPreview(offer.source + decisionKey(option))}>Review change</button>}
       </div>)}
     </section>}
     {review.active.map(d=><div className="makeup-option" key={d.source}><strong>{d.source} · {labels[d.kind]}</strong>

@@ -51,8 +51,11 @@ export function summarizeHistory(sessions) {
       weeks.set(week, volume)
     }
     const complete = workoutComplete(plan, (id, n) => logged.some(set => set.exerciseSlug === id && set.setNumber === n))
-    const status = session.custom ? (session.completed ? 'Counts toward schedule' : 'Custom workout') : session.skipped || session.skippedAt ? 'Skipped' : complete ? 'Complete' : logged.length ? 'Partial' : 'No sets logged'
-    days.unshift({ id:session.id || session.date,custom:session.custom,date: session.date, name: plan.name, status, lifts })
+    const partial = Boolean(session.endedEarly || session.endedEarlyAt)
+    const status = session.custom ? (session.completed ? 'Counts toward schedule' : 'Custom workout') : session.skipped || session.skippedAt ? 'Skipped' :
+      complete ? 'Complete' : partial ? 'Finished early' : logged.length ? 'Partial' : 'No sets logged'
+    const total = session.custom ? null : plan.exercises.filter(ex => !ex.timed).reduce((sum, ex) => sum + ex.sets, 0)
+    days.unshift({ id:session.id || session.date,custom:session.custom,date: session.date, name: plan.name, status, lifts, total, partial })
   }
   return { days, trends, weeks }
 }

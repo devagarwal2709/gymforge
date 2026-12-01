@@ -70,7 +70,10 @@ describe('adjusting today’s workout', () => {
     const adjusted = adjustWorkout(session, logged, replacement, profile)
     expect(adjusted.prescription.exercises[0]).toBe(prescription.exercises[0])
     expect(adjusted.prescription.exercises[1]).toMatchObject({ id: 'Pushups', sets: 2, repRange: '8–12' })
-    expect(adjustWorkout(session, logged, { type: 'swap', from: slug, to: 'Bodyweight_Squat' }, profile)).toHaveProperty('error')
+    const partlyLogged = adjustWorkout(session, logged, { type: 'swap', from: slug, to: 'Bodyweight_Squat' }, profile)
+    expect(partlyLogged.prescription.exercises.slice(0, 2)).toMatchObject([
+      { id: slug, sets: 1, swapAdjusted: true }, { id: 'Bodyweight_Squat', sets: 1, swapAdjusted: true },
+    ])
     expect(adjustWorkout(session, logged, { ...replacement, to: 'Machine_Bench_Press' },
       { ...profile, equipment: 'bodyweight' })).toHaveProperty('error')
   })
@@ -84,7 +87,14 @@ describe('adjusting today’s workout', () => {
   it('skips and resumes without changing a prescription', () => {
     const skipped = adjustWorkout(session, logged, { type: 'skip' }, profile)
     expect(skipped).toEqual({ prescription, skipped: true })
-    expect(adjustWorkout(skipped, logged, { type: 'resume' }, profile)).toEqual(session)
+    expect(adjustWorkout(skipped, logged, { type: 'resume' }, profile)).toEqual({ ...session, endedEarly: false })
     expect(adjustWorkout(skipped, logged, { type: 'shorten' }, profile)).toHaveProperty('error')
+  })
+
+  it('finishes with logged sets and can resume without deleting them', () => {
+    expect(adjustWorkout(session, [], { type: 'finish' }, profile)).toHaveProperty('error')
+    const ended = adjustWorkout(session, logged, { type: 'finish' }, profile)
+    expect(ended).toEqual({ ...session, endedEarly: true })
+    expect(adjustWorkout(ended, logged, { type: 'resume' }, profile)).toEqual({ ...session, endedEarly: false })
   })
 })

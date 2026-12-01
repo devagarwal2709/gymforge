@@ -17,7 +17,7 @@ function todayAction({ session, plan, today, customDraft, customLogged, credited
   if (customDraft?.sessionId) return {
     title: customDraft.name || 'Custom workout', label: 'Resume workout', to: customWorkout, detail: 'Your custom session is in progress.',
   }
-  if (credited || (!session?.skipped && workout && workoutComplete(workout, (id, set) => session.entries[id]?.sets[set - 1]?.done))) {
+  if (credited || session?.endedEarly || (!session?.skipped && workout && workoutComplete(workout, (id, set) => session.entries[id]?.sets[set - 1]?.done))) {
     return { title: workout?.name ?? 'Workout logged', label: 'View results', to: '/history', detail: 'Your sets are saved in History.' }
   }
   if (session?.skipped) return { title: 'Workout skipped', label: 'View weekly plan', to: '/plan', detail: 'Check your schedule for the next session.' }

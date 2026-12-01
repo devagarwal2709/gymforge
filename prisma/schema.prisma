@@ -119,6 +119,8 @@ model Profile {
   nutritionGoal   String?
   experience      String?
   days            String?
+  trainingWeekdays Int[]           @default([])
+  exerciseSwaps   Json             @default("{}")
   equipment       String?
   unit            String
   bodyweightKg    Float
@@ -166,6 +168,7 @@ model WorkoutSession {
   date              String    @db.VarChar(10) // User's local YYYY-MM-DD, independent of server time zone
   startedAt         DateTime? @default(now())
   finishedAt        DateTime?
+  endedEarlyAt      DateTime?
   skippedAt         DateTime?
   adjustmentVersion Int       @default(0)
   notes             String?
