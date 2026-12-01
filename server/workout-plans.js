@@ -1,3 +1,5 @@
+import { mondayOf } from '../src/lib/behaviour.js'
+import { applyWeekChoices } from '../src/lib/makeup.js'
 import { createHash } from 'node:crypto'
 import { generatePlan, PLAN_VERSION, planInputs } from '../src/lib/workoutPlan.js'
 
@@ -15,7 +17,19 @@ function planView(row) {
   }
 }
 
-export async function accountWorkoutPlan(db, userId, { save = false, draft = false } = {}) {
+export async function accountWorkoutPlan(db,userId,options={}) {
+  const result=await baseWorkoutPlan(db,userId,options)
+  if(!result.plan)return result
+  const [events,profile]=await Promise.all([
+    db.behaviourEvent.findMany({where:{userId,type:'makeup'},select:{payload:true}}),
+    db.profile.findUnique({where:{userId},select:{age:true,injuries:true,nutritionSafety:true}})
+  ])
+  const skipped=events.length ? await db.workoutSession.findMany({where:{userId,skippedAt:{not:null}},select:{date:true,prescription:true}}) : []
+  const paused=skipped.filter(s=>['sick','injured'].includes(s.prescription?.skipReason)).map(s=>mondayOf(s.date))
+  return {...result,plan:applyWeekChoices(result.plan,profile,events.map(e=>e.payload),paused)}
+}
+
+async function baseWorkoutPlan(db, userId, { save = false, draft = false } = {}) {
   const [profile, favourites, stored] = await Promise.all([
     db.profile.findUnique({ where: { userId }, select: {
       days: true, experience: true, goal: true, equipment: true, sessionMinutes: true, injuries: true,
@@ -29,7 +43,7 @@ export async function accountWorkoutPlan(db, userId, { save = false, draft = fal
   if (stored?.profileKey === profileKey) return { plan: planView(stored), needsGeneration: false }
   if (!save && !draft) return { plan: null, needsGeneration: true }
   const plan = generatePlan(input)
-  if (draft) return { plan, needsGeneration: true }
+  if (draft) return { plan:plan && {...plan,version:profileKey}, needsGeneration: true }
 
   const { name, equipment, minutes, reasons } = plan
   const data = {

@@ -35,7 +35,7 @@ export function personalRecords(sets, previous = {}) {
 function attempt(session, slug) {
   const planned = (session.prescription ?? legacyWorkout).exercises.find(exercise => exercise.id === slug)
   const sets = session.sets.filter(set => set.exerciseSlug === slug && set.done && set.weightKg > 0)
-  if (!planned || planned.timed || !sets.length) return null
+  if (session.prescription?.makeupFrom || !planned || planned.timed || !sets.length) return null
   const weight = Math.min(...sets.map(set => set.weightKg))
   const complete = !session.prescription?.shortened && sets.length === planned.sets &&
     sets.every(set => set.weightKg === weight && Number.isInteger(set.reps) && set.setNumber <= planned.sets)

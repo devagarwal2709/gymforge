@@ -101,9 +101,9 @@ export default function History() {
   useEffect(() => {
     if (!ready) return
     let active = true
-    Promise.all([data.sessionRange(from,to),data.listCustom('set',from,to),data.listCustom('credit',from,to)]).then(([scheduled,sets,credits])=>{
+    Promise.all([data.sessionRange(from,to),data.listCustom('set',from,to),data.listCustom('credit',from,to),data.makeupHistory(from,to)]).then(([scheduled,sets,credits,changes])=>{
       const history=summarizeHistory([...scheduled,...customSessions([...sets,...credits])])
-      if (active) setResult({ from, to, history })
+      if (active) setResult({ from, to, history,changes })
     }).catch(err => { if (active) setResult({ from, to, error: err.message }) })
     return () => { active = false }
   }, [data, ready, from, to, retry])
@@ -116,6 +116,9 @@ export default function History() {
     </details>
     <div className="history-pager"><button className="btn-ghost" onClick={() => setPage(page + 1)}>Earlier</button>
       <strong>{label(from)} – {label(to)}</strong><button disabled={!page} className="btn-ghost" onClick={() => setPage(page - 1)}>Later</button></div>
+    {!!current?.changes?.length && <section className="card"><h2>Schedule changes</h2>
+      {current.changes.map(d=><details key={d.source}><summary>{label(d.source)} · {d.name} · {d.kind==='skip'?'Skipped':d.kind==='move'?'Moved':d.kind==='easy'?'Easy return':'Redistributed'}</summary>
+        {d.changes.map(c=><p key={c.date}>{label(c.date)} · {c.details.join(' · ')}</p>)}</details>)}</section>}
     {!current ? <p role="status">Loading history…</p> : current.error ? <p role="alert">{current.error} <button onClick={() => { setResult(null); setRetry(retry + 1) }}>Try again</button></p>
       : <Results {...current.history} refresh={()=>setRetry(n=>n+1)} />}
   </Layout>

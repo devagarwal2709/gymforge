@@ -4,12 +4,17 @@ export function adjustWorkout(session, sets, action, profile) {
   const prescription = session.prescription ?? legacyWorkout
   const { skipped } = session
   const { exercises } = prescription
-  if (action.type === 'resume') return { prescription, skipped: false }
+  if (action.type === 'resume') {
+    if (!prescription.skipReason) return {prescription,skipped:false}
+    const restored={...prescription}
+    delete restored.skipReason
+    return {prescription:restored,skipped:false}
+  }
   if (action.type === 'skip') {
     const complete = workoutComplete(prescription, (slug, number) =>
       sets.some(set => set.exerciseSlug === slug && set.setNumber === number && set.done))
     if (!skipped && complete) return { error: 'This workout is already complete.' }
-    return { prescription, skipped: true }
+    return { prescription: action.reason ? {...prescription,skipReason:action.reason} : prescription, skipped: true }
   }
   if (skipped) return { error: 'Resume this workout before changing it.' }
   if (action.type === 'shorten') {

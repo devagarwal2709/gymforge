@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { currentWeekDays } from '../lib/makeup.js'
 import CustomWorkout from './CustomWorkout.jsx'
 import Layout from '../components/Layout.jsx'
 import Modal from '../components/Modal.jsx'
@@ -149,8 +150,8 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
   }
 
   if (preview !== null || !session.prescription) {
-    const day = preview === null ? null : session.plan?.days[preview]
-    const plannedDays = session.plan?.days.filter(item => item.exercises.length) ?? []
+    const day = preview === null ? null : currentWeekDays(session.plan,date)[preview]
+    const plannedDays = currentWeekDays(session.plan,date).filter(item => item.exercises.length)
     const next = plannedDays.find(item => item.index > dayIndex(date)) ?? plannedDays[0]
     return <Layout back="/plan" backLabel="My plan" right={<Link className="btn-ghost sm" to="/workout?mode=custom">Custom workout</Link>}>
       <header className="workout-heading">
@@ -421,6 +422,8 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
         <h3 className="lg" id="workout-adjustment-title">{adjustment?.type === 'swap' ? 'Swap exercise' :
           adjustment?.type === 'skip' ? 'Skip today’s workout?' :
             adjustment?.type === 'delete' ? 'Delete this set?' : 'Shorten today’s workout?'}</h3>
+        {adjustment?.type==='skip' && <label>Reason<select value={adjustment.reason ?? 'other'} onChange={e=>setAdjustment({...adjustment,reason:e.target.value})}>
+          <option value="other">Prefer to skip</option><option value="sick">Sick</option><option value="injured">Injured</option><option value="travelling">Travelling</option></select></label>}
         {adjustment?.type === 'swap' ? <div className="workout-options">
           {adjustment.options.map(option => <button type="button" className="btn-ghost" key={option.slug} disabled={saving}
             onClick={() => changeWorkout({ type: 'swap', from: adjustment.from, to: option.slug })}>

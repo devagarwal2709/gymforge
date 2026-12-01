@@ -1,6 +1,8 @@
 import { Router } from 'express'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { decisionKey } from '../../src/lib/makeup.js'
+import { trainingSnapshot } from '../training-snapshot.js'
 import { mondayOf } from '../../src/lib/behaviour.js'
 import { metricInput } from './body-progress.js'
 import { customEntry } from './custom-workouts.js'
@@ -21,19 +23,20 @@ const importedWorkout = z.object({
   name: z.string().min(1).max(80),
   shortened: z.boolean().optional(),
   recovery: z.boolean().optional(),
+  makeupFrom:localDate.optional(), skipReason:z.enum(['sick','injured','travelling','other']).optional(),
   exercises: z.array(z.object({
     id: exerciseSlug.refine(slug => plannedExercises.has(slug) || legacyWorkout.exercises.some(ex => ex.id === slug),
       'Unknown workout exercise'),
-    sets: z.number().int().min(1).max(3),
+    sets: z.number().int().min(1).max(5),
     reps: z.union([z.number().int().min(1).max(20), z.literal('5 min')]),
     repRange: z.string().max(12),
     restSeconds: z.number().int().min(30).max(180),
     cue: z.string().max(200).optional(),
     mistake: z.string().max(200).optional(),
     reason: z.string().max(240).optional(),
-  })).min(1).max(6).refine(exercises => new Set(exercises.map(exercise => exercise.id)).size === exercises.length, 'Duplicate exercise'),
-}).transform(({ name, shortened, recovery, exercises }) => ({
-  name, shortened: Boolean(shortened), recovery: Boolean(recovery), exercises: exercises.map(exercise => {
+  })).min(1).max(8).refine(exercises => new Set(exercises.map(exercise => exercise.id)).size === exercises.length, 'Duplicate exercise'),
+}).transform(({ name, shortened, recovery, makeupFrom, skipReason, exercises }) => ({
+  name, ...(makeupFrom?{makeupFrom}:{}), ...(skipReason?{skipReason}:{}), shortened: Boolean(shortened), recovery: Boolean(recovery), exercises: exercises.map(exercise => {
     const source = plannedExercises.get(exercise.id)
     if (!source) {
       const known = legacyWorkout.exercises.find(item => item.id === exercise.id)
@@ -50,7 +53,7 @@ const importSession = z.object({
   date: localDate,
   skipped: z.boolean().optional(),
   prescription: importedWorkout.optional(),
-  sets: z.array(setInput).max(16),
+  sets: z.array(setInput).max(24),
 }).refine(({ sets }) => new Set(sets.map(set => `${set.exerciseSlug}:${set.setNumber}`)).size === sets.length,
   { path: ['sets'], message: 'Duplicate set in session' })
   .refine(({ sets, prescription }) => sets.every(set => exerciseSlot(prescription, set)),
@@ -66,8 +69,11 @@ const importInput = z.discriminatedUnion('action', [
     diary: diaryImport.optional(),
     metrics: z.array(metricInput).optional(),
     coaching: z.object({
+      makeup:z.array(z.object({source:localDate,appliedOn:localDate,name:z.string().max(80),kind:z.enum(['move','easy','spread','skip']),reason:z.string().max(20).nullable(),
+        changes:z.array(z.object({date:localDate,workout:importedWorkout,details:z.array(z.string().max(150)).max(12)})).max(7)
+      })).max(2000).optional(),
       freezes: z.array(localDate), schedules: z.array(z.object({ date: localDate, weekdays: z.array(z.number().int().min(0).max(6)).max(7) })),
-      reminders: z.boolean(), zone: z.string().max(80).refine(zone => {
+      minute:z.number().int().min(0).max(1439).optional(),weekdays:z.array(z.number().int().min(0).max(6)).max(7).optional(),reminders: z.boolean(), zone: z.string().max(80).refine(zone => {
         try { new Intl.DateTimeFormat('en', { timeZone: zone }); return true } catch { return false }
       }),
     }).optional(),
@@ -124,12 +130,12 @@ async function saveProfile(tx, userId, update, current = null) {
 
 async function importData(tx, userId, data) {
   if (data.coaching) {
-    const { freezes, schedules, reminders, zone } = data.coaching
+    const { freezes, schedules, reminders, zone,minute,weekdays } = data.coaching
     await tx.behaviourEvent.createMany({ data: [
       ...freezes.map(date => ({ userId, type: 'freeze', key: mondayOf(date), payload: { date } })),
       ...schedules.map(payload => ({ userId, type: 'schedule', key: payload.date, payload })),
     ], skipDuplicates: true })
-    if (reminders) await tx.reminderSettings.create({ data: { userId, zone, minute: 1080, weekdays: schedules.at(-1)?.weekdays ?? [] } })
+    if (reminders) await tx.reminderSettings.create({ data: { userId, zone, minute:minute ?? 1080, weekdays: weekdays ?? schedules.at(-1)?.weekdays ?? [] } })
   }
   if (data.metrics?.length) await tx.bodyMetric.createMany({ data: data.metrics.map(row => ({ ...row, userId })) })
   if (data.custom?.length) await tx.customWorkoutEntry.createMany({data:data.custom.map(row => ({...row,userId})),skipDuplicates:true})
@@ -164,6 +170,18 @@ async function importData(tx, userId, data) {
     await tx.userFavourite.createMany({
       data: favourites.map(slug => ({ userId, exerciseId: exerciseIds.get(slug) })),
     })
+  }
+  for(const decision of data.coaching?.makeup ?? []){
+    // Preserve historical choices. Only a currently valid server preview may alter pending workouts.
+    const {source,appliedOn,kind,reason,name,changes}=decision
+    const now=new Intl.DateTimeFormat('sv-SE',{timeZone:data.coaching.zone}).format(new Date())
+    let type='makeup.archive',payload={source,appliedOn,kind,reason,name,changes}
+    if(mondayOf(now)===mondayOf(source) && source<now){
+      const {plan,result}=await trainingSnapshot(tx,userId,now,data.coaching.zone)
+      const match=result.offer?.source===source && result.offer.options.find(o=>decisionKey(o)===decisionKey(decision))
+      if(match){type='makeup';payload={...payload,...match,version:plan.version}}
+    }
+    await tx.behaviourEvent.createMany({data:[{userId,type,key:source,payload}],skipDuplicates:true})
   }
   return new Set(data.favourites).size - favourites.length
 }

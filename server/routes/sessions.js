@@ -26,7 +26,8 @@ const actionInput = z.object({
   adjustmentVersion: revision,
   action: z.discriminatedUnion('type', [
     z.object({ type: z.literal('swap'), from: exerciseSlug, to: exerciseSlug }),
-    z.object({ type: z.enum(['skip', 'resume', 'shorten']) }),
+    z.object({ type: z.literal('skip'),reason:z.enum(['sick','injured','travelling','other']).optional() }),
+    z.object({type:z.enum(['resume','shorten'])}),
   ]),
 })
 const progressInput = z.object({

@@ -1,3 +1,4 @@
+import { currentWeekDays } from '../../src/lib/makeup.js'
 import { readCustomSessions } from '../custom-sessions.js'
 import { isSessionComplete } from '../account-data.js'
 import { accountWorkoutPlan } from '../workout-plans.js'
@@ -14,11 +15,11 @@ export async function getProfile(db, userId) {
   })
 }
 
-export async function getPlan(db, userId) {
+export async function getPlan(db, userId,today=new Date().toISOString().slice(0,10)) {
   const { plan } = await accountWorkoutPlan(db, userId, { draft: true })
   return plan && {
     name: plan.name, equipment: plan.equipment, sessionMinutes: plan.minutes,
-    days: plan.days.map(({ name, exercises, index }) => ({
+    days: currentWeekDays(plan,today).map(({ name, exercises, index }) => ({
       index, name, exercises: exercises.map(({ name, sets, repRange }) => ({ name, sets, repRange })),
     })),
   }

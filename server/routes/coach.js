@@ -113,10 +113,13 @@ router.post('/messages', wrap(async (req, res) => {
         answer = nutritionAnswer(intent, await nutritionContext(prisma, userId, turn.profile, today))
       } else {
         const [plan, logs, matches, notes] = await Promise.all([
-          getPlan(prisma, userId), getRecentLogs(prisma, userId, timezone), searchExercises(prisma, text), knowledge(prisma, text),
+          getPlan(prisma, userId,today), getRecentLogs(prisma, userId, timezone), searchExercises(prisma, text), knowledge(prisma, text),
         ])
-        const review = await adherence(prisma, userId, today, logs, turn.profile)
-        if (intent === 'adherence') {
+        const review = await adherence(prisma, userId, today, timezone)
+        if (/make.?up|missed|compensat|reschedul/i.test(text) && (review.active.length || review.offer)) {
+          answer=review.active.map(d=>d.source+' · '+d.name+' · '+d.kind+' '+d.changes.map(c=>c.date+' '+c.details.join(', ')).join('; ')).join('\n')
+          if(review.offer) answer+=(answer?'\n':'')+'You can review options for '+review.offer.name+' ('+review.offer.source+') on Plan.'
+        }else if (intent === 'adherence') {
           answer = review.planned ? `Across the last 14 days you completed ${review.completed} of ${review.planned} scheduled sessions (${Math.round(100 * review.completed / review.planned)}%). Rest days are excluded.` : 'There are no scheduled sessions to score yet.'
         } else {
           exercises = matches

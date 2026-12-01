@@ -2,6 +2,34 @@
 
 Update this file at the end of every checkpoint. Last updated December 1, 2026.
 
+## Batches C and D · Reminders and missed workouts
+
+- Plan → Training reminders (also linked from Settings) lets guests and signed-in users choose a local time, weekdays and time zone, dismiss today's reminder or turn reminders off. Previous settings are available when reminders are enabled again. Delivery is in-app while LiftStreak is open. The existing daily Vercel job can prepare reminder records; it does not send email or device notifications.
+- Plan places the weekly schedule before the check-in. Desktop uses paired overview and session cards. Small screens use wrapping controls and a compact week grid.
+- A closed, incomplete training date can produce an offer through Sunday of the same week. The app checks at opening and after a date rollover while open. Closed apps catch up on return. Options show the destination dates, exercises and sets. Apply rechecks the preview. Undo is available within the week until a destination workout has started.
+- The planner first tries a later rest day with an intervening recovery day for overlapping muscle groups and at least one full rest day remaining. Actual workout times are unknown; the move preview asks the user to allow 48 hours. Spreading work uses remaining unlogged sets, an estimated four minutes per added set, the exercise/session caps and the weekly muscle budget. Unknown custom volume blocks additions when it cannot be assessed. An easy return replaces extra sets after two consecutive misses.
+- The planner offers extra work only for an eligible adult profile without injury restrictions, outside a deload. Reporting sickness or injury suspends pending extra work that week. Sickness, injury and travel absences protect attendance. Progression continues to use actual workouts. Workout records keep the prescription that was logged.
+- Guest changes live in the browser. Accounts store dated decisions and offer/apply/undo events using existing tables. Guest import keeps schedule history and rechecks pending choices against the account plan. History and Coach can explain an accepted change. No new package, migration, email provider or paid service.
+- Local verification included the production build, syntax checks, unit tests, a disposable PostgreSQL deployment, guest and account Chrome flows, and layout checks at 360px and 1440px. Production delivery and physical-device behaviour need owner verification.
+
+### Implementation map
+
+| Files | Change |
+|---|---|
+| src/lib/makeupPolicy.js, makeup.js | Keep load and recovery limits together, calculate options and apply dated changes. |
+| src/lib/trainingCheckin.js, behaviour.js | Combine attendance and schedule credit, protect excused days and read the reminder clock. |
+| src/data/planExercises.json | Adds the exercise library’s secondary muscle groups for recovery checks. |
+| src/lib/workoutPlan.js, workoutProgress.js, workoutAdjustments.js | Load dated prescriptions, isolate extra sets from load suggestions and store skip reasons. |
+| src/lib/guestBehaviour.js, storage.js, accountData.jsx | Save guest choices, import preferences and connect pages to the appropriate data source. |
+| server/training-snapshot.js, server/routes/behaviour.js | Calculate account offers and reminders, validate actions and log changes transactionally. |
+| server/workout-plans.js, server/routes/sessions.js, server/routes/me.js | Resolve dated workouts, record protected skips and validate browser imports. |
+| server/coach/context.js, tools.js, server/routes/coach.js | Explain the effective week, completed workouts and accepted changes. |
+| src/components/TrainingReview.jsx, MakeupChoices.jsx, ReminderEditor.jsx | Preview and apply options, undo a decision and configure reminders. |
+| src/components/Layout.jsx, TrainingNotice.jsx | Surface due reminders and missed-session check-ins while the app is open. |
+| src/pages/Plan.jsx, Workout.jsx, History.jsx, Settings.jsx | Show the week, actual workout, decision history and reminder settings. |
+| src/styles.css | Arrange week cards, check-in controls and settings across screen sizes. |
+| src/lib/makeup.test.js | Exercise schedule splits, recovery and workload limits, attendance, deloads, week rollover and time zones. |
+
 ## Batch B · Profile and nutrition
 
 Settings is available from Plan and the footer. A user can redo training answers, clear nutrition setup, clear one week's meal suggestions, or open a dated workout or measurement for correction. Resetting nutrition setup preserves the food diary, measurements, allergies and safety answers.
@@ -156,7 +184,7 @@ Plan shows rolling 14-day adherence, a training-session streak and a review of t
 
 After two consecutive missed scheduled workouts, the next available training day offers an easy return: warm-up if prescribed, then one set of up to two planned lifts. The saved workout opens in the usual logger. Three comparable sessions with an identical best weight and reps trigger a lift check-in.
 
-Account activity is recorded transactionally in events without copying free-text notes or measurement values. Opt-in reminders appear on Plan. Recent workout start times determine the usual local time after three sessions. Vercel runs one daily scheduler in place of a continuously running Node cron process, with on-open catch-up. Production scheduler requires CRON_SECRET. Guests use browser data. Device push and email delivery are outside this checkpoint.
+Account activity is recorded transactionally in events without copying free-text notes or measurement values. Opt-in reminders appear in the app. Prior workout times suggest an initial time; the saved time, weekdays and time zone take precedence. Vercel runs one daily scheduler in place of a continuously running Node cron process, with on-open catch-up. Production scheduler requires CRON_SECRET. Guests use browser data. Device push and email delivery are outside this checkpoint.
 
 ### Checkpoint 17 body progress and adaptive targets
 

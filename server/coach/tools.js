@@ -1,7 +1,6 @@
+import { trainingSnapshot } from '../training-snapshot.js'
 import { mealTotals, macros } from '../../src/lib/meals.js'
 import { dietInputs, weekStart } from '../../src/lib/dietPlan.js'
-import { coachingReview, trainingDays } from '../../src/lib/behaviour.js'
-import { accountWorkoutPlan } from '../workout-plans.js'
 
 const topics = [/load|progression|plateau|stronger|increase.*weight/i, /missed|re-entry|easy return|restart/i,
   /portion|grams|weigh.*food|serving/i, /swap|allerg|shopping/i, /effort|rpe|rep range/i,
@@ -48,14 +47,9 @@ export async function nutritionContext(db, userId, profile, today) {
   return { date: today, count: items.length, totals: mealTotals(items), meals }
 }
 
-export async function adherence(db, userId, today, logs, profile) {
-  const [{plan}, changes, skipped] = await Promise.all([accountWorkoutPlan(db,userId,{ draft:true }),
-    db.behaviourEvent.findMany({where:{userId,type:'schedule'},select:{payload:true}}),
-    db.workoutSession.findFirst({where:{userId,date:today,skippedAt:{not:null}},select:{date:true}})])
-  logs = logs.filter(log => !log.custom || log.completed)
-  const sessions = skipped && !logs.some(l => l.date === today) ? [...logs,{date:today, skipped:true}] : logs.map(l => ({...l, skipped:!!skipped && l.date === today}))
-  return coachingReview({ today, start: profile?.planStartDate ?? profile?.createdAt?.toISOString().slice(0,10) ?? today,
-    weekdays: trainingDays(plan), sessions, schedules: changes.map(c => c.payload) })
+export async function adherence(db,userId,today,zone='UTC'){
+  const {result}=await trainingSnapshot(db,userId,today,zone)
+  return result
 }
 
 export function proposePlanChange(text, profile) {

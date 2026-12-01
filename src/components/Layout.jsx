@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import TrainingNotice from './TrainingNotice.jsx'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
 import Modal from './Modal.jsx'
@@ -7,6 +8,7 @@ import Modal from './Modal.jsx'
 const LINKS = [['/plan', 'Plan'], ['/workout', 'Workout'], ['/history', 'History'], ['/exercises', 'Exercises'], ['/nutrition', 'Nutrition'], ['/coach', 'Coach']]
 
 export default function Layout({ back, backLabel, right, pageClass = '', children }) {
+  const {pathname}=useLocation()
   const { user, logout } = useAuth()
   const { data, error, reload, notice, pendingImport, decideImport, importBusy, importError } = useAccountData()
   const [confirming, setConfirming] = useState(false)
@@ -39,6 +41,7 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
           </div>
         </div>
       </nav>
+      {!['/plan','/privacy','/login','/register','/forgot-password','/reset-password','/onboarding'].includes(pathname) && <TrainingNotice/>}
       <main id="main-content" tabIndex={-1} className={`page ${pageClass}`}>
         {(back || right) && <div className="page-tools">
           {back && <Link to={back} className="nav-back">← {backLabel}</Link>}

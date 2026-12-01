@@ -724,3 +724,36 @@ body:has(.modal[open]) { overflow: hidden; }
 .profile-options input[type=checkbox] { width: 1rem; height: 1rem; }
 .measurement-list { padding: 0; list-style: none; max-height: 16rem; overflow: auto; }
 .measurement-list li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+
+.training-plan-page { max-width: 1080px; }
+.training-notice { background: var(--surface-2); text-align: center; padding: .6rem 1rem; }
+.training-notice a { color: var(--amber); }
+.training-review, .makeup-offer, .reminder-editor form, .makeup-option { min-width: 0; }
+.reminder-editor form, .makeup-offer { display: grid; gap: .85rem; }
+.checkin-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 1rem; }
+.checkin-fields label, .makeup-option label { display: grid; gap: .4rem; }
+.checkin-fields select, .checkin-fields input, .makeup-option select { min-width: 0; width: 100%; min-height: 44px; }
+.weekday-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
+.weekday-buttons button { min-height: 44px; min-width: 44px; }
+.weekday-buttons [aria-pressed=true] { background: var(--amber); color: #151711; }
+.makeup-option { display: grid; align-content: start; justify-items: start; gap: .5rem; border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; }
+@media (min-width: 800px) {
+  .makeup-offer { grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+  .makeup-offer h3,.makeup-offer > p { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .training-plan-page .week-grid { grid-template-columns: repeat(auto-fit,minmax(76px,1fr)); }
+  .training-review .btn-row > button { flex: 1 1 auto; white-space: normal; }
+  .training-review fieldset { min-width: 0; }
+}
+
+.plan-overview-grid,.plan-session-grid,.settings-grid { display: grid; gap: 1rem; }
+.plan-overview-grid > *, .settings-grid > *, .plan-session-grid > * { min-width: 0; margin: 0; }
+.settings-grid .card { display: grid; align-content: start; gap: .85rem; }
+@media(min-width: 800px) {
+  .plan-overview-grid,.plan-session-grid,.settings-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media(max-width: 600px) {
+  .checkin-fields,.settings-grid { grid-template-columns: minmax(0,1fr); }
+  .makeup-option button,.settings-grid button { max-width: 100%; white-space: normal; }
+}

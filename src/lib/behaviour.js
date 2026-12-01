@@ -8,7 +8,7 @@ export const trainingDays = plan => plan?.days.filter(d => d.exercises.length).m
 export function coachingReview({ today, start, weekdays, sessions, freezes = [], schedules = [] }) {
   const byDate = new Map()
   for (const session of sessions) {
-    if (!byDate.get(session.date)?.completed) byDate.set(session.date, session)
+    if (!byDate.get(session.date)?.completed && !byDate.get(session.date)?.excused) byDate.set(session.date, session)
   }
   const frozen = new Set(freezes)
   const first14 = shiftDate(today, -13), monday = mondayOf(today)
@@ -21,6 +21,7 @@ export function coachingReview({ today, start, weekdays, sessions, freezes = [],
   for (let date = start && start > first ? start : first; date <= today; date = shiftDate(date, 1)) {
     while (index < ordered.length && ordered[index].date <= date) schedule = ordered[index++].weekdays
     const saved = byDate.get(date)
+    if (saved?.excused) continue
     if (!saved && !schedule.includes(dayIndex(date))) continue
     if (date === today && !saved?.completed && !saved?.skipped) continue
     days.push({ date, completed: Boolean(saved?.completed) })

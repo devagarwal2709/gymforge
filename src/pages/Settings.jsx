@@ -18,7 +18,7 @@ export default function Settings() {
   }
   const navigate=useNavigate()
   const today=dateKey()
-  return <Layout><h1>Settings</h1><div className="stack">
+  return <Layout><h1>Settings</h1><div className="settings-grid">
     <section className="card"><h2>Profile and preferences</h2>
       <Link className="btn-primary" to="/onboarding">{profile?'Edit answers':'Set up profile'}</Link>
       {profile && <button className="btn-ghost" onClick={()=>{
@@ -31,6 +31,7 @@ export default function Settings() {
       <button className="btn-ghost" disabled={!profile || busy} onClick={()=>reset('Clear nutrition targets, meal preferences and activity answers? Your food diary, measurements, allergies and health restrictions stay saved.',
         resetNutrition,
         'Nutrition setup reset. Choose Edit answers to start again.')}>Reset nutrition setup</button></section>
+    <section className="card"><h2>Reminders</h2><Link to="/plan?reminders=1">Edit training reminders</Link></section>
     <section className="card stack"><h2>Workouts and measurements</h2>
       <Link to="/history">Edit or reset a dated workout</Link><Link to="/body-progress">Edit or delete a dated body entry</Link></section>
     {message && <p role="status">{message}</p>}{error && <p role="alert">{error}</p>}

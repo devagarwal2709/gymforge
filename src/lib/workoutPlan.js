@@ -131,6 +131,7 @@ export function dayIndex(date) {
 }
 
 export function scheduledWorkout(plan, date) {
+  if(plan?.overrides?.[date]) return plan.overrides[date]
   const day = plan?.days[dayIndex(date)]
   return day?.exercises.length ? { name: day.name, exercises: day.exercises } : null
 }

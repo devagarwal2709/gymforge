@@ -6,7 +6,7 @@ import { SPLITS } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import { useAuth } from './AuthProvider.jsx'
 import { changeDayDiet, applyMealSwap, dietInputs, generateDiet, weekStart } from './dietPlan.js'
-import { guestBehaviour, rememberSchedule } from './guestBehaviour.js'
+import { guestBehaviour, guestWeekPlan, rememberSchedule } from './guestBehaviour.js'
 import { guestBody } from './bodyData.js'
 import { guestMeals, accountMeals } from './mealData.js'
 import { api } from './api.js'
@@ -114,6 +114,7 @@ function listFavourites(favourites, query) {
 const clearedNutritionAnswers = {nutritionMode:'later',activity:null,dietType:null,cuisine:null,mealsPerDay:null,bodyFatPercent:null}
 
 const guestData = {
+  async makeupHistory(from,to){return read('gf_makeup',[]).filter(d=>d.source>=from && d.source<=to)},
   async resetNutrition() {
     const current=getProfile()
     if(!current) throw new Error('Set up your profile first.')
@@ -151,7 +152,7 @@ const guestData = {
   async getPlan(profile, favourites) {
     const plan = profile ? generatePlan(planInputs(profile, favourites)) : null
     rememberSchedule(plan)
-    return plan
+    return plan && guestWeekPlan({...plan,version:JSON.stringify(planInputs(profile,favourites))},profile)
   },
   async loadWorkout(date, profile, favourites) {
     const saved = read(sessionKey(date))
@@ -210,6 +211,7 @@ const guestData = {
 }
 
 const serverData = {
+  makeupHistory:(from,to)=>api('GET','/behaviour/changes?'+new URLSearchParams({from,to})).then(r=>r.changes),
   async resetNutrition() {
     return profileView((await api('PATCH','/me',clearedNutritionAnswers)).profile)
   },
@@ -224,7 +226,7 @@ const serverData = {
   saveCustom: (row, owner) => api('POST', '/custom-workouts', row, owner),
   ...accountMeals,
   coaching: (today, zone) => api('GET', '/behaviour?' + new URLSearchParams({ today, zone })),
-  coachAction: (today, zone, _plan, action, date) => api('POST', '/behaviour', { today, zone, action, date }),
+  coachAction: (today, zone, _plan, action, date, details) => api('POST', '/behaviour', { today, zone, action, date, ...details }),
   progress: today => api('GET', '/body-progress?today=' + today),
   saveMetric: row => api('PUT', '/body-progress', row),
   changeTarget: (today, reset) => api('POST', '/body-progress/target', { today, reset }),
