@@ -3,8 +3,17 @@ import { Link, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { fetchExercises, fetchExerciseMeta, titleCase } from '../lib/library.js'
 import { useAccountData } from '../lib/accountData.jsx'
+import { trackingLabels } from '../lib/exerciseTracking.js'
 
 const PAGE = 30
+const recentKey = 'gf-exercise-searches'
+
+function recentQueries() {
+  try {
+    const items = JSON.parse(localStorage.getItem(recentKey))
+    return Array.isArray(items) ? items.filter(item => typeof item === 'string').slice(0, 5) : []
+  } catch { return [] }
+}
 
 // Wait until the user stops typing before searching
 function useDebounced(value, ms) {
@@ -21,6 +30,7 @@ export default function Exercises() {
   const [params] = useSearchParams()
   const [f, setF] = useState({ q: params.get('q') || '', muscle: '', equipment: '', level: '', favOnly: false })
   const q = useDebounced(f.q, 250)
+  const [recent, setRecent] = useState(recentQueries)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const toolbar = useRef(null)
   const filterButton = useRef(null)
@@ -81,6 +91,13 @@ export default function Exercises() {
   }
 
   const clear = () => setF({ q: '', muscle: '', equipment: '', level: '', favOnly: false })
+  function remember(search) {
+    const term = search.trim().slice(0, 100)
+    if (!term) return
+    const updated = [term, ...recent.filter(item => item.toLowerCase() !== term.toLowerCase())].slice(0, 5)
+    setRecent(updated)
+    try { localStorage.setItem(recentKey, JSON.stringify(updated)) } catch {}
+  }
 
   return (
     <Layout back="/plan" backLabel="My plan">
@@ -90,7 +107,18 @@ export default function Exercises() {
         <p className="muted">{meta ? `${meta.total} exercises` : metaError ? 'Exercise library' : 'Loading…'} — search by name, or filter by muscle, equipment and level.</p>
       </div>
 
-      <input className="search-input" type="search" aria-label="Search exercises" placeholder="Search exercises…" value={f.q} onChange={e => set('q', e.target.value)} />
+      <form className="library-search" role="search" onSubmit={e => { e.preventDefault(); remember(f.q) }}>
+        <input className="search-input" type="search" maxLength={100} aria-label="Search exercises" placeholder="Try OHP, plank, or dumbbell row" value={f.q} onChange={e => set('q', e.target.value)} />
+        <button type="submit" className="btn-ghost">Search</button>
+      </form>
+      {!f.q.trim() && !!recent.length && <div className="library-recent" aria-label="Recent exercise searches">
+        <span className="muted small">Recent searches</span>
+        {recent.map(term => <button key={term} type="button" className="chip" onClick={() => { set('q', term); remember(term) }}>{term}</button>)}
+        <button type="button" className="amber-link small" onClick={() => {
+          setRecent([])
+          try { localStorage.removeItem(recentKey) } catch {}
+        }}>Clear recent</button>
+      </div>}
       {meta && (
         <div className="library-toolbar" ref={toolbar} onKeyDown={event => {
           if (event.key === 'Escape' && filtersOpen) {
@@ -100,8 +128,9 @@ export default function Exercises() {
         }} onBlur={event => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setFiltersOpen(false)
         }}>
+          <button type="button" className={'chip' + (f.favOnly ? ' on' : '')} aria-pressed={f.favOnly} disabled={!ready} onClick={() => set('favOnly', !f.favOnly)}>★ Favourites</button>
           <button className="btn-ghost sm" ref={filterButton} aria-expanded={filtersOpen} aria-controls="library-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
-            Filters{activeFilters > 0 && ' (' + activeFilters + ')'}
+            Filters{activeFilters - Number(favOnly) > 0 && ' (' + (activeFilters - Number(favOnly)) + ')'}
           </button>
           {activeFilters > 0 && <button type="button" className="amber-link clear-filters"
             onClick={() => setF(s => ({ ...s, muscle: '', equipment: '', level: '', favOnly: false }))}>Clear filters</button>}
@@ -115,7 +144,6 @@ export default function Exercises() {
           <select className="select" aria-label="Experience level" value={f.level} onChange={e => set('level', e.target.value)}>
             <option value="">All levels</option>{meta.levels.map(m => <option key={m} value={m}>{titleCase(m)}</option>)}
           </select>
-          <button className={'chip' + (f.favOnly ? ' on' : '')} disabled={!ready} onClick={() => set('favOnly', !f.favOnly)}>★ Favorites</button>
           </div></div>
         </div>
       )}
@@ -131,10 +159,10 @@ export default function Exercises() {
       {!error && <div className="mono-label">{loading && items.length === 0 ? '…' : total} result{total === 1 ? '' : 's'}</div>}
       <div className="stack">
         {items.map(e => (
-          <Link key={e.slug} to={`/exercises/${encodeURIComponent(e.slug)}`} className="card row-link">
+          <Link key={e.slug} to={`/exercises/${encodeURIComponent(e.slug)}`} className="card row-link" onClick={() => remember(f.q)}>
             <div className="grow">
               <div className="row-name">{e.name}</div>
-              <div className="muted small">{e.primary.map(titleCase).join(', ') || '—'} · {titleCase(e.equipment)}</div>
+              <div className="muted small">{e.primary.map(titleCase).join(', ') || '—'} · {titleCase(e.equipment)}{e.mode && ' · ' + trackingLabels[e.mode]}</div>
             </div>
             <span className={'tag ' + (e.level === 'beginner' ? 'amber' : e.level === 'intermediate' ? 'blue' : 'muted')}>{e.level}</span>
           </Link>

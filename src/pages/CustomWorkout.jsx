@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
@@ -11,6 +11,7 @@ import { hasTrainingProfile, scheduledWorkout } from '../lib/workoutPlan.js'
 import { shiftDate } from '../lib/bodyProgress.js'
 import { useRestTimer } from '../lib/useRestTimer.js'
 import { PlateCalculator, RecapHistoryLink, RestBar, WorkoutRecap } from '../components/WorkoutTools.jsx'
+import { beginnerRoutines, previousExerciseResults } from '../lib/routinePresets.js'
 
 const uuid = () => crypto.randomUUID()
 const blank = () => ({ name:'', exercises:[], sessionId:null })
@@ -28,6 +29,11 @@ export default function CustomWorkout() {
 function Builder({ owner, data, profile, favourites, syncNotice }) {
   const key = customDraftKey(owner)
   const [params]=useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [incomingRoutine, setIncomingRoutine] = useState(null)
+  const drag = useRef(null)
+  const [dragging, setDragging] = useState(null)
   const [draft,setDraft] = useState(() => {
     const saved=readCustomDraft(owner) ?? blank(), date=params.get('date')
     return !saved.sessionId && date && date<=dateKey() && dateKey(new Date(date+'T12:00:00'))===date ? {...saved,date} : saved
@@ -51,6 +57,9 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
   },[data,profile,favourites,chosenDate])
   const [logged,setLogged] = useState([])
   const [recent, setRecent] = useState([])
+  const [previousSets, setPreviousSets] = useState([])
+  const hasExercises = draft.exercises.length > 0
+  const previous = useMemo(() => previousExerciseResults(previousSets, recent), [previousSets, recent])
   useEffect(() => {
     let active=true
     if (draft.sessionId) {
@@ -58,12 +67,20 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
       data.listCustom('set',today,today).then(rows=>{
         if(active)setLogged(current=>[...new Map([...rows.filter(r=>r.payload.sessionId===draft.sessionId),...current].map(r=>[r.id,r])).values()])
       }).catch(err=>{if(active)setError(err.message)})
-      data.listCustom('set', shiftDate(today, -84), shiftDate(today, -1)).then(rows => {
-        if (active) setRecent(rows)
-      }).catch(() => {})
-    } else { setLogged([]); setRecent([]) }
+    } else setLogged([])
     return ()=>{active=false}
   },[data,draft.sessionId,chosenDate])
+  useEffect(() => {
+    if (!hasExercises) return
+    let active = true
+    const from = shiftDate(chosenDate, -84), to = shiftDate(chosenDate, -1)
+    Promise.allSettled([data.sessionRange(from, to), data.listCustom('set', from, to)]).then(([scheduled, custom]) => {
+      if (!active) return
+      setPreviousSets(scheduled.value ?? [])
+      setRecent(custom.value ?? [])
+    })
+    return () => { active = false }
+  }, [data, chosenDate, hasExercises])
   useEffect(() => {
     if (!data.pendingCustomSets || !draft.sessionId) return
     let active = true
@@ -81,6 +98,22 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
   useEffect(() => {
     try { sessionStorage.setItem(key, JSON.stringify(draft)) } catch {}
   }, [draft, key])
+  useEffect(() => {
+    const exercise = location.state?.addExercise
+    const routine = location.state?.repeatWorkout
+    if (!exercise && !routine) return
+    if (routine) setIncomingRoutine(routine)
+    if (exercise && Object.hasOwn(trackingLabels, exercise.mode)) {
+      setDraft(current => {
+        if (current.exercises.length >= 40 || current.exercises.some(ex => ex.slug === exercise.slug)) return current
+        return { ...current, exercises: [...current.exercises, exercise] }
+      })
+      if (draft.exercises.some(ex => ex.slug === exercise.slug)) setNotice(exercise.name + ' is already in this workout.')
+      else if (draft.exercises.length >= 40) setNotice('This workout already has 40 exercises.')
+      else setNotice(exercise.name + ' added to this workout.')
+    }
+    navigate(location.pathname + location.search, { replace: true, state: null })
+  }, [location, navigate, draft.exercises])
   useEffect(() => {
     let active = true
     Promise.all([data.listCustom('routine'),data.listCustom('movement')]).then(([saved, moves]) => {
@@ -109,10 +142,19 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
     setQuery(''); setNotice(ex.name + ' added.')
   }
   function move(index,offset) {
+    if (offset === 0 || index + offset < 0 || index + offset >= draft.exercises.length) return
     const exercises=[...draft.exercises]
     const [ex]=exercises.splice(index,1)
     exercises.splice(index+offset,0,ex)
     setDraft({...draft,exercises})
+    setNotice(ex.name + ' moved to position ' + (index + offset + 1) + '.')
+  }
+  function loadRoutine(routine, row, date = chosenDate) {
+    if (draft.exercises.length && !window.confirm('Replace the exercise list in this draft? Saved workouts stay in History.')) return
+    setDraft({ name: routine.name, exercises: routine.exercises, date,
+      ...(row ? { routineId: row.id, routineDate: row.date } : {}), sessionId: null })
+    setIncomingRoutine(null)
+    setNotice(routine.name + ' loaded. Review the exercises before you start.')
   }
   const personalMatches = personal.map(row=>row.payload).filter(ex=>ex.name.toLowerCase().includes(query.trim().toLowerCase()))
   if (recap) return <WorkoutRecap {...recap}>
@@ -141,6 +183,8 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
 
   if (draft.sessionId) return <>
     <h2>{draft.name || 'Custom workout'}</h2>
+    {incomingRoutine && <p className="notice">Finish this workout or return to its exercise list before loading {incomingRoutine.name}.</p>}
+    {notice && <p className="notice" role="status">{notice}</p>}
     <div className="gym-actions btn-row">
       <button className="btn-ghost" type="button" onClick={() => setPlateOpen(true)}>Plate calculator</button>
       <button className="btn-primary" type="button" onClick={() => {
@@ -152,8 +196,7 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
     {draft.exercises.map((ex, i) => <SetLogger key={i + ex.slug} exercise={ex} session={draft} data={data}
       timerKey={JSON.stringify([owner, draft.sessionId, ex.slug])}
       saved={logged.filter(row => row.payload.exercise.slug === ex.slug)}
-      lastSession={recent.filter(row => row.payload.exercise.slug === ex.slug && row.payload.exercise.mode === ex.mode)
-        .sort((a, b) => b.payload.loggedAt - a.payload.loggedAt)[0]?.payload}
+      lastSession={previous.get(ex.slug + ':' + ex.mode)?.set}
       onPending={change => setPendingSets(count => count + change)}
       onLog={row => { setLogged(items => [...items, row]); rest.start(90, ex.name) }} />)}
     {logged.length > 0 && <p className="workout-sync muted small" role="status">
@@ -198,9 +241,35 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
     <RestBar rest={rest} />
   </>
   return <div className="stack">
-    {routines.length>0 && <section className="card"><h2>My routines</h2>{routines.map(row=><button key={row.id} className="btn-ghost" onClick={()=>{
-      setDraft({...row.payload,routineId:row.id,routineDate:row.date,sessionId:null}); setNotice('Routine loaded. Review the order or start logging.')
-    }}>{row.payload.name}</button>)}</section>}
+    {incomingRoutine && <section className="card stack"><h2>Repeat {incomingRoutine.name}</h2>
+      <p className="muted small">Start a new workout today with the exercises you logged last time.</p>
+      <div className="btn-row">
+        <button type="button" className="btn-primary" onClick={() => loadRoutine(incomingRoutine, null, dateKey())}>Use this workout</button>
+        <button type="button" className="btn-ghost" onClick={() => setIncomingRoutine(null)}>Cancel</button>
+      </div>
+    </section>}
+    <section className="routine-library" aria-label="Workout routines">
+      {routines.length > 0 && <section className="card stack"><h2>My routines</h2>{routines.map(row => <div className="routine-choice" key={row.id}>
+        <div><strong>{row.payload.name}</strong><p className="muted small">{row.payload.exercises.length} exercises</p></div>
+        <div className="btn-row">
+          <button type="button" className="btn-ghost sm" onClick={() => loadRoutine(row.payload, row)}>Load</button>
+          <button type="button" className="btn-ghost sm" disabled={busy} aria-label={'Duplicate ' + row.payload.name} onClick={async () => {
+            const copy = await persist('routine', { ...row.payload, name: row.payload.name.slice(0, 93) + ' (copy)' })
+            if (copy) {
+              setRoutines(items => [...items, copy])
+              setNotice('Saved ' + copy.payload.name + '.')
+            }
+          }}>Duplicate</button>
+        </div>
+      </div>)}</section>}
+      <details className="card"><summary>Beginner templates</summary>
+        {beginnerRoutines.map(routine => <div className="routine-choice" key={routine.name}>
+          <div><strong>{routine.name}</strong><p className="muted small">{routine.equipment} · {routine.exercises.length} exercises</p></div>
+          <button type="button" className="btn-ghost sm" onClick={() => loadRoutine(routine)}>Use template</button>
+        </div>)}
+      </details>
+      <Link className="amber-link" to="/history">Start from a past workout →</Link>
+    </section>
     <section className="card stack"><label>Workout name (optional)<input className="search-input" maxLength={100} value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>
     <label>Workout date<input type="date" required max={dateKey()} value={chosenDate} onChange={e=>{if(e.target.value && e.target.value<=dateKey())setDraft({...draft,date:e.target.value})}}/></label>
     <label>Find an exercise<input className="search-input" type="search" maxLength={100} placeholder="Try forearm plank or bench press" value={query} onChange={e=>setQuery(e.target.value)}/></label>
@@ -216,7 +285,23 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
         }}>Save personal exercise</button></details>}
     </div>}</section>
     {draft.exercises.length>0 && <section className="card stack"><h2>Exercise order</h2>
-      {draft.exercises.map((ex,i)=><div key={ex.slug} className="routine-row"><strong>{i+1}. {ex.name}</strong>
+      {draft.exercises.map((ex,i)=><div key={ex.slug} data-routine-index={i} className={'routine-row' + (dragging === i ? ' dragging' : '')}>
+        <div className="routine-row-title">
+          <span className="routine-grip" aria-hidden="true" onPointerDown={e => {
+            if (e.button !== 0) return
+            drag.current = i
+            setDragging(i)
+            e.currentTarget.setPointerCapture(e.pointerId)
+          }} onPointerUp={e => {
+            const from = drag.current
+            drag.current = null
+            setDragging(null)
+            const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-routine-index]')
+            if (from !== null && target) move(from, Number(target.dataset.routineIndex) - from)
+          }} onPointerCancel={() => { drag.current = null; setDragging(null) }}>⠿</span>
+          <strong>{i+1}. {ex.name}</strong>
+        </div>
+        {previous.has(ex.slug + ':' + ex.mode) && <p className="muted small">Last session · {setText(previous.get(ex.slug + ':' + ex.mode).set)}</p>}
         <select aria-label={'Tracking for '+ex.name} value={ex.mode} onChange={e=>setDraft({...draft,exercises:draft.exercises.map((x,j)=>j===i?{...x,mode:e.target.value}:x)})}>
           {Object.entries(trackingLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
         <div className="btn-row"><button className="btn-ghost sm" disabled={!i} aria-label={'Move '+ex.name+' up'} onClick={()=>move(i,-1)}>↑</button>

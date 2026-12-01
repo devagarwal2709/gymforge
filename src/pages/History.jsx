@@ -6,8 +6,13 @@ import Layout from '../components/Layout.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
 import { useLocalDate } from '../lib/useLocalDate.js'
 import { historyRange, summarizeHistory } from '../lib/workoutHistory.js'
-import { dayNumber } from '../lib/bodyProgress.js'
+import { dayNumber, shiftDate } from '../lib/bodyProgress.js'
 import { WorkoutRecap } from '../components/WorkoutTools.jsx'
+import ProgressCalendar from '../components/ProgressCalendar.jsx'
+import MeasurementTrend from '../components/MeasurementTrend.jsx'
+import { routineFromHistory } from '../lib/routinePresets.js'
+import { downloadProgressCsv } from '../lib/progressCsv.js'
+import { dayIndex, hasTrainingProfile, scheduledWorkout } from '../lib/workoutPlan.js'
 
 const label = key => new Date(key + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
@@ -18,8 +23,8 @@ function Bars({ rows }) {
   </li>)}</ul>
 }
 
-function Results({ days, trends, weeks, refresh, selectedDate, selectedSession }) {
-  const {data}=useAccountData()
+function Results({ days, trends, weeks, refresh, selectedDate, selectedSession, focusDate, today, revision }) {
+  const {data, profile}=useAccountData()
   const [error,setError]=useState('')
   const [resetting,setResetting]=useState(false)
   async function reset(day) {
@@ -31,17 +36,31 @@ function Results({ days, trends, weeks, refresh, selectedDate, selectedSession }
   }
   const [choice, setChoice] = useState('')
   const [metric, setMetric] = useState('weight')
-  const highlighted = days.find(day => day.date === selectedDate && (selectedSession ? day.id === selectedSession : !day.custom))
-  useEffect(() => {
-    if (highlighted) document.getElementById('history-recap-' + highlighted.id)?.focus()
-  }, [highlighted])
-  if (!days.length) return <p className="card">No workouts saved in this period.</p>
+  const [records, setRecords] = useState(null)
   const slug = trends.has(choice) ? choice : trends.keys().next().value
+  useEffect(() => {
+    if (!slug) return
+    let active = true
+    data.getWorkoutProgress(shiftDate(today, 1), [slug], profile).then(progress => {
+      if (active) setRecords({ slug, bests: progress[slug]?.bests })
+    }).catch(() => { if (active) setRecords(null) })
+    return () => { active = false }
+  }, [data, today, slug, profile, revision])
+  const shownDays = focusDate ? days.filter(day => day.date === focusDate) : days
+  const highlighted = (selectedDate && shownDays.find(day => day.date === selectedDate && (selectedSession ? day.id === selectedSession : !day.custom))) ||
+    (focusDate ? shownDays[0] : null)
+  const highlightedId = highlighted?.id
+  useEffect(() => {
+    if (highlightedId) document.getElementById('history-recap-' + highlightedId)?.focus()
+  }, [highlightedId])
+  if (!days.length) return <p className="card">No workouts saved in this period.</p>
   const points = trends.get(slug)?.points ?? []
   const metrics = Object.entries({weight:'Heaviest set (kg)',reps:'Most reps in one set',seconds:'Longest set (seconds)',distance:'Longest distance (km)'})
     .filter(([key])=>points.some(p=>Number.isFinite(p[key])))
   const selected = metrics.some(([key])=>key===metric) ? metric : metrics[0]?.[0]
   const rows = points.filter(p => Number.isFinite(p[selected])).map(p => ({ name: label(p.date), value: p[selected] }))
+  const best = rows.reduce((result, row) => !result || row.value >= result.value ? row : result, null)
+  const unit = { weight: 'kg', reps: 'reps', seconds: 's', distance: 'km' }[selected]
   const workingSets = days.flatMap(day=>day.lifts).reduce((count,lift)=>count+lift.sets.length,0)
   const workouts = days.filter(day=>day.lifts.length).length
   return <>
@@ -51,13 +70,21 @@ function Results({ days, trends, weeks, refresh, selectedDate, selectedSession }
         {Array.from(trends, ([id, lift]) => <option key={id} value={id}>{lift.name}</option>)}</select></label>
         <label>Show<select value={selected ?? ''} onChange={e => setMetric(e.target.value)}>
           {metrics.map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></label></div>
-      {rows.length ? <Bars rows={rows} /> : <p>No recorded values for this measure.</p>}
+      {rows.length ? <>
+        <p className="progress-best"><strong>Best this period · {best.value} {unit}</strong><span className="muted small">{best.name}</span></p>
+        {records?.slug === slug && Number.isFinite(records.bests?.[selected]) &&
+          <p className="muted small">All-time best across workouts · {records.bests[selected]} {unit}</p>}
+        <Bars rows={rows} />
+        <details><summary>Results by date</summary><ul className="measurement-list">
+          {[...rows].reverse().map(row => <li key={row.name}><span>{row.name}</span><strong>{row.value} {unit}</strong></li>)}
+        </ul></details>
+      </> : <p>No recorded values for this measure.</p>}
     </section>}
     {!!weeks.size && <section className="card"><h2>Weekly muscle volume</h2><p className="muted small">Completed working sets per primary muscle. Weeks start on Monday.</p>
       {Array.from(weeks).reverse().map(([week, totals]) => <div key={week}><h3>Week of {label(week)}</h3>
         <Bars rows={Array.from(totals, ([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)} /></div>)}
     </section>}
-    {days.length>0 && <section className="card"><h2>Workout log</h2>{days.map(day => <details key={day.date+day.id} open={day === highlighted || undefined}>
+    {shownDays.length > 0 && <section className="card"><h2>{focusDate ? 'Workouts on ' + label(focusDate) : 'Workout log'}</h2>{shownDays.map(day => <details key={day.date+day.id} open={day === highlighted || undefined}>
       <summary tabIndex={0} id={'history-recap-' + day.id}>
       {label(day.date)} · {day.name} · {day.status}</summary>
       {day.lifts.length > 0 && <WorkoutRecap name={day.name} partial={day.partial} total={day.total}
@@ -66,8 +93,11 @@ function Results({ days, trends, weeks, refresh, selectedDate, selectedSession }
       </WorkoutRecap>}
       {day.lifts.length ? day.lifts.map(lift => <div key={lift.name}><strong>{lift.name}</strong><ul>{lift.sets.map(set =>
         <li key={set.setNumber}>{day.custom ? <CustomSet date={day.date} set={set} refresh={refresh}/> : <>Set {set.setNumber} · {set.reps ?? '—'} reps · {set.weightKg == null ? 'Weight unrecorded' : set.weightKg + ' kg'}{set.rpe != null && ' · RPE ' + set.rpe}</>}</li>)}</ul></div>) : <p>No working sets logged.</p>}
-      {day.custom ? <button disabled={resetting} onClick={()=>reset(day)}>Reset this workout</button>
-        : <Link to={'/workout?date='+day.date}>Edit this workout</Link>}
+      <div className="btn-row">
+        {day.lifts.length > 0 && <Link className="btn-ghost sm" to="/workout?mode=custom" state={{ repeatWorkout: routineFromHistory(day) }}>Repeat workout</Link>}
+        {day.custom ? <button className="btn-ghost sm" disabled={resetting} onClick={()=>reset(day)}>Reset this workout</button>
+          : <Link className="btn-ghost sm" to={'/workout?date='+day.date}>Edit this workout</Link>}
+      </div>
     </details>)}{error && <p role="alert">{error}</p>}</section>}
   </>
 }
@@ -102,7 +132,7 @@ function CustomSet({date,set,refresh}) {
 }
 
 export default function History() {
-  const { data, ready } = useAccountData()
+  const { data, ready, profile, favourites } = useAccountData()
   const [today] = useLocalDate()
   const [entryDate,setEntryDate]=useState(today)
   const [params] = useSearchParams()
@@ -113,30 +143,76 @@ export default function History() {
     return Number.isFinite(offset) && offset > 0 ? Math.ceil(offset / 28) : 0
   })
   const [retry, setRetry] = useState(0)
+  const [type, setType] = useState('all')
+  const [focusDate, setFocusDate] = useState('')
   const { from, to } = historyRange(today, page)
   const [result, setResult] = useState(null)
   useEffect(() => {
     if (!ready) return
     let active = true
     Promise.all([data.sessionRange(from,to),data.listCustom('set',from,to),data.listCustom('credit',from,to),data.makeupHistory(from,to)]).then(([scheduled,sets,credits,changes])=>{
-      const history=summarizeHistory([...scheduled,...customSessions([...sets,...credits])])
-      if (active) setResult({ from, to, history,changes })
+      if (active) setResult({ from, to, sessions: [...scheduled,...customSessions([...sets,...credits])], changes })
     }).catch(err => { if (active) setResult({ from, to, error: err.message }) })
     return () => { active = false }
   }, [data, ready, from, to, retry])
+  const [measurements, setMeasurements] = useState(null)
+  const [plan, setPlan] = useState(null)
+  useEffect(() => {
+    if (!ready || !hasTrainingProfile(profile)) return
+    let active = true
+    data.getPlan(profile, favourites).then(value => { if (active) setPlan(value) }).catch(() => { if (active) setPlan(null) })
+    return () => { active = false }
+  }, [data, ready, profile, favourites, today])
+  useEffect(() => {
+    if (!ready) return
+    let active = true
+    data.measurements(from, to).then(rows => { if (active) setMeasurements({ from, to, rows }) })
+      .catch(() => { if (active) setMeasurements({ from, to, rows: [], error: true }) })
+    return () => { active = false }
+  }, [data, ready, from, to, retry])
   const current = result?.from === from && result.to === to ? result : null
-  return <Layout pageClass="history-page"><h1>Workout history</h1>
+  const history = current?.sessions ? summarizeHistory(current.sessions.filter(session =>
+    type === 'all' || Boolean(session.custom) === (type === 'custom'))) : null
+  const bodyResult = measurements?.from === from && measurements.to === to ? measurements : null
+  const body = bodyResult?.rows ?? []
+  const upcoming = new Map()
+  const calendarEnd = !page && type !== 'custom' && plan && hasTrainingProfile(profile) ? shiftDate(today, 6 - dayIndex(today)) : to
+  for (let date = today; date <= calendarEnd; date = shiftDate(date, 1)) {
+    if (!plan || type === 'custom' || page || history?.days.some(day => day.date === date && !day.custom)) continue
+    const workout = scheduledWorkout(plan, date)
+    if (workout) upcoming.set(date, workout)
+  }
+  const openDay = focusDate >= from && focusDate <= calendarEnd ? focusDate : ''
+  const nextSession = upcoming.get(openDay)
+  return <Layout pageClass="history-page"><h1>Training progress</h1>
     <details className="card"><summary>Log a forgotten workout</summary>
       <label>Workout date<input type="date" max={today} value={entryDate} onChange={e=>setEntryDate(e.target.value)}/></label>
       {entryDate && entryDate<=today && <div className="btn-row"><Link className="btn-ghost" to={'/workout?date='+entryDate}>Open scheduled workout</Link>
         <Link className="btn-ghost" to={'/workout?mode=custom&date='+entryDate}>Open custom workout</Link></div>}
     </details>
-    <div className="history-pager"><button className="btn-ghost" onClick={() => setPage(page + 1)}>Earlier</button>
-      <strong>{label(from)} – {label(to)}</strong><button disabled={!page} className="btn-ghost" onClick={() => setPage(page - 1)}>Later</button></div>
+    <div className="history-pager"><button className="btn-ghost" onClick={() => { setFocusDate(''); setPage(page + 1) }}>Earlier</button>
+      <strong>{label(from)} – {label(to)}</strong><button disabled={!page} className="btn-ghost" onClick={() => { setFocusDate(''); setPage(page - 1) }}>Later</button></div>
+    <div className="history-filters progress-filters"><label>Workouts shown<select value={type} onChange={e => { setFocusDate(''); setType(e.target.value) }}>
+      <option value="all">All workouts</option><option value="scheduled">Scheduled only</option><option value="custom">Custom only</option>
+    </select></label>
+      <button type="button" className="btn-ghost" disabled={!history || !bodyResult || (!history.days.length && !body.length)}
+        onClick={() => downloadProgressCsv(history.days, body, from, to)}>Export this period (CSV)</button>
+    </div>
+    {history && <ProgressCalendar from={from} to={calendarEnd} days={history.days} upcoming={upcoming} selected={openDay} onSelect={setFocusDate}/>}
+    {nextSession && <section className="card stack">
+      <h2>{label(openDay)} · {nextSession.name}</h2>
+      <p className="muted">{nextSession.exercises.length} scheduled exercises</p>
+      <Link className="btn-ghost sm" to={openDay === today ? '/workout' : '/workout?day=' + dayIndex(openDay)}>
+        {openDay === today ? 'Open today’s workout' : 'Preview workout'}
+      </Link>
+    </section>}
     {!!current?.changes?.length && <section className="card"><h2>Schedule changes</h2>
       {current.changes.map(d=><details key={d.source}><summary>{label(d.source)} · {d.name} · {d.kind==='skip'?'Skipped':d.kind==='move'?'Moved':d.kind==='easy'?'Easy return':'Redistributed'}</summary>
         {d.changes.map(c=><p key={c.date}>{label(c.date)} · {c.details.join(' · ')}</p>)}</details>)}</section>}
     {!current ? <p role="status">Loading history…</p> : current.error ? <p role="alert">{current.error} <button onClick={() => { setResult(null); setRetry(retry + 1) }}>Try again</button></p>
-      : <Results {...current.history} selectedDate={selectedDate} selectedSession={selectedSession} refresh={()=>setRetry(n=>n+1)} />}
+      : <Results {...history} today={today} revision={retry} focusDate={openDay} selectedDate={openDay ? null : selectedDate} selectedSession={selectedSession} refresh={()=>setRetry(n=>n+1)} />}
+    {bodyResult?.error ? <p className="muted small" role="status">Bodyweight history couldn’t load. Workout progress is still available.</p> :
+      bodyResult && <MeasurementTrend rows={body} pounds={profile?.unit === 'lbs'} weightOnly />}
+    <Link className="btn-ghost sm" to="/body-progress">Log a body measurement</Link>
   </Layout>
 }

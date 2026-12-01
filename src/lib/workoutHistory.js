@@ -27,7 +27,7 @@ export function summarizeHistory(sessions) {
     for (const exercise of plan.exercises.filter(ex => !ex.timed)) {
       const sets = logged.filter(set => set.exerciseSlug === exercise.id).sort((a, b) => a.setNumber - b.setNumber)
       if (!sets.length) continue
-      lifts.push({ name: exercise.name, sets })
+      lifts.push({ id: exercise.id, name: exercise.name, sets })
       const trend = trends.get(exercise.id) ?? { name: exercise.name, points: [] }
       const best = field => {
         const values = sets.map(set => set[field]).filter(Number.isFinite)

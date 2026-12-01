@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react'
 import Layout from '../components/Layout.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
 import { useLocalDate } from '../lib/useLocalDate.js'
-import { dayNumber, measures, shiftDate } from '../lib/bodyProgress.js'
+import { measures, shiftDate } from '../lib/bodyProgress.js'
 
-const asShown=(value,key,pounds)=>key==='weightKg' && pounds && value!=null ? Number((value*2.20462262185).toFixed(2)) : value
-const unitFor=(key,pounds)=>key==='weightKg' && pounds ? 'lb' : measures[key].unit
+import MeasurementTrend, { asShown, unitFor } from '../components/MeasurementTrend.jsx'
 
 function Entry({ date, row, busy, save, pounds }) {
   function submit(event) {
@@ -22,31 +21,6 @@ function Entry({ date, row, busy, save, pounds }) {
     <label className="body-check"><input type="checkbox" name="complete" defaultChecked={row?.intakeComplete} />I logged everything I ate and drank on this date.</label>
     <button disabled={busy} className="btn-primary">Save entry</button>
   </form>
-}
-
-function Trend({ rows, edit, pounds }) {
-  const [metric, setMetric] = useState('weightKg')
-  const { label } = measures[metric]
-  const unit=unitFor(metric,pounds)
-  const points = rows.filter(r => r[metric] != null).map(r=>({...r,[metric]:asShown(r[metric],metric,pounds)}))
-  const start = points[0], end = points.at(-1)
-  const values = points.map(p => p[metric])
-  const low = Math.min(...values), high = Math.max(...values)
-  const coords = points.map(p => ({
-    x: 5 + 310 * (dayNumber(p.date) - dayNumber(start.date)) / (dayNumber(end.date) - dayNumber(start.date) || 1),
-    y: high === low ? 42 : 80 - 75 * (p[metric] - low) / (high - low),
-  }))
-  return <section className="card meal-fields"><h2>{metric==='weightKg'?'Weight by date':'Measurement trends'}</h2>
-    <label>Measurement<select value={metric} onChange={e => setMetric(e.target.value)}>
-      {Object.entries(measures).map(([key, m]) => <option key={key} value={key}>{m.label}</option>)}</select></label>
-    {start ? <><p>{start.date} · {start[metric]} {unit}{start !== end && <> → {end.date} · {end[metric]} {unit}</>}</p>
-      <svg viewBox="0 0 320 85" role="img" aria-label={label + ' trend in ' + unit}>
-        <polyline points={coords.map(p => p.x + ',' + p.y).join(' ')} fill="none" stroke="var(--amber)" strokeWidth="2" />
-        {coords.map((p, i) => <circle key={points[i].date} cx={p.x} cy={p.y} r="2.5" fill="var(--amber)"><title>{points[i].date} · {values[i]} {unit}</title></circle>)}
-      </svg><ul className="measurement-list">{points.slice().reverse().map(p => <li key={p.date}>
-        <span>{p.date} · {p[metric]} {unit}</span><button className="btn-ghost sm" onClick={()=>edit(p.date)}>Edit entry</button></li>)}</ul></> :
-      <p>No {label.toLowerCase()} entries yet.</p>}
-  </section>
 }
 
 function Tracker({ today }) {
@@ -73,7 +47,7 @@ function Tracker({ today }) {
   return <div className="meal-diary"><h1>Body progress</h1>
     {error && <p role="alert" className="error">{error} <button onClick={() => { setError(''); setRetry(n => n + 1) }}>Reload</button></p>}
     {!result ? !error && <p role="status">Loading measurements…</p> : <>
-      <Trend pounds={profile?.unit==='lbs'} rows={result.rows} edit={selected=>{setDate(selected);document.getElementById('entry-date')?.focus()}} />
+      <MeasurementTrend pounds={profile?.unit==='lbs'} rows={result.rows} edit={selected=>{setDate(selected);document.getElementById('entry-date')?.focus()}} />
       <section className="card meal-fields"><h2>{row?'Edit daily entry':'Daily entry'}</h2>
         <label>Date<input id="entry-date" type="date" max={today} disabled={busy} value={date} onChange={e => { if (e.target.value && e.target.value <= today) { setDate(e.target.value); setNotice('') } }} /></label>
         <Entry pounds={profile?.unit==='lbs'} key={JSON.stringify([date,row])} row={row} busy={busy} date={date} save={r => update(() => data.saveMetric(r), 'Entry saved.')} />

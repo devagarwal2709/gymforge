@@ -245,6 +245,9 @@ const serverData = {
   coaching: (today, zone) => api('GET', '/behaviour?' + new URLSearchParams({ today, zone })),
   coachAction: (today, zone, _plan, action, date, details) => api('POST', '/behaviour', { today, zone, action, date, ...details }),
   progress: today => api('GET', '/body-progress?today=' + today),
+  async measurements(from, to) {
+    return (await api('GET', '/body-progress/measurements?' + new URLSearchParams({ from, to }))).rows
+  },
   saveMetric: row => api('PUT', '/body-progress', row),
   changeTarget: (today, reset) => api('POST', '/body-progress/target', { today, reset }),
   async swapMeal(_profile, date, change) {

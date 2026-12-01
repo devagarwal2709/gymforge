@@ -366,3 +366,11 @@ During a scheduled workout, Equipment busy? offers compatible alternatives and e
 Workout recaps show saved sets, personal bests where history is available and a next-session suggestion. A scheduled workout finished early remains visible in History as a partial session, with the option to resume it.
 
 Apply `20261201020000_workout_experience` before deploying. It stores usual training days, exercise preferences and the finish-early timestamp. No new packages or seed changes are required.
+
+### Experience Batch C
+
+Custom workouts can start from an existing routine, a separate copy, a past workout, or a beginner template. The builder shows recent results and supports drag handles and keyboard buttons for reordering. The exercise library supports aliases, recent searches and direct access to favourites. Guides show tracking type and can add an exercise to the custom workout.
+
+History shows scheduled and custom workouts on one calendar, with filters, weekly activity, bests and a bodyweight chart. CSV export includes the workouts shown for the selected period and available body measurements. Batch C uses existing tables.
+
+Use `npm.cmd run db:production` in the Windows project terminal when a future release needs a production migration. On the first successful run, the helper encrypts the direct Neon migration URL for this Windows user under Local AppData. Later runs reuse it. To replace it after rotation, run `npm.cmd run db:production -- -Refresh`.

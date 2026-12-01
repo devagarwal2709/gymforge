@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
 import { historyRange, summarizeHistory } from './workoutHistory.js'
+import { progressCsv } from './progressCsv.js'
+import { aliasMatches } from './exerciseTracking.js'
 
 it('pages across a year boundary without overlap', () => {
   expect(historyRange('2026-01-01', 0)).toEqual({ from: '2025-12-08', to: '2026-01-01' })
@@ -16,4 +18,20 @@ it('counts only logged working sets and preserves missing values on skipped lega
   expect(result.trends.size).toBe(1)
   expect(result.trends.get('Barbell_Squat').points[0]).toMatchObject({ reps: null, weight: 20 })
   expect(result.weeks.get('2025-12-29').get('quadriceps')).toBe(1)
+})
+
+it('exports measured workout and body fields and keeps custom names out of formula mode', () => {
+  const csv = progressCsv([{ date: '2026-12-01', name: '=A1', custom: true, status: 'Custom workout',
+    lifts: [{ name: 'Press, "strict"', sets: [{ setNumber: 1, reps: 8, weightKg: 30 }] }],
+  }], [{ date: '2026-12-02', weightKg: 73, waistCm: 80, bodyFatPct: 20 }])
+  const [header, body, workout] = csv.split('\r\n')
+  expect(header).toContain('"Body fat (%)"')
+  expect(body).toMatch(/,73,80,20$/)
+  expect(workout).toContain('"\'=A1"')
+  expect(workout).toContain('"Press, ""strict""",1,8,30')
+})
+
+it('matches common exercise aliases regardless of case and spacing', () => {
+  expect(aliasMatches('OHP')).toContain('Standing_Military_Press')
+  expect(aliasMatches('DB Row')).toContain('One-Arm_Dumbbell_Row')
 })

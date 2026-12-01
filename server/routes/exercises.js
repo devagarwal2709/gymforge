@@ -15,7 +15,7 @@ const toListItem = e => ({
   slug: e.slug, name: e.name, mode: trackingMode(e), level: e.level, equipment: e.equipment, primary: e.primaryMuscles,
 })
 const toDetail = e => ({
-  slug: e.slug, name: e.name, level: e.level, force: e.force, mechanic: e.mechanic, movementPattern: catalogueTag(e),
+  slug: e.slug, name: e.name, mode: trackingMode(e), level: e.level, force: e.force, mechanic: e.mechanic, movementPattern: catalogueTag(e),
   category: e.category, equipment: e.equipment, primary: e.primaryMuscles,
   secondary: e.secondaryMuscles, instructions: e.instructions, images: process.env.NODE_ENV === 'production' ? [] : e.images,
 })
@@ -134,15 +134,20 @@ router.get('/:slug', wrap(async (req, res) => {
   if (!e) {
     return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Exercise not found' } })
   }
-  const similar = e.primaryMuscles[0]
+  const [similar, alternatives] = await Promise.all([e.primaryMuscles[0]
     ? await prisma.exercise.findMany({
         where: { slug: { not: e.slug }, equipment: e.equipment, primaryMuscles: { has: e.primaryMuscles[0] } },
         select: { slug: true, name: true },
         orderBy: { name: 'asc' },
         take: 4,
       })
-    : []
-  res.json({ ...toDetail(e), similar })
+    : [], prisma.exerciseAlternative.findMany({
+      where: { exerciseId: e.id },
+      select: { reason: true, alternative: { select: { slug: true, name: true, equipment: true } } },
+      orderBy: { alternative: { name: 'asc' } },
+      take: 6,
+    })])
+  res.json({ ...toDetail(e), similar, alternatives: alternatives.map(({ reason, alternative }) => ({ ...alternative, reason })) })
 }))
 
 export default router

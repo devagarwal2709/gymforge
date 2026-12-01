@@ -24,6 +24,15 @@ async function progress(db, userId, today) {
 const router = Router()
 router.use(requireAuth)
 const wrap = fn => (req, res, next) => fn(req, res).catch(next)
+router.get('/measurements', wrap(async (req, res) => {
+  const { from, to } = z.object({ from: localDate, to: localDate }).refine(range => range.from <= range.to, 'Choose a valid date range').parse(req.query)
+  const rows = await prisma.bodyMetric.findMany({
+    where: { userId: req.userId, date: { gte: from, lte: to } },
+    select: { date: true, weightKg: true, waistCm: true, bodyFatPct: true },
+    orderBy: { date: 'asc' },
+  })
+  res.json({ rows })
+}))
 router.get('/', wrap(async (req, res) => res.json(await progress(prisma, req.userId, localDate.parse(req.query.today)))))
 router.put('/', wrap(async (req, res) => {
   const { date, ...values } = metricInput.parse(req.body)

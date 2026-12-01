@@ -7,6 +7,8 @@ import { EXERCISES, WORKOUT } from '../data.js'
 import { fetchExercise, titleCase } from '../lib/library.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import { useAccountData } from '../lib/accountData.jsx'
+import { trackingLabels, trackingMode } from '../lib/exerciseTracking.js'
+import { plannedExercises } from '../lib/workoutPlan.js'
 
 // For the workout exercises that don't have a hand-written guide yet
 const FIND = { bench: 'bench press', row: 'bent over row', ohp: 'shoulder press', rdl: 'romanian deadlift' }
@@ -51,8 +53,11 @@ export default function Exercise() {
 
   // Build one "view" object, from either the hand-written guide or the API
   let view = null
+  const actualSlug = librarySlug(slug)
   if (isCurated) {
-    view = { curated: true, name: meta.name, eyebrow: curated.eyebrow, tags: curated.tags, primary: curated.primary, secondary: curated.secondary }
+    const catalogued = plannedExercises.get(actualSlug)
+    view = { curated: true, name: meta.name, eyebrow: curated.eyebrow, tags: curated.tags, primary: curated.primary, secondary: curated.secondary,
+      equipment: catalogued?.equipment, mode: catalogued ? trackingMode({ ...catalogued, slug: actualSlug }) : slug === 'warmup' ? 'time' : 'weight' }
   } else if (ex) {
     view = {
       name: ex.name,
@@ -63,6 +68,9 @@ export default function Exercise() {
       plain: ex.instructions,
       images: ex.images,
       similar: ex.similar,
+      alternatives: ex.alternatives,
+      equipment: ex.equipment,
+      mode: ex.mode ?? trackingMode({ ...ex, slug: actualSlug }),
     }
   }
   useEffect(() => {
@@ -98,6 +106,12 @@ export default function Exercise() {
         </div>
         {saveError && <p className="error" role="alert">{saveError}</p>}
         <div className="tag-row">{view.tags.map(([c, t]) => <span key={t} className={'tag ' + c}>{t}</span>)}</div>
+        <div className="exercise-log-choice">
+          <p className="muted small">{view.equipment && titleCase(view.equipment) + ' · '}{trackingLabels[view.mode]}</p>
+          <Link className="btn-primary" to="/workout?mode=custom" state={{
+            addExercise: { slug: actualSlug, name: view.name, mode: view.mode, primary: ex?.primary ?? plannedExercises.get(actualSlug)?.primary },
+          }}>Add to workout</Link>
+        </div>
       </div>
 
       {view.images?.length > 0 && (
@@ -126,13 +140,13 @@ export default function Exercise() {
               <div className="card step-item" key={i}><span className="step-n">{i + 1}</span><p className="muted">{t}</p></div>
             ))}
           </div>
-          {view.similar.length > 0 && (
+          {(view.alternatives?.length > 0 || view.similar?.length > 0) && (
             <>
-              <h3 className="section-heading">Similar exercises</h3>
+              <h3 className="section-heading">{view.alternatives?.length ? 'Exercise alternatives' : 'Similar exercises'}</h3>
               <div className="stack">
-                {view.similar.map(s => (
+                {(view.alternatives?.length ? view.alternatives : view.similar).map(s => (
                   <Link key={s.slug} to={`/exercises/${encodeURIComponent(s.slug)}`} className="card row-link">
-                    <div className="grow"><div className="row-name">{s.name}</div></div><span className="muted">→</span>
+                    <div className="grow"><div className="row-name">{s.name}</div>{s.reason && <p className="muted small">{s.reason}</p>}</div><span className="muted">→</span>
                   </Link>
                 ))}
               </div>

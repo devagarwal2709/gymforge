@@ -85,6 +85,14 @@ export function workoutProgress(slugs, sessions, records, before, planStartDate,
   const ordered = sessions.filter(session => !session.skipped && session.date < before)
     .sort((a, b) => b.date.localeCompare(a.date))
   const previous = bestRepsByLoad(records)
+  const bests = new Map()
+  for (const set of records) {
+    const best = bests.get(set.exerciseSlug) ?? {}
+    for (const [key, field] of [['weight', 'weightKg'], ['reps', 'reps'], ['seconds', 'seconds'], ['distance', 'distanceKm']]) {
+      if (Number.isFinite(set[field]) && (best[key] === undefined || set[field] > best[key])) best[key] = set[field]
+    }
+    bests.set(set.exerciseSlug, best)
+  }
   const recent = [...ordered, ...custom].sort((a, b) => b.date.localeCompare(a.date))
   return Object.fromEntries(slugs.map(slug => {
     const efforts = ordered.map(session => attempt(session, slug)).filter(Boolean)
@@ -92,6 +100,7 @@ export function workoutProgress(slugs, sessions, records, before, planStartDate,
     const last = lastSession?.sets.filter(set => set.exerciseSlug === slug && set.done && set.reps > 0)
       .sort((a, b) => b.setNumber - a.setNumber)[0]
     return [slug, { suggestion: suggestion(efforts[0], efforts[1], before, planStartDate), previous: previous[slug] ?? {},
-      lastSet: last ? { reps: last.reps, weight: last.weightKg, rpe: last.rpe ?? null } : null }]
+      lastSet: last ? { reps: last.reps, weight: last.weightKg, rpe: last.rpe ?? null } : null,
+      bests: bests.get(slug) ?? {} }]
   }))
 }

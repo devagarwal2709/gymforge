@@ -7,6 +7,9 @@ export function browserMetrics() {
     .map(key => ({ ...JSON.parse(localStorage.getItem(key)), date: key.slice(prefix.length) }))
 }
 export const guestBody = {
+  async measurements(from, to) {
+    return browserMetrics().filter(row => row.date >= from && row.date <= to)
+  },
   async progress(today) {
     const rows = browserMetrics().filter(r => r.date <= today)
     const days = rows.filter(r => r.intakeComplete && r.date >= shiftDate(today, -21) && r.date < today)

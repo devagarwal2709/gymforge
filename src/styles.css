@@ -1057,3 +1057,41 @@ body:has(.timer-bar.visible) { padding-bottom:132px; }
   .rest-actions { grid-column:1 / -1; }
   .rest-actions > button { flex:1; }
 }
+
+/* Batch C: routine library, exercise discovery and progress */
+.library-search { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin-bottom:10px; }
+.library-search .search-input { margin:0; min-width:0; }
+.library-recent, .library-toolbar, .exercise-log-choice { display:flex; gap:8px 12px; align-items:center; flex-wrap:wrap; }
+.library-recent { margin-block:12px; }
+.library-recent .chip { max-width:100%; overflow-wrap:anywhere; }
+.library-toolbar .chip { min-height:44px; }
+.library-toolbar .clear-filters { margin-inline-start:0; }
+#library-filters { flex-basis:100%; }
+.exercise-log-choice { justify-content:space-between; margin-top:14px; padding:14px; border:1px solid var(--border); border-radius:var(--radius); background:var(--field-bg); }
+.routine-library, .routine-choice { display:grid; gap:10px; }
+.routine-library > a { justify-self:start; }
+.routine-choice { grid-template-columns:minmax(0,1fr) auto; align-items:center; padding-block:10px; border-top:1px solid var(--border); }
+.routine-choice > .btn-row { margin:0; justify-content:end; }
+.routine-row-title { display:flex; gap:10px; align-items:center; }
+.routine-row.dragging { background:var(--amber-dim); }
+.routine-grip { display:grid; place-items:center; flex:0 0 44px; min-height:44px; color:var(--amber); cursor:grab; touch-action:none; user-select:none; border:1px solid var(--border); border-radius:8px; }
+.progress-calendar { display:grid; gap:10px; }
+.progress-calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; text-align:center; }
+.progress-calendar-grid > span, .progress-calendar-grid > button {
+  display:grid; align-content:center; justify-items:center; min-height:44px; min-width:0; gap:3px; border-radius:7px; font-size:.85rem;
+}
+.progress-calendar-grid > span { color:var(--text-2); }
+.progress-calendar-grid button { border:1px solid var(--field-border); }
+.calendar-logged { color:var(--amber); background:var(--amber-dim); font-weight:700; }
+.progress-calendar-grid button.calendar-upcoming { border-style:dashed; }
+.calendar-logged i { width:4px; height:4px; background:currentColor; border-radius:50%; }
+.progress-calendar-grid button[aria-pressed="true"], .progress-calendar-grid button:hover { border-color:var(--amber); }
+.progress-week > p { margin-block:4px 6px; }
+.progress-best { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin-block:8px; }
+.history-page summary[id^="history-recap-"] { scroll-margin-top:80px; }
+@media (max-width:480px) {
+  .library-search .btn-ghost { padding-inline:10px; }
+  .routine-choice { grid-template-columns:minmax(0,1fr); }
+  .routine-choice > :is(.btn-row, button) { justify-self:start; justify-content:start; }
+  .history-pager > strong { order:-1; flex-basis:100%; text-align:center; }
+}
