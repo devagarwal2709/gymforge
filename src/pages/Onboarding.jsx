@@ -63,6 +63,9 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
   })
   const [step, setStep] = useState(() => !nutrition && TRAINING_STEPS[draft?.step] ? draft.step : 0)
   const stepHeading = useRef(null)
+  const formElement = useRef(null)
+  const moveToError = useRef(false)
+  const savingLock = useRef(false)
   const previousStep = useRef(step)
   const [form, setForm] = useState(() => {
     return {
@@ -88,6 +91,11 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
     previousStep.current = step
   }, [step])
   const [errors, setErrors] = useState({})
+  useEffect(() => {
+    if (!moveToError.current) return
+    moveToError.current = false
+    formElement.current?.querySelector('[data-invalid-target]')?.focus()
+  }, [errors, step])
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = (k, v) => {
@@ -99,33 +107,39 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
   const validWeight = Number.isFinite(bodyweightKg) && bodyweightKg >= 20 && bodyweightKg <= 400
   const preview = !nutrition && step === LAST_STEP && hasTrainingProfile(form)
     ? generatePlan(planInputs({ ...saved, ...form, sessionMinutes: Number(form.sessionMinutes) }, favourites)) : null
+  function showErrors(next) {
+    moveToError.current = Object.keys(next).length > 0
+    setErrors(next)
+  }
 
   async function submit(event) {
     event.preventDefault()
+    if (savingLock.current) return
     const errs = {}
     if (!nutrition && step < LAST_STEP) {
       TRAINING_STEPS[step].questions.forEach(q => { if (!form[q.key]) errs[q.key] = true })
-      setErrors(errs)
+      showErrors(errs)
       if (!Object.keys(errs).length) setStep(step + 1)
       return
     }
     if (!nutrition) {
       const missing = TRAINING_STEPS.findIndex(({ questions }) => questions.some(q => !form[q.key]))
       if (missing !== -1) {
-        setErrors(Object.fromEntries(TRAINING_STEPS[missing].questions.filter(q => !form[q.key]).map(q => [q.key, true])))
+        showErrors(Object.fromEntries(TRAINING_STEPS[missing].questions.filter(q => !form[q.key]).map(q => [q.key, true])))
         setStep(missing)
         return
       }
       const duration = Number(form.sessionMinutes)
       if (!Number.isInteger(duration) || duration < 15 || duration > 180) {
-        setErrors({ sessionMinutes: true }); setStep(1); return
+        showErrors({ sessionMinutes: true }); setStep(1); return
       }
     }
     if (!validWeight) errs.bodyweight = true
-    if (nutrition && (Number(form.heightCm) < 80 || Number(form.heightCm) > 250)) errs.height = true
-    setErrors(errs)
+    if (nutrition && (!Number.isFinite(Number(form.heightCm)) || Number(form.heightCm) < 80 || Number(form.heightCm) > 250)) errs.heightCm = true
+    showErrors(errs)
     if (Object.keys(errs).length) return
     setSaveError('')
+    savingLock.current = true
     setSaving(true)
     const weight = { bodyweight, bodyweightKg, unit: form.unit }
     try {
@@ -134,7 +148,7 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
         ...Object.fromEntries(DETAILS.filter(([key]) => key !== 'sessionMinutes').map(([key]) => [key, form[key] === '' ? null : Number(form[key])])),
         ...Object.fromEntries(OPTIONS.map(([key]) => [key, form[key] || null])),
         sex: form.sex === 'skip' ? null : form.sex || null,
-        allergies: form.allergies, cuisine: form.cuisine,
+        dietType: form.dietType, allergies: form.allergies, cuisine: form.cuisine,
       } : {
         ...weight, ...Object.fromEntries(QUESTIONS.map(({key}) => [key, form[key]])),
         injuries: form.injuries, sessionMinutes: Number(form.sessionMinutes),
@@ -147,6 +161,7 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
     } catch (err) {
       setSaveError(err.message)
     } finally {
+      savingLock.current = false
       setSaving(false)
     }
   }
@@ -160,7 +175,7 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
         {nutrition && <Link className="btn-ghost" to="/nutrition?view=diary">Skip to food diary</Link>}
       </div>
 
-      <form onSubmit={submit}>
+      <form ref={formElement} onSubmit={submit}>
           {!nutrition && <div className="setup-step">
             <p className="eyebrow">Step {step + 1} of {TRAINING_STEPS.length}</p>
             <h2 ref={stepHeading} tabIndex={-1}>{TRAINING_STEPS[step].title}</h2>
@@ -174,21 +189,26 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
           {!nutrition && TRAINING_STEPS[step].questions.map(q => (
             <div className="question" key={q.key}>
               <h3 id={'setup-' + q.key}>{q.title}</h3>
-              <p className="hint">{q.hint}</p>
-              <div className="radio-group" role="group" aria-labelledby={'setup-' + q.key}>
-                {q.opts.map(([v, t, d]) => (
-                  <button type="button" key={v} aria-pressed={form[q.key] === v} className={'radio-card' + (form[q.key] === v ? ' selected' : '')} onClick={() => set(q.key, v)}>
+              <p className="hint" id={'setup-hint-' + q.key}>{q.hint}</p>
+              <div className="radio-group" role="group" aria-labelledby={'setup-' + q.key}
+                aria-describedby={'setup-hint-' + q.key + (errors[q.key] ? ' setup-error-' + q.key : '')}>
+                {q.opts.map(([v, t, d], index) => (
+                  <button type="button" key={v} aria-pressed={form[q.key] === v}
+                    data-invalid-target={errors[q.key] && index === 0 ? '' : undefined}
+                    className={'radio-card' + (form[q.key] === v ? ' selected' : '')} onClick={() => set(q.key, v)}>
                     <span className="radio-title">{t}</span><span className="radio-desc">{d}</span>
                   </button>
                 ))}
               </div>
-              {errors[q.key] && <p className="error" role="alert">Pick one to continue.</p>}
+              {errors[q.key] && <p id={'setup-error-' + q.key} className="error" role="alert">Pick one to continue.</p>}
             </div>
           ))}
 
           {!nutrition && step === 1 && <div className="question">
-            <label className="setup-duration">Minutes per workout<input type="number" required min="15" max="180" value={form.sessionMinutes} onChange={e => set('sessionMinutes', e.target.value)} /></label>
-            {errors.sessionMinutes && <p className="error" role="alert">Enter 15 to 180 minutes.</p>}
+            <label className="setup-duration">Minutes per workout<input type="number" required min="15" max="180"
+              aria-invalid={errors.sessionMinutes || undefined} aria-describedby={errors.sessionMinutes ? 'setup-duration-error' : undefined}
+              data-invalid-target={errors.sessionMinutes ? '' : undefined} value={form.sessionMinutes} onChange={e => set('sessionMinutes', e.target.value)} /></label>
+            {errors.sessionMinutes && <p id="setup-duration-error" className="error" role="alert">Enter 15 to 180 minutes.</p>}
           </div>}
 
           {(nutrition || step === LAST_STEP) && <div className="question">
@@ -196,6 +216,7 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
             <p className="hint">{nutrition ? 'Used to estimate your energy and protein targets.' : 'Saved to your profile for tracking and nutrition setup.'}</p>
             <div className="input-row">
               <input className="input-field" type="number" step="any" aria-label="Bodyweight" aria-invalid={Boolean(errors.bodyweight)}
+                data-invalid-target={errors.bodyweight ? '' : undefined}
                 aria-describedby={errors.bodyweight ? 'setup-bodyweight-error' : undefined} inputMode="decimal" placeholder="75" value={form.bodyweight} onChange={e => {
                   setForm(f => ({ ...f, canonicalWeight: null, bodyweight: e.target.value }))
                   if (errors.bodyweight) setErrors(current => ({ ...current, bodyweight: false }))
@@ -238,8 +259,7 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
                 <option value="build_muscle">Build muscle</option>
                 <option value="lose_fat">Lose fat</option>
               </select></label>
-              <HeightField required value={form.heightCm} onChange={v => set('heightCm',v)}/>
-              {errors.height && <p role="alert">Enter a height between 80 and 250 cm.</p>}
+              <HeightField required value={form.heightCm} onChange={v => set('heightCm',v)} error={errors.heightCm ? 'Enter a height between 80 and 250 cm.' : ''}/>
               {DETAILS.filter(([key]) => ['age', 'bodyFatPercent'].includes(key)).map(([key, label, min, max, step = '1']) => (
                 <label key={key}>{label}
                   <input type="number" min={min} max={max} step={step}

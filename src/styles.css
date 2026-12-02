@@ -1544,3 +1544,23 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
   .history-page .nutrition-views { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .history-page .nutrition-views a { padding-inline:var(--space-2); }
 }
+
+/* Batch M: accessible navigation, focus and narrow reflow */
+#main-content:focus-visible { outline-offset:-3px; }
+.page-tools .nav-back, .site-footer .nav-link {
+  display:inline-flex; align-items:center; min-height:var(--control-height);
+}
+.progress-table button { min-height:var(--control-height); }
+.account-panel { max-height:calc(100dvh - 5.5rem); overflow:auto; }
+.account-panel :is(a,button):focus-visible { outline-offset:-2px; }
+.question [data-invalid-target]:focus { border-color:var(--danger); outline:2px solid var(--focus); outline-offset:2px; }
+@media (max-width:900px) {
+  .site-links.menu-open { max-height:45dvh; overflow:auto; padding:3px; }
+  .site-links a:focus-visible { outline-offset:-2px; scroll-margin:4px; }
+}
+@media (forced-colors:active) {
+  :is(.site-links a.active, .nutrition-views a[aria-current], .radio-card[aria-pressed="true"]):not(:focus-visible) {
+    outline:1px solid Highlight; outline-offset:-2px;
+  }
+  .progress-calendar-grid button[aria-pressed="true"] { border:2px solid Highlight; }
+}

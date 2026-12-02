@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import TrainingNotice from './TrainingNotice.jsx'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigationType } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
 import Modal from './Modal.jsx'
@@ -9,6 +9,13 @@ const LINKS = [['/', 'Today'], ['/plan', 'Plan'], ['/workout', 'Workout'], ['/hi
 
 export default function Layout({ back, backLabel, backState, right, pageClass = '', children }) {
   const { pathname, search } = useLocation()
+  const navigationType = useNavigationType()
+  const content = useRef(null)
+  useEffect(() => {
+    if (navigationType !== 'POP' && document.activeElement === document.body) {
+      content.current?.focus({ preventScroll: true })
+    }
+  }, [pathname, navigationType])
   const setupSection = pathname === '/onboarding'
     ? new URLSearchParams(search).get('setup') === 'nutrition' ? '/nutrition' : '/plan'
     : null
@@ -27,7 +34,12 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
 
   return (
     <>
-      <a className="skip-content" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus() }}>Skip to content</a>
+      <a className="skip-content" href="#main-content" onClick={e => {
+        e.preventDefault()
+        setMenuOpen(false)
+        if (accountMenu.current) accountMenu.current.open = false
+        content.current?.focus()
+      }}>Skip to content</a>
       <nav onKeyDown={event => {
         if (event.key !== 'Escape') return
         if (accountMenu.current?.open) {
@@ -65,7 +77,7 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
         <div className="reading-progress" aria-hidden="true" />
       </nav>
       {!['/','/plan','/privacy','/login','/register','/forgot-password','/reset-password','/onboarding'].includes(pathname) && <TrainingNotice/>}
-      <main id="main-content" tabIndex={-1} className={`page ${pageClass}`}>
+      <main id="main-content" ref={content} tabIndex={-1} className={`page ${pageClass}`}>
         {(back || right) && <div className="page-tools">
           {back && <Link to={back} state={backState} className="nav-back">← {backLabel}</Link>}
           {right}
@@ -91,10 +103,10 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
         </div>
       </footer>
 
-      <Modal open={confirming} titleId="logout-title" onClose={() => setConfirming(false)}>
+      <Modal open={confirming} titleId="logout-title" descriptionId="logout-copy" onClose={() => setConfirming(false)}>
         {logoutError && <p role="alert" className="error">{logoutError}</p>}
         <h3 className="lg" id="logout-title">Log out?</h3>
-        <p className="muted small">You'll need to log in again to get back to your account.</p>
+        <p id="logout-copy" className="muted small">You'll need to log in again to get back to your account.</p>
         <div className="btn-row">
           <button className="btn-primary is-destructive grow" onClick={doLogout}>Yes, log out</button>
           <button className="btn-ghost" data-initial-focus onClick={() => setConfirming(false)}>Cancel</button>

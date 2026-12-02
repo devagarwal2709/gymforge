@@ -22,7 +22,9 @@ export function ChoiceList({label,options,value,onChange,help,searchable=false})
   </fieldset>
 }
 
-export function HeightField({value,onChange,required}) {
+export function HeightField({value,onChange,required,error}) {
+  const errorId = useId()
+  const validation = error ? { 'aria-invalid': true, 'aria-describedby': errorId, 'data-invalid-target': '' } : {}
   const [unit,setUnit]=useState('cm')
   const [feet,setFeet]=useState('')
   const [inches,setInches]=useState('')
@@ -40,8 +42,9 @@ export function HeightField({value,onChange,required}) {
   }
   return <fieldset className="card"><legend>Height</legend>
     <label>Height unit<select value={unit} onChange={e=>switchUnit(e.target.value)}><option value="cm">Centimetres</option><option value="ft">Feet and inches</option></select></label>
-    {unit==='cm'?<label>Centimetres<input type="number" required={required} min="80" max="250" step="any" value={value} onChange={e=>onChange(e.target.value)}/></label>:
-      <div className="profile-fields"><label>Feet<input type="number" required={required} min="2" max="8" value={feet} onChange={e=>update(e.target.value,inches)}/></label>
+    {unit==='cm'?<label>Centimetres<input {...validation} type="number" required={required} min="80" max="250" step="any" value={value} onChange={e=>onChange(e.target.value)}/></label>:
+      <div className="profile-fields"><label>Feet<input {...validation} type="number" required={required} min="2" max="8" value={feet} onChange={e=>update(e.target.value,inches)}/></label>
       <label>Inches<input type="number" min="0" max="11.99" step="0.01" value={inches} onChange={e=>update(feet,e.target.value)}/></label></div>}
+    {error && <p id={errorId} className="error" role="alert">{error}</p>}
   </fieldset>
 }

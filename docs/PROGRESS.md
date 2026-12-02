@@ -1,6 +1,13 @@
 # LiftStreak — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated December 2, 2026.
+Update this file at the end of every checkpoint. Last updated December 3, 2026.
+
+## UI audit Batch M · Accessibility and responsive verification
+
+- Keyboard navigation moves focus into the page after opening another route, while the skip link closes open navigation. The mobile menu and account panel scroll independently on short screens. Key navigation and table-edit controls have larger touch targets, and selected states keep a visible outline or border in forced-colors mode.
+- Training setup associates custom errors with their controls and focuses the first invalid choice or field. The form prevents duplicate saves. Nutrition setup now submits the selected diet preference, including Mixed, and reloads it from the saved profile.
+- Chrome checked 174 guest and demo-account layouts across 320–1920 CSS px and ran 58 route-level axe scans with no reported violations. Targeted checks covered keyboard navigation, short-screen scrolling, focus and description on the logout dialog, selected color contrast, reduced motion, forced colors, an equivalent 200% reflow viewport, and queued workout recovery. The production build, bundle budget, syntax checks and all 142 tests passed.
+- Manual screen-reader use, physical devices, native browser zoom and live Vercel were outside the local verification. No dependencies or migrations were added.
 
 ## UI audit Batch L · History, body measurements and Coach
 
