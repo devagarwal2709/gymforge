@@ -1141,3 +1141,56 @@ label.meal-check { display:flex; align-items:center; gap:10px; padding-block:6px
   .weekly-goal { grid-template-columns:minmax(0,1fr); }
   .settings-grid .settings-reminders { grid-column:1 / -1; }
 }
+
+/* UI audit: workout and nutrition logging */
+.session-options { max-width:32rem; margin-top:12px; padding-inline:14px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+.session-options[open] { padding-bottom:12px; }
+.session-options .workout-actions { margin-block:4px 0; }
+.session-options button { min-height:44px; }
+.quick-set { display:none; }
+.set-effort { margin-bottom:12px; }
+#current-workout-recap { scroll-margin-top:90px; }
+@media (min-width:1024px) {
+  .quick-set { display:grid; gap:8px; padding:12px; margin-top:12px; border-radius:var(--radius); border:1px solid var(--field-border); background:var(--field-bg); }
+  .quick-set-fields { display:grid; grid-template-columns:minmax(4.5rem,1fr) minmax(8.5rem,1.6fr) auto; align-items:end; gap:8px; }
+  .quick-set-fields label { font-size:.85rem; }
+  .quick-set-fields .btn-primary { padding:10px 16px; min-height:44px; }
+  .quick-set > button { justify-self:start; min-height:32px; white-space:normal; text-align:left; }
+}
+.saved-routines { border-color:var(--field-border); }
+.routine-templates { background:var(--field-bg); }
+.custom-timed-lift { border-inline-start:3px solid var(--blue); }
+.custom-tracking { margin-bottom:10px; }
+.routine-row :is(.btn-ghost,.routine-grip) { min-height:44px; }
+
+.nutrition-page { max-width:1120px; }
+.nutrition-heading { padding-bottom:20px; margin-bottom:22px; }
+.nutrition-heading h1 { font-size:clamp(40px,6vw,64px); }
+.nutrition-layout,.nutrition-sidebar { display:grid; gap:16px; align-items:start; min-width:0; }
+.nutrition-layout .meal-diary { margin:0; min-width:0; }
+.nutrition-targets { display:grid; justify-items:start; gap:10px; }
+.nutrition-targets h2 { margin:0; }
+.nutrition-macros { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; gap:8px; }
+.nutrition-macros div { background:var(--field-bg); border:1px solid var(--border); border-radius:8px; padding:8px; }
+.nutrition-macros dt { color:var(--text-2); font-size:.82rem; }
+.nutrition-week-panel,.nutrition-guides { padding-block:6px; }
+.nutrition-week-panel[open],.nutrition-guides[open] { padding-bottom:20px; }
+.nutrition-week-panel .diet-week { margin:8px 0 0; }
+.nutrition-guides h2 { margin-top:12px; }
+.nutrition-guides ul { padding-inline-start:20px; }
+.nutrition-guides .nutrition-food-examples { display:grid; gap:10px; list-style:none; padding:0; }
+.meal-card-heading,.meal-destination { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.meal-card-heading :is(h2,h3),.meal-destination h3 { margin:0; }
+.meal-card-heading button { min-height:44px; }
+.meal-destination label { flex:0 1 11rem; }
+.meal-portion { border:1px solid var(--field-border); background:var(--field-bg); padding:12px; border-radius:var(--field-radius); }
+.meal-portion h3 { scroll-margin-top:90px; }
+.nutrition-layout .meal-totals > div { background:var(--surface); }
+.allergy-option { text-transform:capitalize; }
+@media (min-width:900px) {
+  .nutrition-layout { grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); gap:24px; }
+}
+@media (max-width:450px) {
+  .nutrition-layout .card { padding-inline:14px; }
+  .nutrition-layout .meal-pair { grid-template-columns:minmax(0,1fr); }
+}

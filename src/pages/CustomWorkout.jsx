@@ -249,7 +249,7 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
       </div>
     </section>}
     <section className="routine-library" aria-label="Workout routines">
-      {routines.length > 0 && <section className="card stack"><h2>My routines</h2>{routines.map(row => <div className="routine-choice" key={row.id}>
+      {routines.length > 0 && <section className="card stack saved-routines"><h2>Saved routines</h2>{routines.map(row => <div className="routine-choice" key={row.id}>
         <div><strong>{row.payload.name}</strong><p className="muted small">{row.payload.exercises.length} exercises</p></div>
         <div className="btn-row">
           <button type="button" className="btn-ghost sm" onClick={() => loadRoutine(row.payload, row)}>Load</button>
@@ -262,7 +262,7 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
           }}>Duplicate</button>
         </div>
       </div>)}</section>}
-      <details className="card"><summary>Beginner templates</summary>
+      <details className="card routine-templates"><summary>Beginner templates</summary>
         {beginnerRoutines.map(routine => <div className="routine-choice" key={routine.name}>
           <div><strong>{routine.name}</strong><p className="muted small">{routine.equipment} · {routine.exercises.length} exercises</p></div>
           <button type="button" className="btn-ghost sm" onClick={() => loadRoutine(routine)}>Use template</button>
@@ -367,7 +367,8 @@ function SetLogger({ exercise, session, data, saved, lastSession, onLog, onPendi
       try { sessionStorage.removeItem(holdKey) } catch {}
     }
   }
-  return <section className="card spaced custom-gym-lift" id={'custom-lift-' + exercise.slug} tabIndex={-1}><h3>{exercise.name}</h3>
+  return <section className={'card spaced custom-gym-lift' + (timed ? ' custom-timed-lift' : '')} id={'custom-lift-' + exercise.slug} tabIndex={-1}>
+    <h3>{exercise.name}</h3><p className="muted small custom-tracking">{exercise.mode === 'time' ? 'Timed hold' : trackingLabels[exercise.mode]}</p>
     {lastSession && <p className="muted small">Last session · {setText(lastSession)}</p>}
     <form className="stack" onSubmit={e => {
       e.preventDefault()
@@ -375,10 +376,10 @@ function SetLogger({ exercise, session, data, saved, lastSession, onLog, onPendi
     }}>
       {!timed && <label>Reps<input name="reps" type="number" min="1" max="10000" required/></label>}
       {exercise.mode==='weight' && <label>Weight (kg)<input name="weightKg" type="number" min="0" max="2000" step="any" required/></label>}
-      {timed && <><label>Time (seconds)<input name="seconds" type="number" min="1" max="86400" required disabled={start!==null} value={seconds} onChange={e=>setSeconds(e.target.value)}/></label>
+      {timed && <><label>{exercise.mode === 'time' ? 'Hold time' : 'Time'} (seconds)<input name="seconds" type="number" min="1" max="86400" required disabled={start!==null} value={seconds} onChange={e=>setSeconds(e.target.value)}/></label>
         <button type="button" className="btn-ghost" onClick={toggleTimer}>{start===null?'Start timer':'Stop timer · '+Math.floor((now-start)/1000)+' s'}</button></>}
       {exercise.mode==='distance' && <label>Distance (km)<input name="distanceKm" type="number" step="any" min="0.000001" max="1000" required/></label>}
-      <button className="btn-primary" disabled={busy || start!==null}>Log set</button>
+      <button className="btn-primary" disabled={busy || start!==null}>{exercise.mode === 'time' ? 'Log hold' : 'Log set'}</button>
     </form>
     {last && <button type="button" className="btn-ghost" disabled={busy || start !== null}
       onClick={() => save(last)}>Repeat last set · {setText(last)}</button>}

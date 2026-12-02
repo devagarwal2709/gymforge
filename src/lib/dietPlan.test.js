@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeDayDiet, applyMealSwap, filterMealAlternatives, mealAlternatives, weeklyShoppingList, dietInputs, generateDiet, weekStart } from './dietPlan.js'
+import { allergyOptionKey, allergyOptions, changeDayDiet, applyMealSwap, filterMealAlternatives, mealAlternatives, weeklyShoppingList, dietInputs, generateDiet, weekStart } from './dietPlan.js'
 import foods from '../data/dietIngredients.json' with { type: 'json' }
 
 const profile = { age: 28, sex: 'female', heightCm: 165, bodyweightKg: 65, activity: 'moderate',
@@ -15,6 +15,12 @@ it('narrows eligible swaps by active prep, budget staples and all pantry ingredi
   expect(filterMealAlternatives(allowed, { pantry: ['rice', 'tofu', 'spinach'] })).toEqual([allowed[1]])
 })
 describe('weekly meal plans', () => {
+  it('shows one choice per allergen while accepting older saved spellings', () => {
+    expect(['Peanuts', 'cashews', 'WALNUTS'].map(allergyOptionKey)).toEqual(['peanut', 'cashew', 'walnut'])
+    expect(allergyOptions.filter(option => /^(?:peanuts?|cashews?|walnuts?)$/.test(option))).toEqual(['cashew', 'peanut', 'walnut'])
+    const inputs = dietInputs({ ...profile, dietType: 'veg', allergies: 'Peanuts, cashews and walnuts' })
+    expect(inputs.allergies).toEqual(['cashews', 'peanuts', 'walnuts'])
+  })
   it.each(['veg','vegan','non_veg','eggetarian'])('validates all seven days and weighed ingredients for %s', dietType => {
     const inputs = dietInputs({ ...profile, dietType, allergies: 'nuts and mustard' })
     const plan = generateDiet(inputs, week)

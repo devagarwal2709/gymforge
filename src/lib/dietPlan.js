@@ -48,7 +48,16 @@ const aliases = {
 }
 const recognized = new Set([...Object.values(ingredients).flatMap(f => f.tags),
   'peanut','peanuts','gluten','wheat','sesame','shellfish','shrimp','cashew','cashews','walnut','walnuts'])
-export const allergyOptions = [...recognized].sort()
+const equivalentAllergens = new Map([['peanuts', 'peanut'], ['cashews', 'cashew'], ['walnuts', 'walnut']])
+export function allergyOptionKey(text) {
+  const key = text.trim().toLowerCase()
+  return equivalentAllergens.get(key) ?? key
+}
+export function allergyTokens(text = '') {
+  const value = text.trim()
+  return /^(?:none|no allergies)$/i.test(value) ? [] : value.split(/[,;/\n]|\s+and\s+/i).map(item => item.trim()).filter(Boolean)
+}
+export const allergyOptions = [...new Set([...recognized].map(allergyOptionKey))].sort()
 const diets = { mixed: ['egg','chicken','fish'], vegan: ['milk','egg','chicken','fish'], veg: ['egg','chicken','fish'], eggetarian: ['chicken','fish'], non_veg: [] }
 
 export function weekStart(date) {
@@ -62,7 +71,7 @@ export function dietInputs(profile) {
   if (!target || !Object.hasOwn(diets, profile.dietType) || !Number.isInteger(profile.mealsPerDay) ||
       profile.mealsPerDay < 1 || profile.mealsPerDay > 8) throw new Error('Complete your eligible nutrition profile and meal preferences first.')
   const text = (profile.allergies ?? '').trim().toLowerCase()
-  const tokens = ['', 'none', 'no allergies'].includes(text) ? [] : text.split(/[,;/\n]|\s+and\s+/).map(s => s.trim()).filter(Boolean)
+  const tokens = allergyTokens(text)
   if (text && !tokens.length && !['none','no allergies'].includes(text)) throw new Error('Enter each allergy by name.')
   const allergies = tokens.map(t => Object.hasOwn(aliases, t) ? aliases[t] : t)
   if (allergies.some(t => !recognized.has(t))) throw new Error('An allergy in your profile is unrecognized. Check its spelling or list individual ingredients before generating a plan.')
@@ -91,9 +100,9 @@ function portions(recipe, calories, protein) {
 }
 
 function allowedRecipes(inputs) {
-  const excluded = new Set([...diets[inputs.diet], ...inputs.allergies])
+  const excluded = new Set([...diets[inputs.diet], ...inputs.allergies].map(allergyOptionKey))
   return recipes.filter(([, , main, side, fixed]) =>
-    [main, side, ...Object.keys(fixed)].every(id => ingredients[id].tags.every(tag => !excluded.has(tag))))
+    [main, side, ...Object.keys(fixed)].every(id => ingredients[id].tags.every(tag => !excluded.has(allergyOptionKey(tag)))))
 }
 
 function meetsTargets(inputs, calories, protein) {

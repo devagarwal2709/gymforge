@@ -1,17 +1,22 @@
 import { useId, useState } from 'react'
+import { allergyOptionKey, allergyTokens } from '../lib/dietPlan.js'
 
 export function ChoiceList({label,options,value,onChange,help,searchable=false}) {
   const [query,setQuery]=useState('')
   const helpId = useId()
-  const selected=(value || '').split(',').map(s=>s.trim()).filter(Boolean)
-  const choices=[...new Set([...selected,...options.filter(item=>item.toLowerCase().includes(query.trim().toLowerCase()))])]
+  const key = searchable ? allergyOptionKey : text => text
+  const selected = searchable ? allergyTokens(value || '') : (value || '').split(',').map(item => item.trim()).filter(Boolean)
+  const selectedKeys = new Set(selected.map(key))
+  const searchKey = key(query)
+  const choices = [...new Set([...selectedKeys, ...options.filter(item => key(item).includes(searchKey)).map(key)])]
   return <fieldset className="card profile-picker" aria-describedby={help ? helpId : undefined}><legend>{label}</legend>
     {help && <p className="muted profile-picker-help" id={helpId}>{help}</p>}
     {searchable && <label>Search allergies<input type="search" className="search-input" value={query} onChange={e=>setQuery(e.target.value)}/></label>}
-    <div className="profile-options">{choices.map(item=><label key={item}><input type="checkbox" checked={selected.includes(item)}
-      onChange={e=>onChange((e.target.checked ? [...selected,item] : selected.filter(v=>v!==item)).join(', '))}/>{item}</label>)}</div>
-    {searchable && query.trim() && !choices.some(item=>item.toLowerCase()===query.trim().toLowerCase()) &&
-      <button type="button" className="btn-ghost" disabled={(value?.length || 0)+query.length+2>500 || query.includes(',')} onClick={()=>{
+    <div className="profile-options">{choices.map(item=><label key={item}><input type="checkbox" checked={selectedKeys.has(item)}
+      onChange={e=>onChange((e.target.checked ? [...selected,item] : selected.filter(v=>key(v)!==item)).join(', '))}/>
+      <span className={searchable ? 'allergy-option' : undefined}>{item}</span></label>)}</div>
+    {searchable && searchKey && !choices.includes(searchKey) &&
+      <button type="button" className="btn-ghost" disabled={(value?.length || 0)+query.length+2>500 || allergyTokens(query).length !== 1 || allergyTokens(query)[0] !== query.trim()} onClick={()=>{
         onChange([...selected,query.trim()].join(', '));setQuery('')
       }}>Add “{query.trim()}”</button>}
   </fieldset>

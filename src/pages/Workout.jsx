@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { currentWeekDays } from '../lib/makeup.js'
 import Count from '../components/Count.jsx'
@@ -8,6 +8,7 @@ import Modal from '../components/Modal.jsx'
 import { DAYS } from '../data.js'
 import { planWeek } from '../lib/nutrition.js'
 import { dateKey } from '../lib/storage.js'
+import { displayDate } from '../lib/displayDate.js'
 import { useAccountData } from '../lib/accountData.jsx'
 import { alternativeReason, dayIndex, plannedExercises, workoutAlternatives } from '../lib/workoutPlan.js'
 import { personalRecords } from '../lib/workoutProgress.js'
@@ -20,7 +21,7 @@ import CoachLink from '../components/CoachLink.jsx'
 
 const loadFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
 
-function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, saving, progress, date }) {
+function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, onQuickLog, saving, progress, date }) {
   const all = data.sets.every(s => s.done), any = data.sets.some(s => s.done)
   const records = progress ? personalRecords(data.sets, progress.previous) : []
   const target = progress?.suggestion
@@ -33,7 +34,7 @@ function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, saving, progr
         <div className="grow"><div className="exercise-name">{ex.name}</div><div className="muted small">{ex.muscles}</div></div>
         <Link to={`/exercises/${encodeURIComponent(ex.guide ?? ex.id)}`} state={{ fromWorkout: true }} className="amber-link small">How to →</Link>
       </div>
-      {last && <p className="muted small workout-last">Last session · {last.reps} reps{last.weight != null ? ' at ' + loadFormat.format(last.weight) + ' kg' : ''}</p>}
+      {last && <p className="muted small workout-last"><strong>Last session</strong> · {last.reps} reps{last.weight != null ? ' at ' + loadFormat.format(last.weight) + ' kg' : ''}</p>}
       {target && <div className="workout-suggestion">
         <strong>{target.kind === 'deload' ? 'Lighter session' : 'Suggested weight'} · {loadFormat.format(target.weightKg)} kg</strong>
         <p className="muted small">{target.reason}</p>
@@ -58,6 +59,25 @@ function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, saving, progr
           </div>
         })}
       </div>
+      {onQuickLog && nextIndex >= 0 && <form className="quick-set" key={nextIndex} aria-label={ex.name + ', log set ' + (nextIndex + 1)} onSubmit={event => {
+        event.preventDefault()
+        const fields = new FormData(event.currentTarget)
+        onQuickLog(ex.id, nextIndex, {
+          reps: Number(fields.get('reps')),
+          weight: fields.get('weight') === '' ? null : Number(fields.get('weight')),
+          rpe: null,
+        })
+      }}>
+        <p><strong>Log set {nextIndex + 1}</strong><span className="muted small"> · Target {ex.repRange} reps</span></p>
+        <div className="quick-set-fields">
+          <label>Reps<input name="reps" type="number" inputMode="numeric" min="1" max="999" required defaultValue={ex.reps} disabled={saving} /></label>
+          <label>Weight (kg, optional)<input name="weight" type="number" inputMode="decimal" min="0" step="any"
+            defaultValue={[...data.sets].reverse().find(set => set.done && set.weight != null)?.weight ?? ''} disabled={saving} /></label>
+          <button className="btn-primary" disabled={saving}>Log set</button>
+        </div>
+        <button type="button" className="amber-link small" disabled={saving}
+          onClick={event => onTap(ex.id, nextIndex, new FormData(event.currentTarget.form))}>Add effort rating or use detailed entry</button>
+      </form>}
       {ex.cue && <details className="form-cue"><summary>{ex.reason ? 'Why this lift and how to do it' : 'Form cue'}</summary>
         {ex.reason && <p>{ex.reason}</p>}<p>{ex.cue}</p>{ex.mistake && <p>{ex.mistake}</p>}
       </details>}
@@ -105,6 +125,8 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
   const [progressError, setProgressError] = useState('')
   const [progressRetry, setProgressRetry] = useState(0)
   const [saving, setSaving] = useState(false)
+  const savingLock = useRef(false)
+  const [focusAfterLog, setFocusAfterLog] = useState(null)
   const [saveError, setSaveError] = useState('')
   const lifts = session?.prescription?.exercises.filter(exercise => !exercise.timed).map(exercise => exercise.id).join(',')
 
@@ -137,6 +159,20 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     if (!notice?.includes('synced')) return
     setSession(current => current?.syncPending ? { ...current, syncPending: false } : current)
   }, [notice])
+
+  const completed = Boolean(session?.prescription && session.prescription.exercises
+    .filter(ex => !ex.timed).every(ex => session.entries[ex.id]?.sets.every(set => set.done)))
+  const terminal = completed || Boolean(session?.skipped || session?.endedEarly)
+  useEffect(() => {
+    if (terminal) stopRest()
+  }, [terminal, stopRest])
+  useEffect(() => {
+    if (!focusAfterLog || saving) return
+    const target = focusAfterLog === 'recap' ? document.getElementById('current-workout-recap')
+      : document.getElementById('lift-' + focusAfterLog)?.querySelector('.quick-set input[name="reps"]')
+    target?.focus()
+    setFocusAfterLog(null)
+  }, [focusAfterLog, saving])
 
   if (!session) {
     return (
@@ -187,18 +223,20 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
       onDayChange(today)
       return false
     }
-    if (saving) return false
+    if (savingLock.current) return false
+    savingLock.current = true
     setSaving(true)
     setSaveError('')
     try {
       const saved = await save(today)
       setSession(saved)
       setSavedHere(true)
-      return true
+      return saved
     } catch (err) {
       setSaveError(err.message)
       return false
     } finally {
+      savingLock.current = false
       setSaving(false)
     }
   }
@@ -231,7 +269,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     </div>
   </Layout>
 
-  function tap(id, idx) {
+  function tap(id, idx, quickFields) {
     const today = historical ? date : dateKey()
     if (today !== date) {
       onDayChange(today)
@@ -242,8 +280,8 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     if (s.done) return update(id, idx, { done: false, weight: null, reps: null, rpe: null })
     if (ex.timed) return update(id, idx, { done: true, weight: null, reps: null, rpe: null })
     const last = [...entries[id].sets].reverse().find(x => x.weight != null)
-    setWeight(last ? String(last.weight) : '')
-    setReps(String(ex.reps))
+    setWeight(quickFields?.get('weight') ?? (last ? String(last.weight) : ''))
+    setReps(quickFields?.get('reps') ?? String(ex.reps))
     setRpe('')
     setSaveError('')
     setPending({ id, idx, editing: false })
@@ -264,14 +302,16 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     setAdjustment(null)
   }
 
-  async function logWorkingSet(id, index, patch, editing = false) {
-    if (!await update(id, index, { done: true, ...patch })) return false
+  async function logWorkingSet(id, index, { weight, reps, rpe }, editing = false, quick = false) {
+    const saved = await update(id, index, { done: true, weight: weight ?? null, reps, rpe: rpe ?? null })
+    if (!saved) return false
     if (!editing) {
-      const next = main.find(ex => entries[ex.id].sets.some((set, i) => !set.done && (ex.id !== id || i !== index)))
+      const next = saved.prescription?.exercises.find(ex => !ex.timed && saved.entries[ex.id].sets.some(set => !set.done))
       if (next) {
-        const setIndex = entries[next.id].sets.findIndex((set, i) => !set.done && (next.id !== id || i !== index))
+        const setIndex = saved.entries[next.id].sets.findIndex(set => !set.done)
         rest.start(exercises.find(ex => ex.id === id).restSeconds, next.name + ' · Set ' + (setIndex + 1))
       } else stopRest()
+      if (quick) setFocusAfterLog(next?.id ?? 'recap')
     }
     return true
   }
@@ -310,7 +350,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     .filter(Boolean).map(record => ex.name + ' · ' + record))
   const loggedExercises = main.filter(ex => entries[ex.id].sets.some(set => set.done))
   const nextTarget = loggedExercises.find(ex => !prescription.recovery && Number.isInteger(ex.reps))
-  const recap = <WorkoutRecap name={prescription.name} completed={loggedSets} total={totalSets}
+  const recap = <WorkoutRecap id="current-workout-recap" name={prescription.name} completed={loggedSets} total={totalSets}
     exercises={loggedExercises.length} records={records} partial={session.endedEarly}
     next={nextTarget ? 'Aim for ' + nextTarget.repRange + ' reps on ' + nextTarget.name + ' with a manageable weight.' : undefined}>
     <div className="btn-row">
@@ -323,6 +363,19 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
   function openAdjustment(action) {
     setSaveError('')
     setAdjustment(action)
+  }
+
+  function chooseSessionOption(event, type) {
+    const menu = event.currentTarget.closest('details')
+    menu.open = false
+    menu.querySelector('summary').focus()
+    openAdjustment({ type })
+  }
+
+  async function resetWorkout() {
+    if (!await mutate(day => data.resetWorkout(day, session, recorded))) return
+    stopRest()
+    setAdjustment(null)
   }
 
   function jumpToLift(id) {
@@ -340,11 +393,6 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
 
   return (
     <Layout back="/plan" backLabel="My plan" right={<Link className="btn-ghost sm" to="/workout?mode=custom">Custom workout</Link>} pageClass="workout-page">
-      {recorded>0 && <button className="btn-ghost sm" disabled={saving} onClick={async()=>{
-        if(window.confirm('Reset the scheduled workout for '+date+' and clear '+recorded+' logged sets? Your routine and other workouts will stay saved.')){
-          if(await mutate(day=>data.resetWorkout(day,session,recorded)))stopRest()
-        }
-      }}>Reset this workout</button>}
       <header className="workout-heading">
         <p className="eyebrow">{historical ? date : weekday} · Week {planWeek(profile?.planStartDate, date)}</p>
         <h1>{prescription.name}</h1>
@@ -365,14 +413,21 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
             finally { setRetryingSync(false) }
           }}>Try sync again</button>}
         </p>}
-        {doneCount < main.length && <div className="btn-row workout-actions">
-          {canShorten && <button type="button" className="btn-ghost sm" disabled={saving}
-            onClick={() => openAdjustment({ type: 'shorten' })}>Shorten workout</button>}
-          {loggedSets > 0 && <button type="button" className="btn-ghost sm" disabled={saving}
-            onClick={() => openAdjustment({ type: 'finish' })}>Finish early</button>}
-          <button type="button" className="btn-ghost sm" disabled={saving}
-            onClick={() => openAdjustment({ type: 'skip' })}>Skip workout</button>
-        </div>}
+        {(doneCount < main.length || recorded > 0) && <details className="session-options" onKeyDown={event => {
+          if (event.key !== 'Escape' || !event.currentTarget.open) return
+          event.currentTarget.open = false
+          event.currentTarget.querySelector('summary').focus()
+        }}>
+          <summary>Session options</summary>
+          <div className="btn-row workout-actions">
+            {doneCount < main.length && <>
+              {canShorten && <button type="button" className="btn-ghost sm" disabled={saving} onClick={e => chooseSessionOption(e, 'shorten')}>Shorten workout</button>}
+              {loggedSets > 0 && <button type="button" className="btn-ghost sm" disabled={saving} onClick={e => chooseSessionOption(e, 'finish')}>Finish early</button>}
+              <button type="button" className="btn-ghost sm" disabled={saving} onClick={e => chooseSessionOption(e, 'skip')}>Skip workout</button>
+            </>}
+            {recorded > 0 && <button type="button" className="btn-ghost sm is-destructive" disabled={saving} onClick={e => chooseSessionOption(e, 'reset')}>Reset this workout</button>}
+          </div>
+        </details>}
       </header>
       <div className="session-layout">
       <aside className="session-index" aria-label="Session overview">
@@ -412,6 +467,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
           return <div key={ex.id} className="contents">
             {i > 0 && <div className="rest-row"><span>Rest</span><i /><span>{main[i - 1].restSeconds}s</span></div>}
             <Card ex={ex} data={entries[ex.id]} date={date} active={firstUndone === ex.id} onTap={tap} onEdit={editSet} saving={saving}
+              onQuickLog={nextLift?.id === ex.id && !historical ? (id, i, patch) => logWorkingSet(id, i, patch, false, true) : null}
               progress={prescription.recovery ? null : progress?.[ex.id]} onRepeat={prescription.recovery ? null : logWorkingSet}
               onSwap={options.length && (canSwapToday || !historical) ? () => openAdjustment({ type: 'swap', from: ex.id, options,
                 kept, scope: canSwapToday ? 'today' : 'future', canSwapToday }) : null} />
@@ -419,10 +475,10 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
         })}
       </div>
 
-      {doneCount === main.length && recap}
+      {completed && recap}
       </section>
       </div>
-      <RestBar rest={rest} />
+      {!terminal && <RestBar rest={rest} />}
       <PlateCalculator open={plateOpen} close={() => setPlateOpen(false)} />
 
       <Modal open={Boolean(pending)} titleId="log-set-title" onClose={saving ? undefined : () => setPending(null)}>
@@ -439,12 +495,16 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
               disabled={saving} onChange={e => setWeight(e.target.value)} onKeyDown={e => e.key === 'Enter' && finishSet(false)} />
             <div className="unit-badge">kg</div>
           </div>
-          <label className="mono-label tight" htmlFor="set-rpe">Effort (RPE, optional)</label>
-          <p className="muted small" id="set-rpe-help">Rate the set from 1 to 10. A 10 means you couldn’t do another rep.</p>
-          <div className="input-row">
-            <input id="set-rpe" aria-describedby="set-rpe-help" className="input-field" type="number" inputMode="numeric" min="1" max="10" step="1"
-              value={rpe} placeholder="1–10, where 10 is maximum effort" disabled={saving} onChange={e => setRpe(e.target.value)} />
-          </div>
+          <details className="set-effort" key={pending?.id + ':' + pending?.idx + ':' + pending?.editing}
+            open={pending?.editing && entries[pending.id].sets[pending.idx].rpe != null}>
+            <summary>Effort rating (optional)</summary>
+            <label className="mono-label tight" htmlFor="set-rpe">Effort (RPE)</label>
+            <p className="muted small" id="set-rpe-help">Rate the set from 1 to 10. A 10 means you couldn’t do another rep.</p>
+            <div className="input-row">
+              <input id="set-rpe" aria-describedby="set-rpe-help" className="input-field" type="number" inputMode="numeric" min="1" max="10" step="1"
+                value={rpe} placeholder="1–10" disabled={saving} onChange={e => setRpe(e.target.value)} />
+            </div>
+          </details>
           {pending && saveError && <p className="error" role="alert">{saveError}</p>}
           <div className="btn-row">
             <button className="btn-primary grow" disabled={saving} onClick={() => finishSet(false)}>{saving ? 'Saving…' : pending?.editing ? 'Save changes' : 'Done'}</button>
@@ -457,7 +517,8 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
       <Modal open={Boolean(adjustment)} titleId="workout-adjustment-title" onClose={saving ? undefined : () => setAdjustment(null)}>
         <h3 className="lg" id="workout-adjustment-title">{adjustment?.type === 'swap' ? 'Swap exercise' :
           adjustment?.type === 'skip' ? 'Skip this workout?' :
-            adjustment?.type === 'delete' ? 'Delete this set?' : adjustment?.type === 'finish' ? 'Finish this workout early?' : 'Shorten this workout?'}</h3>
+            adjustment?.type === 'delete' ? 'Delete this set?' : adjustment?.type === 'reset' ? 'Reset this workout?' :
+              adjustment?.type === 'finish' ? 'Finish this workout early?' : 'Shorten this workout?'}</h3>
         {adjustment?.type==='skip' && <label>Reason<select value={adjustment.reason ?? 'other'} onChange={e=>setAdjustment({...adjustment,reason:e.target.value})}>
           <option value="other">Prefer to skip</option><option value="sick">Sick</option><option value="injured">Injured</option><option value="travelling">Travelling</option></select></label>}
         {adjustment?.type === 'swap' ? <>
@@ -478,7 +539,8 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
           {adjustment?.type === 'skip' ? 'Keep your recorded sets and mark this workout skipped.' :
             adjustment?.type === 'delete' ? 'You can log this set again after deleting its current entry.' :
               adjustment?.type === 'finish' ? 'Save your logged sets in History. This session will be marked finished early.' :
-              'Remove one remaining set per lift where possible. Your recorded sets stay saved.'}
+              adjustment?.type === 'reset' ? `Clear ${recorded} logged ${recorded === 1 ? 'set' : 'sets'} for ${displayDate(date)}. Other workouts and your routine stay saved.` :
+                'Remove one remaining set per lift where possible. Your recorded sets stay saved.'}
         </p>}
         {adjustment?.type === 'shorten' && <ul className="workout-change-preview">
           {adjustWorkout(session, setRows, { type: 'shorten' }, profile).prescription?.exercises.map((ex, i) =>
@@ -486,12 +548,12 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
         </ul>}
         {adjustment && saveError && <p className="error" role="alert">{saveError}</p>}
         <div className="btn-row">
-          {adjustment?.type !== 'swap' && <button type="button" className={adjustment?.type === 'delete' ? 'btn-primary is-destructive' : 'btn-primary'} disabled={saving}
-            onClick={() => adjustment.type === 'delete' ? removeSet() : changeWorkout(adjustment)}>
+          {adjustment?.type !== 'swap' && <button type="button" className={['delete', 'reset'].includes(adjustment?.type) ? 'btn-primary is-destructive' : 'btn-primary'} disabled={saving}
+            onClick={() => adjustment.type === 'delete' ? removeSet() : adjustment.type === 'reset' ? resetWorkout() : changeWorkout(adjustment)}>
             {saving ? 'Saving…' : adjustment?.type === 'finish' ? 'Save and finish' : adjustment?.type === 'skip' ? 'Skip workout' :
-              adjustment?.type === 'delete' ? 'Delete set' : 'Shorten workout'}
+              adjustment?.type === 'delete' ? 'Delete set' : adjustment?.type === 'reset' ? 'Reset workout' : 'Shorten workout'}
           </button>}
-          <button type="button" className="btn-ghost" data-initial-focus={adjustment?.type === 'delete' ? '' : undefined} disabled={saving} onClick={() => setAdjustment(null)}>Cancel</button>
+          <button type="button" className="btn-ghost" data-initial-focus={['delete', 'reset'].includes(adjustment?.type) ? '' : undefined} disabled={saving} onClick={() => setAdjustment(null)}>Cancel</button>
         </div>
       </Modal>
     </Layout>

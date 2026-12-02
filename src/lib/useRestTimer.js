@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 function ring() {
   try {
@@ -26,6 +26,12 @@ export function useRestTimer(key, enabled = true) {
     } catch { return null }
   })
   const left = timer ? Math.max(0, Math.ceil((timer.endsAt - now) / 1000)) : 0
+  const stop = useCallback(() => {
+    setTimer(null)
+    if (enabled) {
+      try { sessionStorage.removeItem(storageKey) } catch {}
+    }
+  }, [enabled, storageKey])
 
   useEffect(() => {
     if (!enabled) return
@@ -62,12 +68,7 @@ export function useRestTimer(key, enabled = true) {
       setNow(start)
       setTimer({ endsAt: start + seconds * 1000, duration: seconds, next })
     },
-    stop() {
-      setTimer(null)
-      if (enabled) {
-        try { sessionStorage.removeItem(storageKey) } catch {}
-      }
-    },
+    stop,
     extend(seconds) {
       if (!left) return
       setTimer(current => ({

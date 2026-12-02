@@ -57,8 +57,8 @@ export function RestBar({ rest }) {
   </section>
 }
 
-export function WorkoutRecap({ name, completed, total, exercises, partial, records = [], next, children }) {
-  return <section className="card workout-recap" aria-label="Workout recap">
+export function WorkoutRecap({ id, name, completed, total, exercises, partial, records = [], next, children }) {
+  return <section id={id} tabIndex={id ? -1 : undefined} className="card workout-recap" aria-label="Workout recap">
     <p className="eyebrow">Workout recap</p>
     <h2>{name}</h2>
     <p><strong>{completed}{total != null && ' / ' + total}</strong> working {completed === 1 && total == null ? 'set' : 'sets'} logged · {exercises} {exercises === 1 ? 'exercise' : 'exercises'}</p>

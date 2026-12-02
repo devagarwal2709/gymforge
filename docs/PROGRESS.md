@@ -2,6 +2,14 @@
 
 Update this file at the end of every checkpoint. Last updated December 2, 2026.
 
+## UI audit Batches C and D · Workout logging and nutrition
+
+- Scheduled workouts offer inline reps and optional weight for the next working set on desktop. Logging moves keyboard focus to the next set or recap. Set tiles still open the detailed entry, which has optional effort rating. Session options holds shorten, finish, skip and reset. Reset still requires confirmation. Completed, skipped and early-finished sessions clear their rest timer.
+- Custom workouts separate saved routines from beginner templates. Timed exercises have a distinct label and logging action. Routine reorder still supports both dragging and keyboard buttons.
+- Nutrition puts the diary and food search first. Each meal can send you directly to the search with that meal selected. Portions appear below the search immediately. Desktop pairs the diary with targets and weekly meal planning. Mixed-diet switches, swaps, shopping, micronutrients and diary-only mode are still available.
+- Allergy choices show singular and plural variants once. Editing other choices preserves saved spellings, and the meal planner treats equivalent spellings as the same exclusion. No packages or migrations were added.
+- The production build, syntax checks and all 141 tests passed. In Chrome, guest checks saved sets and food in browser storage and verified the workout recap, rest timer, reset, mobile modal, timed hold and food diary after reload. Account nutrition, mixed-diet controls and the shopping list were checked with demo API data.
+
 ## UI audit Batch B · Homepage, Today and setup
 
 - First visits show training and logging choices, a separate nutrition and exercise row, and a labeled 3–6-day sample. Returning guests can resume a browser workout. Regular login and signup open Today, including setup choices for new accounts. Today links completed sessions to their dated recap.

@@ -81,7 +81,7 @@ function CurrentWeek({ data, profile, today, owner }) {
     } finally { setBusy(false) }
   }
   const meals = plan?.days[day]
-  return <section className="card diet-week"><h2>Your weekly meal plan</h2>
+  return <div className="diet-week">
     {error && <p role="alert" className="error">{error} <Link to="/onboarding?setup=nutrition">Edit nutrition preferences</Link></p>}
     {!plan && <><p>Build a week of meals using your diet, allergies and daily targets.</p>
       <button className="btn-primary" disabled={busy} onClick={generate}>{busy ? 'Loading…' : 'Build my meal plan'}</button></>}
@@ -118,7 +118,7 @@ function CurrentWeek({ data, profile, today, owner }) {
         })}</ul>
       </details>
       <small>Portions are edible weights as listed. Check product labels for allergens and cross-contact.</small></>}
-  </section>
+  </div>
 }
 
 export default function DietPlan() {
