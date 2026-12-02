@@ -48,7 +48,7 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
         } else if (menuOpen) { setMenuOpen(false); menuButton.current?.focus() }
       }} className="site-nav" aria-label="Main navigation">
         <div className="site-bar">
-          <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />LIFT<span>STREAK</span></Link>
+          <Link to="/home" className="logo site-brand" aria-label="LiftStreak homepage"><i className="brand-mark" aria-hidden="true" />LIFT<span>STREAK</span></Link>
           <button type="button" ref={menuButton} className="account-link menu-toggle" aria-expanded={menuOpen}
             aria-controls="site-links" onClick={() => setMenuOpen(!menuOpen)}>Menu</button>
           <div id="site-links" className={'site-links' + (menuOpen ? ' menu-open' : '')}>
@@ -76,7 +76,7 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
         </div>
         <div className="reading-progress" aria-hidden="true" />
       </nav>
-      {!['/','/plan','/privacy','/login','/register','/forgot-password','/reset-password','/onboarding'].includes(pathname) && <TrainingNotice/>}
+      {!['/','/home','/plan','/privacy','/login','/register','/forgot-password','/reset-password','/onboarding'].includes(pathname) && <TrainingNotice/>}
       <main id="main-content" ref={content} tabIndex={-1} className={`page ${pageClass}`}>
         {(back || right) && <div className="page-tools">
           {back && <Link to={back} state={backState} className="nav-back">← {backLabel}</Link>}
@@ -95,7 +95,7 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
       </main>
       <footer className="site-footer">
         <div className="site-bar">
-          <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />LIFT<span>STREAK</span></Link>
+          <Link to="/home" className="logo site-brand" aria-label="LiftStreak homepage"><i className="brand-mark" aria-hidden="true" />LIFT<span>STREAK</span></Link>
           <small>© {new Date().getFullYear()} LiftStreak</small>
           <Link to="/settings" className="nav-link">Settings</Link>
           <Link to="/privacy" className="nav-link">Privacy and account</Link>

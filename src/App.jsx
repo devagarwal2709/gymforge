@@ -4,7 +4,7 @@ import { useAuth } from './lib/AuthProvider.jsx'
 import Settings from './pages/Settings.jsx'
 import Privacy from './pages/Privacy.jsx'
 import Layout from './components/Layout.jsx'
-import Home from './pages/Home.jsx'
+import Home, { PublicHome } from './pages/Home.jsx'
 import Onboarding from './pages/Onboarding.jsx'
 import Plan from './pages/Plan.jsx'
 import Workout from './pages/Workout.jsx'
@@ -19,6 +19,7 @@ const History = lazy(() => import('./pages/History.jsx'))
 
 const pages = {
   '/': ['Beginner workout and nutrition planner', 'Build a beginner training plan, log workouts and meals, and track progress.'],
+  '/home': ['LiftStreak workout and nutrition planner', 'Explore workout plans, the exercise library, and food tracking.'],
   '/plan': ['Training plan', 'See your training schedule and upcoming workouts.'],
   '/workout': ['Workout', 'Log sets, reps and weights for your current session.'],
   '/history': ['Workout history', 'Review past sessions and completed lifts.'],
@@ -83,6 +84,7 @@ export default function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/" element={<Home />} />
+          <Route path="/home" element={<PublicHome />} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/plan" element={<Plan />} />
           <Route path="/body-progress" element={<Suspense fallback={<p role="status">Loading progress…</p>}><BodyProgress /></Suspense>} />

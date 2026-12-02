@@ -2,6 +2,8 @@
 
 Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
+- Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
+
 ## UI audit Batch N · Motion, feedback and release QA
 
 - Shared motion timings are 140 ms for quick feedback, 190 ms for entrances and 320 ms for progress. Homepage carousel labels stay readable, and pointer-following effects, looping highlights and per-second timer movement were removed. User-triggered carousel, menu and dialog feedback respects reduced motion.

@@ -80,8 +80,7 @@ function Today({ action, showHistory, trained, hasNutrition, plan, today, histor
 }
 
 export default function Home() {
-  const [days, setDays] = useState(3)
-  const { ready, data, profile, favourites } = useAccountData()
+  const { ready, error, data, profile, favourites } = useAccountData()
   const { user } = useAuth()
   const [today] = useLocalDate()
   const [snapshot, setSnapshot] = useState(null)
@@ -115,14 +114,24 @@ export default function Home() {
     : user && current && !trained
       ? { title: 'Make a start', label: 'Build a workout plan', to: '/onboarding', detail: 'Build a routine, log a workout you already do, or set up nutrition on its own.' }
       : null))
-  const split = SPLITS[days]
-
   return (
     <Layout pageClass="home-page">
       {action ? <Today action={action} trained={trained} hasNutrition={Boolean(profile?.nutrition)}
         plan={current?.plan} today={today} history={current?.history}
         showHistory={Boolean(trained || user || current?.hasWorkoutRecords || customDraft?.sessionId)} />
-        : trained || user ? <p className="notice" role="status">Loading Today…</p> : <>
+        : !ready || !current ? !error && <p className="notice" role="status">Loading Today…</p> : <Landing />}
+    </Layout>
+  )
+}
+
+export function PublicHome() {
+  return <Layout pageClass="home-page"><Landing /></Layout>
+}
+
+function Landing() {
+  const [days, setDays] = useState(3)
+  const split = SPLITS[days]
+  return <>
       <section className="forge-hero">
         <div className="hero-content">
           <p className="eyebrow hero-eyebrow"><span /> Training for your first 90 days</p>
@@ -163,7 +172,5 @@ export default function Home() {
         </div>
         <p className="count-accessible" role="status">{days} days per week. {split.name}.</p>
       </section>
-      </>}
-    </Layout>
-  )
+  </>
 }
