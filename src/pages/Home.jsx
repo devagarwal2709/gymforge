@@ -3,10 +3,13 @@ import { Link } from 'react-router-dom'
 import { DAYS, SPLITS } from '../data.js'
 import Layout from '../components/Layout.jsx'
 import TrainingCarousel from '../components/TrainingCarousel.jsx'
+import TrainingWeek from '../components/TrainingWeek.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { dayIndex, hasTrainingProfile, scheduledWorkout, workoutComplete } from '../lib/workoutPlan.js'
 import { shiftDate } from '../lib/bodyProgress.js'
+import { mondayOf } from '../lib/behaviour.js'
+import { currentWeekDays } from '../lib/makeup.js'
 import { readCustomDraft } from '../lib/customWorkoutData.js'
 import { getBrowserImport } from '../lib/storage.js'
 import { useLocalDate } from '../lib/useLocalDate.js'
@@ -41,11 +44,11 @@ function todayAction({ session, plan, today, customDraft, hasWorkoutRecords, has
     return { title: 'No workout scheduled', label: 'View weekly plan', to: '/plan', detail: 'Open your plan to see your training schedule.' }
   }
   if (hasWorkoutRecords) return { title: 'Ready to train?', label: 'Log a workout', to: customWorkout, detail: 'Start a custom session or check your previous results.' }
-  if (hasBrowserActivity) return { title: 'Welcome back', label: 'Build a workout plan', to: '/onboarding', detail: 'Pick up from your saved activity, or set up a training week.' }
+  if (hasBrowserActivity) return { title: 'Pick up where you left off', label: 'Build a workout plan', to: '/onboarding', detail: 'Your activity is still saved on this device.' }
   return null
 }
 
-function Today({ action, showHistory, trained, hasNutrition }) {
+function Today({ action, showHistory, trained, hasNutrition, plan, today, history }) {
   const links = [
     [trained ? '/plan' : '/onboarding', trained ? 'View weekly plan' : 'Build a workout plan'],
     [customWorkout, 'Log a custom workout'],
@@ -55,14 +58,22 @@ function Today({ action, showHistory, trained, hasNutrition }) {
     ['/exercises', 'Browse exercises'],
   ]
   return <section className="today-dashboard" aria-labelledby="today-title">
-    <div>
+    <div className="today-feature">
       <p className="eyebrow">Today</p>
       <h1 id="today-title">{action.title}</h1>
       <p className="muted">{action.detail}</p>
       <Link to={action.to} className="btn-primary">{action.label} <span aria-hidden="true">→</span></Link>
     </div>
+    {plan && <section className="today-week" aria-labelledby="today-week-title">
+      <div className="between"><h2 id="today-week-title">This week</h2>
+        {action.to !== '/plan' && <Link className="nav-link" to="/plan">View plan <span aria-hidden="true">→</span></Link>}
+      </div>
+      <TrainingWeek days={currentWeekDays(plan, today)} today={today} history={history} />
+    </section>}
     <nav className="today-links" aria-label="Quick actions">
+      <h2>Quick actions</h2>
       {links.filter(([to]) => to !== action.to && !(to === '/history' && action.to.startsWith('/history?')))
+        .filter(([to]) => !(plan && to === '/plan'))
         .map(([to, label]) => <Link key={to} to={to}>{label} <span aria-hidden="true">→</span></Link>)}
     </nav>
   </section>
@@ -79,15 +90,18 @@ export default function Home() {
   useEffect(() => {
     if (!ready) return
     let active = true
-    const workout = trained ? data.loadWorkout(today, profile, favourites) : null
-    const activity = trained ? data.history(today)
+    const workout = trained ? data.loadWorkout(today, profile, favourites).then(async session => {
+      const plan = session?.plan ?? (session?.saved ? await data.getPlan(profile, favourites).catch(() => null) : null)
+      return { session, plan }
+    }) : null
+    const activity = trained ? data.history(mondayOf(today), today)
       : user ? data.listCustom('set', shiftDate(today, -28), today) : Promise.resolve().then(getBrowserImport)
     Promise.allSettled([workout, activity]).then(([workoutResult, activityResult]) => {
       if (!active) return
-      const session = workoutResult.value
+      const { session, plan } = workoutResult.value ?? {}
       const records = activityResult.value
       const browser = !trained && !user ? records : null
-      setSnapshot({ date: today, data, session, plan: session?.plan,
+      setSnapshot({ date: today, data, session, plan, history: trained ? records : null,
         credited: trained && records?.find(row => row.date === today && row.customSessionId),
         hasWorkoutRecords: !trained && (user ? Boolean(records?.length) :
           Boolean(browser?.sessions.some(session => session.sets.some(set => set.done)) || browser?.custom.some(row => row.kind === 'set'))),
@@ -106,6 +120,7 @@ export default function Home() {
   return (
     <Layout pageClass="home-page">
       {action ? <Today action={action} trained={trained} hasNutrition={Boolean(profile?.nutrition)}
+        plan={current?.plan} today={today} history={current?.history}
         showHistory={Boolean(trained || user || current?.hasWorkoutRecords || customDraft?.sessionId)} />
         : trained || user ? <p className="notice" role="status">Loading Today…</p> : <>
       <section className="forge-hero">
@@ -115,7 +130,7 @@ export default function Home() {
           <p className="hero-description">Follow a plan or track the workouts you already do.</p>
           <div className="home-starts">
             <Link to="/onboarding"><strong>Build a workout plan <span aria-hidden="true">→</span></strong><span>Get a weekly routine around your schedule and equipment.</span></Link>
-            <Link to={customWorkout}><strong>Log a workout <span aria-hidden="true">→</span></strong><span>Record your sets and see what you lifted last time.</span></Link>
+            <Link to={customWorkout}><strong>Log a workout <span aria-hidden="true">→</span></strong><span>Track the exercises, sets and weights you already do.</span></Link>
           </div>
         </div>
         <TrainingCarousel />

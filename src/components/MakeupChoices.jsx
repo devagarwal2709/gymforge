@@ -5,6 +5,12 @@ import { decisionKey } from '../lib/makeup.js'
 import CoachLink from './CoachLink.jsx'
 const labels={move:'Move to a rest day',spread:'Spread the sets',easy:'Take an easy return session',skip:'Skip this workout'}
 const confirmLabels = { move: 'Confirm move', spread: 'Confirm set changes', easy: 'Confirm easy session', skip: 'Confirm skip' }
+const descriptions = {
+  move: 'Keep the workout together on another day.',
+  spread: 'Add selected sets to the rest of your week.',
+  easy: 'Start again with a lower workload.',
+  skip: 'Leave the rest of your schedule as it is.',
+}
 
 export default function MakeupChoices({review,busy,act}){
   const [reason,setReason]=useState('other')
@@ -21,6 +27,7 @@ export default function MakeupChoices({review,busy,act}){
         const previewId = 'makeup-preview-' + option.kind
         return <div className={'makeup-option' + (open ? ' makeup-option-open' : '')} key={option.kind}>
           <strong>{labels[option.kind]}</strong>
+          <p className="muted small">{descriptions[option.kind]}</p>
           <button type="button" className="btn-ghost" aria-expanded={open} aria-controls={previewId}
             disabled={busy} onClick={() => setPreview(open ? null : key)}>{open ? 'Close preview' : 'Preview change'}</button>
           <div id={previewId} className="makeup-change" hidden={!open}>
@@ -30,9 +37,9 @@ export default function MakeupChoices({review,busy,act}){
               <label>Reason (optional)<select value={reason} onChange={e => setReason(e.target.value)}>
                 <option value="other">Prefer to skip</option><option value="sick">Sick</option><option value="injured">Injured</option><option value="travelling">Travelling</option>
               </select></label>
-            </> : <ul>{option.changes.map(change => <li key={change.date}>
+            </> : <><h4>What will change</h4><ul>{option.changes.map(change => <li key={change.date}>
               <strong>{displayDate(change.date)}</strong><p>{change.details.join(' · ')}</p>
-            </li>)}</ul>}
+            </li>)}</ul></>}
             <button type="button" className="btn-primary" disabled={busy}
               onClick={() => act('apply', offer.source, { choice, reason: option.kind === 'skip' ? reason : 'other' })}>{confirmLabels[option.kind]}</button>
           </div>

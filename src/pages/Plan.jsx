@@ -5,6 +5,8 @@ import ViewStatus from '../components/ViewStatus.jsx'
 import { DAYS } from '../data.js'
 import { currentWeekDays } from '../lib/makeup.js'
 import TrainingReview from '../components/TrainingReview.jsx'
+import TrainingWeek from '../components/TrainingWeek.jsx'
+import { mondayOf } from '../lib/behaviour.js'
 import { planWeek, nutritionStatus } from '../lib/nutrition.js'
 import { useAccountData } from '../lib/accountData.jsx'
 import { dayIndex, equipmentLabel, hasTrainingProfile } from '../lib/workoutPlan.js'
@@ -25,18 +27,18 @@ export default function Plan() {
       .then(result => { if (active) setPlan(result) })
       .catch(err => { if (active) setPlanError(err.message) })
     return () => { active = false }
-  }, [data, ready, p, favourites, retry])
+  }, [data, ready, p, favourites, retry, today])
   useEffect(() => {
     if (!ready) return
     let active = true
-    data.history(today)
+    data.history(mondayOf(today), today)
       .then(sessions => { if (active) setHistory(sessions) })
       .catch(err => { if (active) setHistoryError(err.message) })
     return () => { active = false }
   }, [data, ready, retry, today])
 
   if (!ready) return <Layout><h1>Training plan</h1>{!error && <ViewStatus kind="loading" title="Loading your plan…" />}</Layout>
-  if (!hasTrainingProfile(p)) return <Layout><div className="card spaced"><h1>Build your plan</h1>
+  if (!hasTrainingProfile(p)) return <Layout back="/" backLabel="Today"><div className="card spaced"><h1>Build your plan</h1>
     <p className="muted para">Tell LiftStreak what equipment you have and how often you can train.</p>
     <Link to="/onboarding" className="btn-primary">Set up your plan</Link>
   </div></Layout>
@@ -54,7 +56,7 @@ export default function Plan() {
   const sessions = displayedDays.filter(day => day.exercises.length)
 
   return (
-    <Layout pageClass="training-plan-page" right={<Link to="/settings" className="nav-link">Settings <span aria-hidden="true">→</span></Link>}>
+    <Layout pageClass="training-plan-page" back="/" backLabel="Today" right={<Link to="/settings" className="nav-link">Settings <span aria-hidden="true">→</span></Link>}>
       <div className="page-header plan-intro">
         <div className="eyebrow">Your Plan — Week {week} of 12</div>
         <h1>{plan.name}</h1>
@@ -88,15 +90,7 @@ export default function Plan() {
 
       <section className="plan-schedule" aria-labelledby="plan-schedule-title">
         <h2 className="section-heading" id="plan-schedule-title">Weekly schedule</h2>
-        <ol className="week-grid">
-          {displayedDays.map(({ index, name, exercises, change }) => {
-            const rest = !exercises.length
-            return <li key={index} aria-current={index === todayIdx ? 'date' : undefined}
-              className={'day-cell' + (rest ? ' rest' : ' active') + (index === todayIdx ? ' today' : '')}>
-              <span className="day-name">{DAYS[index]}</span><span className="day-type">{change || (rest ? 'Rest' : name)}</span>
-            </li>
-          })}
-        </ol>
+        <TrainingWeek days={displayedDays} today={today} history={historyError ? null : history} />
         {sessions.length > 0 && <details className="plan-session-list">
           <summary>View session exercises</summary>
           <div className="plan-session-grid">

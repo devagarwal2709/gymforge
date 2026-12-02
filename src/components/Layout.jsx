@@ -5,16 +5,20 @@ import { useAuth } from '../lib/AuthProvider.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
 import Modal from './Modal.jsx'
 
-const LINKS = [['/plan', 'Plan'], ['/workout', 'Workout'], ['/history', 'History'], ['/exercises', 'Exercises'], ['/nutrition', 'Nutrition'], ['/coach', 'Coach']]
+const LINKS = [['/', 'Today'], ['/plan', 'Plan'], ['/workout', 'Workout'], ['/history', 'History'], ['/exercises', 'Exercises'], ['/nutrition', 'Nutrition'], ['/coach', 'Coach']]
 
 export default function Layout({ back, backLabel, right, pageClass = '', children }) {
-  const {pathname}=useLocation()
+  const { pathname, search } = useLocation()
+  const setupSection = pathname === '/onboarding'
+    ? new URLSearchParams(search).get('setup') === 'nutrition' ? '/nutrition' : '/plan'
+    : null
   const { user, logout } = useAuth()
   const { data, error, reload, notice, pendingImport, decideImport, importBusy, importError } = useAccountData()
   const [confirming, setConfirming] = useState(false)
 
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef(null)
+  const accountMenu = useRef(null)
   const [logoutError, setLogoutError] = useState('')
   const doLogout = async () => {
     try { await logout(); setConfirming(false) }
@@ -25,18 +29,36 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
     <>
       <a className="skip-content" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus() }}>Skip to content</a>
       <nav onKeyDown={event => {
-        if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); menuButton.current?.focus() }
+        if (event.key !== 'Escape') return
+        if (accountMenu.current?.open) {
+          accountMenu.current.open = false
+          accountMenu.current.querySelector('summary')?.focus()
+        } else if (menuOpen) { setMenuOpen(false); menuButton.current?.focus() }
       }} className="site-nav" aria-label="Main navigation">
         <div className="site-bar">
           <Link to="/" className="logo site-brand"><i className="brand-mark" aria-hidden="true" />LIFT<span>STREAK</span></Link>
           <button type="button" ref={menuButton} className="account-link menu-toggle" aria-expanded={menuOpen}
             aria-controls="site-links" onClick={() => setMenuOpen(!menuOpen)}>Menu</button>
           <div id="site-links" className={'site-links' + (menuOpen ? ' menu-open' : '')}>
-            {LINKS.map(([to, label]) => <NavLink onClick={() => setMenuOpen(false)} key={to} to={to}>{label}</NavLink>)}
+            {LINKS.map(([to, label]) =>
+              to === setupSection
+                ? <Link className="active" aria-current="location" to={to} key={to} onClick={() => setMenuOpen(false)}>{label}</Link>
+                : <NavLink end={to === '/'} onClick={() => setMenuOpen(false)} key={to} to={to}>{label}</NavLink>
+            )}
           </div>
           <div className="site-account">
             {user
-              ? <button className="account-link" onClick={() => setConfirming(true)} title={user.email}>Log out</button>
+              ? <details ref={accountMenu} className="account-menu" onBlur={event => {
+                  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && !confirming) event.currentTarget.open = false
+                }}>
+                  <summary className="account-link">Account</summary>
+                  <div className="account-panel">
+                    <p>{user.email}</p>
+                    <NavLink to="/settings" onClick={() => { accountMenu.current.open = false }}>Settings</NavLink>
+                    <NavLink to="/privacy" onClick={() => { accountMenu.current.open = false }}>Privacy and account</NavLink>
+                    <button type="button" onClick={() => { setLogoutError(''); setConfirming(true) }}>Log out</button>
+                  </div>
+                </details>
               : <Link to="/login" className="account-link">Log in <span aria-hidden="true">→</span></Link>}
           </div>
         </div>
@@ -79,9 +101,9 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
         </div>
       </Modal>
 
-      <Modal open={pendingImport} titleId="local-import-title">
+      <Modal open={pendingImport} titleId="local-import-title" descriptionId="local-import-description">
         <h3 className="lg" id="local-import-title">Copy your browser data to this account?</h3>
-        <p className="muted small">Bring your saved profile, workouts, meals, measurements, favourites and training preferences into this empty account. You can then access them on other devices.</p>
+        <p id="local-import-description" className="muted small">Bring your saved profile, workouts, meals, measurements, favourites and training preferences into this empty account. You can then access them on other devices.</p>
         <p className="muted small">Your browser copy stays here either way. If you skip, LiftStreak remembers your choice for this account.</p>
         {importError && <p className="error" role="alert">{importError}</p>}
         <div className="btn-row">

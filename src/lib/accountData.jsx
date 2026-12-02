@@ -205,8 +205,9 @@ const guestData = {
     return workoutProgress(slugs, sessions.filter(session => session.date >= progressWindow(date)), records, date, profile?.planStartDate, custom)
   },
   async sessionRange(from, to) { return getBrowserWorkoutSessions().filter(s => s.date >= from && s.date <= to) },
-  async history(date) {
-    return combineDays(getBrowserHistory(), customSessions(guestCustomEntries())).filter(session => !date || session.date === date)
+  async history(from, to = from) {
+    return combineDays(getBrowserHistory(), customSessions(guestCustomEntries()))
+      .filter(session => !from || (session.date >= from && session.date <= to))
   },
   async saveProfile(profile) {
     const previous = getProfile()
@@ -299,8 +300,8 @@ const serverData = {
     return (await api('GET', '/sessions/progress?' + params)).progress
   },
   async sessionRange(from, to) { return (await api('GET', `/sessions?from=${from}&to=${to}`)).sessions },
-  async history(date) {
-    const params = new URLSearchParams({ summary: '1', ...(date ? { from: date, to: date } : {}) })
+  async history(from, to = from) {
+    const params = new URLSearchParams({ summary: '1', ...(from ? { from, to } : {}) })
     const { sessions } = await api('GET', '/sessions?' + params)
     return sessions
   },

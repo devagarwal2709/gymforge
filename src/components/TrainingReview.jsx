@@ -46,7 +46,12 @@ export default function TrainingReview({ today, plan, onPlanChange }) {
     setBusy(true); setError('')
     try {
       setReview(await data.coachAction(today, zone, plan, action, date, details))
-      setNotice(action==='disable'?'Reminders turned off.':'Changes saved.')
+      setNotice({
+        apply: 'Workout change applied. You can undo it below.',
+        undo: 'Workout change undone.',
+        moveUpcoming: 'Workout moved.',
+        disable: 'Reminders turned off.',
+      }[action] ?? 'Changes saved.')
       if(['apply','undo','moveUpcoming'].includes(action))onPlanChange()
       if (action === 'recovery') navigate('/workout')
     } catch (err) { setError(err.message) } finally { setBusy(false) }
@@ -69,10 +74,10 @@ export default function TrainingReview({ today, plan, onPlanChange }) {
         <div><strong>{review.streak} sessions</strong><p>Current training streak · rest days are free</p></div></div>
       {review.freezeDate && <button className="btn-ghost" disabled={busy} onClick={() => act('freeze', review.freezeDate)}>Use this week’s streak freeze for {displayDate(review.freezeDate)}</button>}
       <MakeupChoices review={review} busy={busy} act={act}/>
+      {notice && <p className="notice" role="status">{notice}</p>}
       {reviewingMissed && !review.offer && <p className="muted">There’s no missed workout to review right now.</p>}
       <UsualTrainingDays key={profile.days} profile={profile}/>
       <UpcomingWorkoutMove options={review.upcoming ?? []} busy={busy} act={act}/>
-      {notice && <p role="status">{notice}</p>}
       {review.recovery && !review.offer && <div><h3>Ease back in</h3><p>Your last two scheduled sessions were missed. Today you can do one easy set of each of up to two lifts.</p>
         <button className="btn-primary" disabled={busy} onClick={() => act('recovery')}>Start easy return</button></div>}
       <details><summary>Weekly review · week of {displayDate(review.weekly.start)}</summary>

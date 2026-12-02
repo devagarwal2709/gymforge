@@ -2,6 +2,13 @@
 
 Update this file at the end of every checkpoint. Last updated December 2, 2026.
 
+## UI audit Batch H · Navigation, Today and training setup
+
+- Main navigation has an explicit Today link and highlights the active section during setup. Signed-in users can find Settings, privacy and logout under Account. Guests can build a plan, log a workout and explore exercises or nutrition from the public homepage.
+- Returning users see one main action for today’s workout, with a weekly schedule, completion count and shortcuts. Today and Plan share the same schedule display. Completion uses saved scheduled workouts and credited custom sessions. The browser supplies data for guests and the account API supplies it for signed-in users.
+- Training setup names all three steps and continues to restore drafts. Nutrition setup separates target inputs from meal preferences and provides a direct route to the food diary. Missed-workout choices explain their effect before confirmation and show feedback on apply and undo.
+- The production build, size budget, syntax checks and 141 tests passed. Chrome checked reflow from 320 to 1440 px, keyboard navigation, browser-only plan setup, signed-in workout states and the missed-workout preview, apply and undo flow with demo API data. Automated accessibility checks found no violations in the sampled views. Production, physical-device and screen-reader checks remain open. No packages or migrations were added.
+
 ## UI audit Batch G · Shared design system
 
 - Shared CSS variables define typography, spacing, control sizes, page and dialog widths, focus, surfaces and action colors. Buttons, fields, cards, dialogs and feedback use these values. Existing component classes still work across the app.

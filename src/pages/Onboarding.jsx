@@ -18,9 +18,9 @@ const QUESTIONS = [
   { key: 'equipment', title: 'What equipment do you have access to?', hint: 'Your plan will only include exercises you can actually do.', opts: [['full_gym', 'Full gym', 'Barbells, cables, machines — everything'], ['home_gym', 'Home gym', 'Dumbbells and a bench'], ['bodyweight', 'Bodyweight', 'No equipment — just my body']] },
 ]
 const TRAINING_STEPS = [
-  { title: 'Your goal and experience', questions: QUESTIONS.slice(0, 2) },
-  { title: 'Your schedule and equipment', questions: QUESTIONS.slice(2) },
-  { title: 'Bodyweight and areas to avoid', questions: [] },
+  { label: 'Goals', title: 'Your goal and experience', questions: QUESTIONS.slice(0, 2) },
+  { label: 'Schedule', title: 'Your schedule and equipment', questions: QUESTIONS.slice(2) },
+  { label: 'Final details', title: 'Bodyweight and areas to avoid', questions: [] },
 ]
 const AREAS_TO_AVOID = ['Knee', 'Hip', 'Ankle', 'Lower back', 'Shoulder', 'Wrist', 'Elbow', 'Neck', 'Other (medical review needed)']
 const LAST_STEP = TRAINING_STEPS.length - 1
@@ -41,8 +41,8 @@ const OPTIONS = [
     ['professional_support', 'I need professional nutrition support'],
     ['prefer_not', 'Prefer not to answer'],
   ]],
-  ['dietType', 'Diet preference', [['veg', 'Vegetarian'], ['eggetarian', 'Eggetarian'], ['non_veg', 'Non-vegetarian'], ['vegan', 'Vegan'], ['mixed','Mixed · choose by day']]],
 ]
+const DIET_OPTIONS = [['veg', 'Vegetarian'], ['eggetarian', 'Eggetarian'], ['non_veg', 'Non-vegetarian'], ['vegan', 'Vegan'], ['mixed', 'Mixed · choose by day']]
 
 export default function Onboarding() {
   const { ready, error, profile, saveProfile, favourites } = useAccountData()
@@ -71,6 +71,7 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
       ...(restart ? { goal: '', experience: '', days: '', equipment: '' } : {}),
       sessionMinutes: saved?.sessionMinutes ?? 45,
       mealsPerDay: saved?.mealsPerDay ?? 3,
+      dietType: saved?.dietType ?? '',
       nutritionGoal: saved?.nutritionGoal ?? saved?.goal ?? '',
       sex: saved?.sex ?? (saved?.age ? 'skip' : ''),
       allergies: saved?.allergies ?? '', cuisine: saved?.cuisine ?? '',
@@ -151,18 +152,24 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
   }
 
   return (
-    <Layout back="/" backLabel="Home" pageClass={nutrition ? '' : 'training-setup-page'}>
+    <Layout back={editing || restart ? '/settings' : '/'} backLabel={editing || restart ? 'Settings' : 'Today'}
+      pageClass="training-setup-page">
       <div className="page-header">
         <h1>{nutrition ? (editing ? 'Nutrition preferences' : 'Build a meal plan') : (editing ? 'Training preferences' : 'Build your workout plan')}</h1>
         <p className="muted">{nutrition ? 'Set your food preferences and get daily targets if eligible.' : 'Choose your goal and schedule to preview your first week.'}</p>
-        {nutrition && <Link className="btn-ghost" to="/nutrition?view=diary">Just log food</Link>}
+        {nutrition && <Link className="btn-ghost" to="/nutrition?view=diary">Skip to food diary</Link>}
       </div>
 
       <form onSubmit={submit}>
           {!nutrition && <div className="setup-step">
             <p className="eyebrow">Step {step + 1} of {TRAINING_STEPS.length}</p>
             <h2 ref={stepHeading} tabIndex={-1}>{TRAINING_STEPS[step].title}</h2>
-            <progress max={TRAINING_STEPS.length} value={step + 1} aria-label="Current setup step" />
+            <ol className="setup-progress" aria-label="Training setup steps">
+              {TRAINING_STEPS.map(({ label }, index) => <li key={label} aria-current={index === step ? 'step' : undefined}
+                className={index < step ? 'setup-step-complete' : undefined}>
+                {index < step && <span aria-label="Completed">✓</span>} {label}
+              </li>)}
+            </ol>
           </div>}
           {!nutrition && TRAINING_STEPS[step].questions.map(q => (
             <div className="question" key={q.key}>
@@ -233,7 +240,7 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
               </select></label>
               <HeightField required value={form.heightCm} onChange={v => set('heightCm',v)}/>
               {errors.height && <p role="alert">Enter a height between 80 and 250 cm.</p>}
-              {DETAILS.filter(([key]) => !['heightCm', 'sessionMinutes'].includes(key)).map(([key, label, min, max, step = '1']) => (
+              {DETAILS.filter(([key]) => ['age', 'bodyFatPercent'].includes(key)).map(([key, label, min, max, step = '1']) => (
                 <label key={key}>{label}
                   <input type="number" min={min} max={max} step={step}
                     required={key !== 'bodyFatPercent'} value={form[key]} onChange={e => set(key, e.target.value)} />
@@ -246,6 +253,17 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
                 </select></label>
               ))}
               {form.sex === 'skip' && <p className="hint">Choose a sex for calorie estimates or continue with the food diary.</p>}
+            </div>
+          </section>}
+          {nutrition && <section className="question" aria-labelledby="nutrition-food-heading">
+            <h2 id="nutrition-food-heading">Food preferences</h2>
+            <div className="profile-fields">
+              <label>Diet preference<select required value={form.dietType} onChange={e => set('dietType',e.target.value)}>
+                <option value="">Choose one</option>
+                {DIET_OPTIONS.map(([value, caption]) => <option key={value} value={value}>{caption}</option>)}
+              </select></label>
+              <label>Meals per day<input type="number" min="1" max="8" required value={form.mealsPerDay}
+                onChange={e => set('mealsPerDay', e.target.value)} /></label>
               <ChoiceList searchable label="Food allergies" options={allergyOptions} value={form.allergies} onChange={v=>set('allergies',v)}/>
               <label>Preferred cuisine (optional)
                 <input className="search-input" maxLength={100} value={form.cuisine} onChange={e => set('cuisine', e.target.value)} />
