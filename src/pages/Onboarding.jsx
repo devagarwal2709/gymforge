@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { DAYS } from '../data.js'
@@ -17,6 +17,13 @@ const QUESTIONS = [
   { key: 'days', title: 'How many days can you train per week?', hint: 'Pick what you can actually commit to — not the ideal.', opts: [['3', '3 days', 'Full body — most effective for beginners'], ['4', '4 days', 'Upper / Lower split'], ['5', '5 days', 'Push / Pull / Legs'], ['6','6 days','Monday to Saturday · Push / Pull / Legs twice · Sunday rest']] },
   { key: 'equipment', title: 'What equipment do you have access to?', hint: 'Your plan will only include exercises you can actually do.', opts: [['full_gym', 'Full gym', 'Barbells, cables, machines — everything'], ['home_gym', 'Home gym', 'Dumbbells and a bench'], ['bodyweight', 'Bodyweight', 'No equipment — just my body']] },
 ]
+const TRAINING_STEPS = [
+  { title: 'Your goal and experience', questions: QUESTIONS.slice(0, 2) },
+  { title: 'Your schedule and equipment', questions: QUESTIONS.slice(2) },
+  { title: 'Bodyweight and areas to avoid', questions: [] },
+]
+const AREAS_TO_AVOID = ['Knee', 'Hip', 'Ankle', 'Lower back', 'Shoulder', 'Wrist', 'Elbow', 'Neck', 'Other (medical review needed)']
+const LAST_STEP = TRAINING_STEPS.length - 1
 
 const DETAILS = [
   ['age', 'Age', 1, 120],
@@ -51,9 +58,13 @@ export default function Onboarding() {
 function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favourites }) {
   const navigate = useNavigate()
   const editing = nutrition ? saved?.nutritionMode === 'estimate' : hasTrainingProfile(saved) && !restart
+  const [draft] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem(draftKey)) } catch { return null }
+  })
+  const [step, setStep] = useState(() => !nutrition && TRAINING_STEPS[draft?.step] ? draft.step : 0)
+  const stepHeading = useRef(null)
+  const previousStep = useRef(step)
   const [form, setForm] = useState(() => {
-    let draft
-    try { draft = JSON.parse(sessionStorage.getItem(draftKey)) } catch {}
     return {
       goal: saved?.goal || '', experience: saved?.experience || '', days: saved?.days || '', equipment: saved?.equipment || '',
       ...Object.fromEntries([...DETAILS, ...OPTIONS].map(([key]) => [key, saved?.[key] ?? ''])),
@@ -65,26 +76,50 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
       allergies: saved?.allergies ?? '', cuisine: saved?.cuisine ?? '',
       bodyweight: saved?.bodyweight || '', unit: saved?.unit || 'kg', injuries: saved?.injuries || '',
       canonicalWeight: saved?.bodyweightKg ?? null,
-      ...draft,
+      ...(draft?.form ?? draft),
     }
   })
   useEffect(() => {
-    try { sessionStorage.setItem(draftKey, JSON.stringify(form)) } catch {}
-  }, [draftKey, form])
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ form, step })) } catch {}
+  }, [draftKey, form, step])
+  useEffect(() => {
+    if (previousStep.current !== step) stepHeading.current?.focus()
+    previousStep.current = step
+  }, [step])
   const [errors, setErrors] = useState({})
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  const set = (k, v) => {
+    setForm(f => ({ ...f, [k]: v }))
+    if (errors[k]) setErrors(current => ({ ...current, [k]: false }))
+  }
   const bodyweight = Number(form.bodyweight)
   const bodyweightKg = form.canonicalWeight ?? (form.unit === 'lbs' ? bodyweight / 2.205 : bodyweight)
   const validWeight = Number.isFinite(bodyweightKg) && bodyweightKg >= 20 && bodyweightKg <= 400
-  const preview = !nutrition && hasTrainingProfile(form) ? generatePlan(planInputs(form, favourites)) : null
-  const answered = QUESTIONS.filter(question => form[question.key]).length + Number(validWeight)
+  const preview = !nutrition && step === LAST_STEP && hasTrainingProfile(form)
+    ? generatePlan(planInputs({ ...saved, ...form, sessionMinutes: Number(form.sessionMinutes) }, favourites)) : null
 
   async function submit(event) {
     event.preventDefault()
     const errs = {}
-    if (!nutrition) QUESTIONS.forEach(q => { if (!form[q.key]) errs[q.key] = true })
+    if (!nutrition && step < LAST_STEP) {
+      TRAINING_STEPS[step].questions.forEach(q => { if (!form[q.key]) errs[q.key] = true })
+      setErrors(errs)
+      if (!Object.keys(errs).length) setStep(step + 1)
+      return
+    }
+    if (!nutrition) {
+      const missing = TRAINING_STEPS.findIndex(({ questions }) => questions.some(q => !form[q.key]))
+      if (missing !== -1) {
+        setErrors(Object.fromEntries(TRAINING_STEPS[missing].questions.filter(q => !form[q.key]).map(q => [q.key, true])))
+        setStep(missing)
+        return
+      }
+      const duration = Number(form.sessionMinutes)
+      if (!Number.isInteger(duration) || duration < 15 || duration > 180) {
+        setErrors({ sessionMinutes: true }); setStep(1); return
+      }
+    }
     if (!validWeight) errs.bodyweight = true
     if (nutrition && (Number(form.heightCm) < 80 || Number(form.heightCm) > 250)) errs.height = true
     setErrors(errs)
@@ -116,55 +151,63 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
   }
 
   return (
-    <Layout back="/" backLabel="Back">
+    <Layout back="/" backLabel="Home" pageClass={nutrition ? '' : 'training-setup-page'}>
       <div className="page-header">
         <h1>{nutrition ? (editing ? 'Nutrition preferences' : 'Build a meal plan') : (editing ? 'Training preferences' : 'Build your workout plan')}</h1>
         <p className="muted">{nutrition ? 'Set your food preferences and get daily targets if eligible.' : 'Choose your goal and schedule to preview your first week.'}</p>
-        {nutrition ? <Link className="btn-ghost" to="/nutrition?view=diary">Just log food</Link> : <div className="answer-progress">
-          <p className="mono-label">{answered} of 5 training answers</p>
-          <div className="track" role="progressbar" aria-label="Training answers" aria-valuenow={answered} aria-valuemin={0} aria-valuemax={5}>
-            <div className="fill" style={{ width: `${answered * 20}%` }} />
-          </div>
-        </div>}
+        {nutrition && <Link className="btn-ghost" to="/nutrition?view=diary">Just log food</Link>}
       </div>
 
       <form onSubmit={submit}>
-          {!nutrition && QUESTIONS.map(q => (
+          {!nutrition && <div className="setup-step">
+            <p className="eyebrow">Step {step + 1} of {TRAINING_STEPS.length}</p>
+            <h2 ref={stepHeading} tabIndex={-1}>{TRAINING_STEPS[step].title}</h2>
+            <progress max={TRAINING_STEPS.length} value={step + 1} aria-label="Current setup step" />
+          </div>}
+          {!nutrition && TRAINING_STEPS[step].questions.map(q => (
             <div className="question" key={q.key}>
-              <h2>{q.title}</h2>
+              <h3 id={'setup-' + q.key}>{q.title}</h3>
               <p className="hint">{q.hint}</p>
-              <div className="radio-group">
+              <div className="radio-group" role="group" aria-labelledby={'setup-' + q.key}>
                 {q.opts.map(([v, t, d]) => (
                   <button type="button" key={v} aria-pressed={form[q.key] === v} className={'radio-card' + (form[q.key] === v ? ' selected' : '')} onClick={() => set(q.key, v)}>
                     <span className="radio-title">{t}</span><span className="radio-desc">{d}</span>
                   </button>
                 ))}
               </div>
-              {errors[q.key] && <div className="error">Pick one to continue.</div>}
+              {errors[q.key] && <p className="error" role="alert">Pick one to continue.</p>}
             </div>
           ))}
 
-          <div className="question">
-            <h2>What's your current bodyweight?</h2>
+          {!nutrition && step === 1 && <div className="question">
+            <label className="setup-duration">Minutes per workout<input type="number" required min="15" max="180" value={form.sessionMinutes} onChange={e => set('sessionMinutes', e.target.value)} /></label>
+            {errors.sessionMinutes && <p className="error" role="alert">Enter 15 to 180 minutes.</p>}
+          </div>}
+
+          {(nutrition || step === LAST_STEP) && <div className="question">
+            {nutrition ? <h2>What's your current bodyweight?</h2> : <h3>What's your current bodyweight?</h3>}
             <p className="hint">{nutrition ? 'Used to estimate your energy and protein targets.' : 'Saved to your profile for tracking and nutrition setup.'}</p>
             <div className="input-row">
-              <input className="input-field" type="number" step="any" aria-label="Bodyweight" inputMode="decimal" placeholder="75" value={form.bodyweight} onChange={e => {setForm(f => ({ ...f, canonicalWeight: null, bodyweight: e.target.value }))}} />
-              <div className="unit-toggle">
-                {['kg', 'lbs'].map(u => <button type="button" key={u} className={form.unit === u ? 'on' : ''} onClick={()=>{
+              <input className="input-field" type="number" step="any" aria-label="Bodyweight" aria-invalid={Boolean(errors.bodyweight)}
+                aria-describedby={errors.bodyweight ? 'setup-bodyweight-error' : undefined} inputMode="decimal" placeholder="75" value={form.bodyweight} onChange={e => {
+                  setForm(f => ({ ...f, canonicalWeight: null, bodyweight: e.target.value }))
+                  if (errors.bodyweight) setErrors(current => ({ ...current, bodyweight: false }))
+                }} />
+              <div className="unit-toggle" role="group" aria-label="Bodyweight unit">
+                {['kg', 'lbs'].map(u => <button type="button" key={u} aria-pressed={form.unit === u} className={form.unit === u ? 'on' : ''} onClick={()=>{
                   if(form.unit!==u){
                     setForm(f=>({...f,canonicalWeight:bodyweightKg,unit:u,bodyweight:f.bodyweight ? Number((u==='kg'?bodyweightKg:bodyweightKg*2.205).toFixed(2)) : ''}))
                   }
                 }}>{u}</button>)}
               </div>
             </div>
-            {errors.bodyweight && <div className="error">Enter a bodyweight from 20 to 400 kg (44.1 to 882 lbs).</div>}
-          </div>
+            {errors.bodyweight && <p id="setup-bodyweight-error" className="error" role="alert">Enter a bodyweight from 20 to 400 kg (44.1 to 882 lbs).</p>}
+          </div>}
 
-          {!nutrition && <div className="question">
-            <h2>Which areas should your plan avoid? <span className="badge">Optional</span></h2>
-            <p className="hint">Select areas to limit in your generated plan. An unlisted restriction pauses generation for review.</p>
-            <ChoiceList label="Areas to avoid" options={['Knee','Hip','Ankle','Lower back','Shoulder','Wrist','Elbow','Neck','Other (medical review needed)']} value={form.injuries} onChange={v=>set('injuries',v)}/>
-            <label className="setup-duration">Minutes per workout<input type="number" required min="15" max="180" value={form.sessionMinutes} onChange={e => set('sessionMinutes', e.target.value)} /></label>
+          {!nutrition && step === LAST_STEP && <div className="question">
+            <ChoiceList label="Areas to avoid (optional)" options={AREAS_TO_AVOID}
+              help="Choose any areas you need to protect. Selecting Other pauses the workout plan until you can get professional guidance."
+              value={form.injuries} onChange={v=>set('injuries',v)}/>
           </div>}
 
           {preview && <section className="card setup-preview" aria-labelledby="setup-preview-title">
@@ -210,7 +253,13 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
             </div>
           </section>}
           {saveError && <p className="error" role="alert">{saveError}</p>}
-          <button className="btn-primary" disabled={saving} type="submit">{saving ? 'Saving…' : (editing ? 'Save preferences' : nutrition ? 'Save nutrition setup' : 'Build my plan')}</button>
+          <div className="btn-row">
+            {!nutrition && step > 0 && <button className="btn-ghost" disabled={saving} type="button" onClick={() => {
+              setErrors({}); setSaveError(''); setStep(step - 1)
+            }}>Back</button>}
+            <button className="btn-primary" disabled={saving} type="submit">{saving ? 'Saving…' :
+              !nutrition && step < LAST_STEP ? 'Continue' : editing ? 'Save preferences' : nutrition ? 'Save nutrition setup' : 'Build my plan'}</button>
+          </div>
       </form>
     </Layout>
   )

@@ -2,6 +2,14 @@
 
 Update this file at the end of every checkpoint. Last updated December 2, 2026.
 
+## UI audit Batch B · Homepage, Today and setup
+
+- First visits show training and logging choices, a separate nutrition and exercise row, and a labeled 3–6-day sample. Returning guests can resume a browser workout. Regular login and signup open Today, including setup choices for new accounts. Today links completed sessions to their dated recap.
+- Training setup uses three steps for goal and experience, schedule and equipment, and bodyweight and restrictions. Back and reload preserve the current draft. The final step shows a plan preview. Nutrition remains a separate, optional setup, and its food diary shortcut stays available.
+- Plan groups the overview, week, session exercises, and check-in. The missed-workout prompt appears on Today, can be dismissed for the browser tab, and links directly to the check-in on Plan. Move and skip require a preview and confirmation. Scheduled reminders still use their own notification controls.
+- Import explains what is copied, that the browser copy stays, and what skipping does. The one-time import rules and plan safety checks still apply. No migration or package changes.
+- Verified the production build, syntax checks and all 140 tests. Chrome covered guest flows using local browser storage and account screens using demo API data at widths from 320 to 1440 px. Live Vercel and system notification delivery were outside this check.
+
 ## UI audit Batch A · Shared controls and layout
 
 - Dropdowns use one chevron with native selection and a system control in high-contrast mode. Exercise filters expand in the page at every width and stack on small screens. Short pages fill the viewport. Settings and nutrition form controls align to the top of each grid row. Calendar markers have more space.

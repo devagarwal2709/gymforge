@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { displayDate } from '../lib/displayDate.js'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAccountData } from '../lib/accountData.jsx'
 import MakeupChoices from './MakeupChoices.jsx'
 import ReminderEditor from './ReminderEditor.jsx'
@@ -12,6 +12,10 @@ import { scheduledWorkout } from '../lib/workoutPlan.js'
 export default function TrainingReview({ today, plan, onPlanChange }) {
   const { data, profile } = useAccountData()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const reviewingMissed = params.get('review') === 'missed'
+  const reviewingReminders = params.get('reminders') === '1'
+  const reviewHeading = useRef(null)
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const [review, setReview] = useState(null)
   const [error, setError] = useState('')
@@ -49,14 +53,15 @@ export default function TrainingReview({ today, plan, onPlanChange }) {
   }
   const loaded=Boolean(review)
   useEffect(()=>{
-    if(loaded && window.location.hash.includes('reminders=1'))
+    if(loaded && reviewingReminders)
       document.querySelector('.reminder-editor')?.scrollIntoView({block:'center'})
-  },[loaded])
+    if (loaded && reviewingMissed) reviewHeading.current?.focus()
+  },[loaded, reviewingMissed, reviewingReminders])
   const notification = review?.notification
   const due = reminderDue(review, now)
   const reminderPath = scheduledWorkout(plan, today) ? '/workout' : '/workout?mode=custom'
   useBrowserReminders(notification, due, reminderPath)
-  return <section className="card training-review"><h2>Training check-in</h2>
+  return <section className="card training-review" aria-labelledby="training-review-title"><h2 id="training-review-title" ref={reviewHeading} tabIndex={-1}>Training check-in and adjustments</h2>
     {error && <p role="alert" className="error">{error} <button onClick={() => { setError(''); setRetry(n => n + 1) }}>Retry</button></p>}
     {!review ? !error && <p role="status">Loading training history…</p> : <>
       <div className="hairline-grid two"><div><strong>{review.planned ? Math.round(100 * review.completed / review.planned) + '%' : '—'}</strong>
@@ -64,6 +69,7 @@ export default function TrainingReview({ today, plan, onPlanChange }) {
         <div><strong>{review.streak} sessions</strong><p>Current training streak · rest days are free</p></div></div>
       {review.freezeDate && <button className="btn-ghost" disabled={busy} onClick={() => act('freeze', review.freezeDate)}>Use this week’s streak freeze for {displayDate(review.freezeDate)}</button>}
       <MakeupChoices review={review} busy={busy} act={act}/>
+      {reviewingMissed && !review.offer && <p className="muted">There’s no missed workout to review right now.</p>}
       <UsualTrainingDays key={profile.days} profile={profile}/>
       <UpcomingWorkoutMove options={review.upcoming ?? []} busy={busy} act={act}/>
       {notice && <p role="status">{notice}</p>}

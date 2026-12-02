@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 
 const slides = [
   { verb: 'Train', title: 'Build a custom workout', to: '/workout?mode=custom', art: 'bars' },
-  { verb: 'Fuel', title: 'Open your food diary', to: '/nutrition', art: 'plate' },
-  { verb: 'Track', title: 'Review training history', to: '/history', art: 'trend' },
+  { verb: 'Fuel', title: 'Open the food diary', to: '/nutrition?view=diary', art: 'plate' },
+  { verb: 'Learn', title: 'Browse exercise guides', to: '/exercises', art: 'trend' },
 ]
 
 // Keep the real slide title readable while the decorative dial settles.
@@ -60,7 +60,7 @@ export default function TrainingCarousel() {
       <div className="training-art" aria-hidden="true">
         <svg className="dial-ring" viewBox="0 0 200 200">
           <defs><path id="dial-circle" d="M100,100 m-86,0 a86,86 0 1,1 172,0 a86,86 0 1,1 -172,0"/></defs>
-          <text><textPath href="#dial-circle" textLength="540">LIFTSTREAK · TRAIN · FUEL · TRACK · </textPath></text>
+          <text><textPath href="#dial-circle" textLength="540">LIFTSTREAK · TRAIN · FUEL · LEARN · </textPath></text>
         </svg>
         <div key={slide.art} className={'dial-icon ' + slide.art}><i/><i/><i/></div>
       </div>

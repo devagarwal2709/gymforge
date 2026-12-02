@@ -8,17 +8,22 @@ import { useAuth } from '../lib/AuthProvider.jsx'
 import { dayIndex, hasTrainingProfile, scheduledWorkout, workoutComplete } from '../lib/workoutPlan.js'
 import { shiftDate } from '../lib/bodyProgress.js'
 import { readCustomDraft } from '../lib/customWorkoutData.js'
+import { getBrowserImport } from '../lib/storage.js'
 import { useLocalDate } from '../lib/useLocalDate.js'
 
 const customWorkout = '/workout?mode=custom'
 
-function todayAction({ session, plan, today, customDraft, customLogged, credited }) {
+function todayAction({ session, plan, today, customDraft, hasWorkoutRecords, hasBrowserActivity, credited }) {
   const workout = plan?.makeupSources?.[today] && !session?.saved ? null : session?.prescription
   if (customDraft?.sessionId) return {
     title: customDraft.name || 'Custom workout', label: 'Resume workout', to: customWorkout, detail: 'Your custom session is in progress.',
   }
   if (credited || session?.endedEarly || (!session?.skipped && workout && workoutComplete(workout, (id, set) => session.entries[id]?.sets[set - 1]?.done))) {
-    return { title: workout?.name ?? 'Workout logged', label: 'View results', to: '/history', detail: 'Your sets are saved in History.' }
+    const recap = new URLSearchParams({ date: today })
+    if (credited) recap.set('session', credited.customSessionId)
+    else if (session?.id) recap.set('session', session.id)
+    return { title: credited ? 'Workout logged' : workout?.name ?? 'Workout logged', label: 'View recap',
+      to: '/history?' + recap, detail: 'Your sets are saved in History.' }
   }
   if (session?.skipped) return { title: 'Workout skipped', label: 'View weekly plan', to: '/plan', detail: 'Check your schedule for the next session.' }
   if (workout) {
@@ -35,11 +40,20 @@ function todayAction({ session, plan, today, customDraft, customLogged, credited
     }
     return { title: 'No workout scheduled', label: 'View weekly plan', to: '/plan', detail: 'Open your plan to see your training schedule.' }
   }
-  if (customLogged) return { title: 'Ready to train?', label: 'Log a workout', to: customWorkout, detail: 'Start a custom session or check your previous results.' }
+  if (hasWorkoutRecords) return { title: 'Ready to train?', label: 'Log a workout', to: customWorkout, detail: 'Start a custom session or check your previous results.' }
+  if (hasBrowserActivity) return { title: 'Welcome back', label: 'Build a workout plan', to: '/onboarding', detail: 'Pick up from your saved activity, or set up a training week.' }
   return null
 }
 
-function Today({ action }) {
+function Today({ action, showHistory, trained, hasNutrition }) {
+  const links = [
+    [trained ? '/plan' : '/onboarding', trained ? 'View weekly plan' : 'Build a workout plan'],
+    [customWorkout, 'Log a custom workout'],
+    ['/nutrition?view=diary', 'Log food'],
+    [hasNutrition ? '/nutrition' : '/onboarding?setup=nutrition', hasNutrition ? 'View meal plan' : 'Set up nutrition'],
+    ...(showHistory ? [['/body-progress', 'Log bodyweight'], ['/history', 'Training history']] : []),
+    ['/exercises', 'Browse exercises'],
+  ]
   return <section className="today-dashboard" aria-labelledby="today-title">
     <div>
       <p className="eyebrow">Today</p>
@@ -48,12 +62,8 @@ function Today({ action }) {
       <Link to={action.to} className="btn-primary">{action.label} <span aria-hidden="true">→</span></Link>
     </div>
     <nav className="today-links" aria-label="Quick actions">
-      {action.to !== customWorkout && <Link to={customWorkout}>Log a custom workout <span aria-hidden="true">→</span></Link>}
-      {action.to === customWorkout && <Link to="/plan">Training plan <span aria-hidden="true">→</span></Link>}
-      <Link to="/nutrition?view=diary">Log food <span aria-hidden="true">→</span></Link>
-      <Link to="/body-progress">Log bodyweight <span aria-hidden="true">→</span></Link>
-      <Link to="/history">Training history <span aria-hidden="true">→</span></Link>
-      <Link to="/exercises">Browse exercises <span aria-hidden="true">→</span></Link>
+      {links.filter(([to]) => to !== action.to && !(to === '/history' && action.to.startsWith('/history?')))
+        .map(([to, label]) => <Link key={to} to={to}>{label} <span aria-hidden="true">→</span></Link>)}
     </nav>
   </section>
 }
@@ -70,26 +80,34 @@ export default function Home() {
     if (!ready) return
     let active = true
     const workout = trained ? data.loadWorkout(today, profile, favourites) : null
-    const custom = trained ? data.history(today) : data.listCustom('set', shiftDate(today, -28), today)
-    Promise.allSettled([workout, custom]).then(([workoutResult, customResult]) => {
+    const activity = trained ? data.history(today)
+      : user ? data.listCustom('set', shiftDate(today, -28), today) : Promise.resolve().then(getBrowserImport)
+    Promise.allSettled([workout, activity]).then(([workoutResult, activityResult]) => {
       if (!active) return
       const session = workoutResult.value
-      const records = customResult.value ?? []
+      const records = activityResult.value
+      const browser = !trained && !user ? records : null
       setSnapshot({ date: today, data, session, plan: session?.plan,
-        credited: trained && records.some(row => row.date === today && row.customSessionId),
-        customLogged: !trained && records.length > 0, failed: trained && workoutResult.status === 'rejected' })
+        credited: trained && records?.find(row => row.date === today && row.customSessionId),
+        hasWorkoutRecords: !trained && (user ? Boolean(records?.length) :
+          Boolean(browser?.sessions.some(session => session.sets.some(set => set.done)) || browser?.custom.some(row => row.kind === 'set'))),
+        hasBrowserActivity: Boolean(browser), failed: trained && workoutResult.status === 'rejected' })
     })
     return () => { active = false }
-  }, [ready, trained, data, profile, favourites, today])
+  }, [ready, trained, data, profile, favourites, today, user])
   const current = snapshot?.date === today && snapshot?.data === data ? snapshot : null
-  const action = ready && todayAction({ ...current, today, customDraft })
+  const action = ready && (todayAction({ ...current, today, customDraft }) || (current?.failed
+    ? { title: 'Today', detail: 'Your workout status couldn’t load.', label: 'Open workout', to: '/workout' }
+    : user && current && !trained
+      ? { title: 'Make a start', label: 'Build a workout plan', to: '/onboarding', detail: 'Build a routine, log a workout you already do, or set up nutrition on its own.' }
+      : null))
   const split = SPLITS[days]
 
   return (
     <Layout pageClass="home-page">
-      {action ? <Today action={action} /> : trained ? current?.failed
-        ? <Today action={{ title: 'Today', detail: 'Your workout status couldn’t load.', label: 'Open workout', to: '/workout' }} />
-        : <p className="notice" role="status">Loading today’s workout…</p> : <>
+      {action ? <Today action={action} trained={trained} hasNutrition={Boolean(profile?.nutrition)}
+        showHistory={Boolean(trained || user || current?.hasWorkoutRecords || customDraft?.sessionId)} />
+        : trained || user ? <p className="notice" role="status">Loading Today…</p> : <>
       <section className="forge-hero">
         <div className="hero-content">
           <p className="eyebrow hero-eyebrow"><span /> Training for your first 90 days</p>
@@ -99,17 +117,17 @@ export default function Home() {
             <Link to="/onboarding"><strong>Build a workout plan <span aria-hidden="true">→</span></strong><span>Get a weekly routine around your schedule and equipment.</span></Link>
             <Link to={customWorkout}><strong>Log a workout <span aria-hidden="true">→</span></strong><span>Record your sets and see what you lifted last time.</span></Link>
           </div>
-          <nav className="home-quick-links" aria-label="More ways to start">
-            <Link to={profile?.nutrition ? '/nutrition' : '/onboarding?setup=nutrition'}>{profile?.nutrition ? 'View meal plan' : 'Build a meal plan'}</Link>
-            <Link to="/nutrition?view=diary">Log food</Link>
-            <Link to="/exercises">Browse exercises</Link>
-          </nav>
         </div>
         <TrainingCarousel />
       </section>
+      <nav className="home-quick-links" aria-label="Nutrition and exercise tools">
+        <Link to="/onboarding?setup=nutrition">Build a meal plan <span aria-hidden="true">→</span></Link>
+        <Link to="/nutrition?view=diary">Log food <span aria-hidden="true">→</span></Link>
+        <Link to="/exercises">Browse exercises <span aria-hidden="true">→</span></Link>
+      </nav>
       <section className="home-preview" aria-labelledby="preview-title">
         <div className="preview-heading">
-          <h2 id="preview-title">Preview your training week.</h2>
+          <h2 id="preview-title">Sample training week</h2>
           <div className="preview-switch" style={{ "--selected": days - 3 }} role="group" aria-label="Training days per week">
             {[3, 4, 5, 6].map(count => (
               <button key={count} type="button" aria-pressed={count === days} onClick={() => setDays(count)}>
@@ -118,7 +136,7 @@ export default function Home() {
             ))}
           </div>
         </div>
-        <div className="schedule-preview" key={days} aria-live="polite">
+        <div className="schedule-preview" key={days}>
           <h3>{split.name}</h3>
           <ol className="sample-week">
             {split.schedule.map((session, index) => (
@@ -128,12 +146,9 @@ export default function Home() {
             ))}
           </ol>
         </div>
+        <p className="count-accessible" role="status">{days} days per week. {split.name}.</p>
       </section>
       </>}
-      {!trained && !action && <section className="streak-tools" aria-label="Training tools">
-        <Link to="/history"><h2>Training history →</h2><p>Compare your reps and weights across sessions, or revisit a timed hold from your last custom workout.</p></Link>
-        <Link to="/nutrition"><h2>Food diary →</h2><p>Log portions, review your daily nutrients, and plan meals around your training week.</p></Link>
-      </section>}
     </Layout>
   )
 }

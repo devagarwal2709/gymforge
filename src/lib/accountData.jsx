@@ -52,7 +52,7 @@ function serverWorkout(session, prescription, plan) {
 
 function guestWorkout(saved, fallback, plan) {
   const prescription = saved ? saved.prescription ?? legacyWorkout : fallback
-  return { prescription, plan, skipped: saved?.skipped ?? false, endedEarly: saved?.endedEarly ?? false, adjustmentVersion: saved?.adjustmentVersion ?? 0,
+  return { prescription, plan, saved: Boolean(saved), skipped: saved?.skipped ?? false, endedEarly: saved?.endedEarly ?? false, adjustmentVersion: saved?.adjustmentVersion ?? 0,
     entries: workoutEntries(prescription, (id, i) => ({ ...emptySet(), ...browserEntry(saved, id)?.sets?.[i] })),
   }
 }

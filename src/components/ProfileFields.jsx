@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
-export function ChoiceList({label,options,value,onChange,searchable=false}) {
+export function ChoiceList({label,options,value,onChange,help,searchable=false}) {
   const [query,setQuery]=useState('')
+  const helpId = useId()
   const selected=(value || '').split(',').map(s=>s.trim()).filter(Boolean)
   const choices=[...new Set([...selected,...options.filter(item=>item.toLowerCase().includes(query.trim().toLowerCase()))])]
-  return <fieldset className="card profile-picker"><legend>{label}</legend>
+  return <fieldset className="card profile-picker" aria-describedby={help ? helpId : undefined}><legend>{label}</legend>
+    {help && <p className="muted profile-picker-help" id={helpId}>{help}</p>}
     {searchable && <label>Search allergies<input type="search" className="search-input" value={query} onChange={e=>setQuery(e.target.value)}/></label>}
     <div className="profile-options">{choices.map(item=><label key={item}><input type="checkbox" checked={selected.includes(item)}
       onChange={e=>onChange((e.target.checked ? [...selected,item] : selected.filter(v=>v!==item)).join(', '))}/>{item}</label>)}</div>

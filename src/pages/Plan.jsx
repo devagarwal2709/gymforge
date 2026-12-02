@@ -46,7 +46,7 @@ export default function Plan() {
   const n = p.nutrition
   const week = planWeek(p.planStartDate, today)
   const todayDone = history?.some(s => s.date === today && s.completed)
-  const customToday = history?.some(s => s.date === today && s.customSessionId)
+  const customToday = history?.find(s => s.date === today && s.customSessionId)
   const todaySkipped = history?.some(session => session.date === today && session.skipped)
   const todayIdx = dayIndex(today)
   const displayedDays=currentWeekDays(plan,today)
@@ -59,7 +59,7 @@ export default function Plan() {
         <h1>{plan.name}</h1>
         <p className="muted">{equipmentLabel[plan.equipment]} · {plan.minutes} min available per workout</p>
         <div className="btn-row">
-          <Link to={customToday ? "/history" : "/workout"} className="btn-primary">{todaySkipped ? 'Review skipped workout' : todayDone ? 'Review today’s workout' : displayedDays[todayIdx]?.exercises.length
+          <Link to={customToday ? '/history?' + new URLSearchParams({ date: today, session: customToday.customSessionId }) : '/workout'} className="btn-primary">{todaySkipped ? 'Review skipped workout' : todayDone ? 'Review today’s workout' : displayedDays[todayIdx]?.exercises.length
             ? 'Start today’s workout' : 'View today’s schedule'} <span className="link-arrow" aria-hidden="true">→</span></Link>
           <Link to={n ? '/nutrition' : '/onboarding?setup=nutrition'} className="btn-ghost">{n ? 'View meal plan' : 'Set up my meals'}</Link>
         </div>
@@ -69,10 +69,9 @@ export default function Plan() {
         {historyError} <button className="amber-link" onClick={() => { setHistoryError(''); setRetry(value => value + 1) }}>Try again</button>
       </p>}
 
-      <div className="plan-overview-grid">
-      <div className="plan-card">
+      <section className="plan-card" aria-labelledby="plan-overview-title">
         <div className="between">
-          <div><div className="plan-name">{plan.name}</div><div className="muted">{sessions.map(day => DAYS[day.index]).join(' · ') || 'No training days scheduled'}</div></div>
+          <div><h2 id="plan-overview-title">Plan overview</h2><p className="muted">{sessions.map(day => DAYS[day.index]).join(' · ') || 'No training days scheduled'}</p></div>
           <span className="badge amber">{p?.experience === 'over_6mo' ? 'Intermediate' : 'Beginner'}</span>
         </div>
         <div className="hairline-grid three">
@@ -80,36 +79,40 @@ export default function Plan() {
             <div key={l}><div className="cell-num">{v}</div><div className="cell-label">{l}</div></div>
           ))}
         </div>
-      </div>
+        {plan.reasons.length > 0 && <details className="plan-reasons">
+          <summary>Why this plan?</summary>
+          {plan.reasons.map(reason => <p className="muted" key={reason}>{reason}</p>)}
+        </details>}
+      </section>
 
-      <div className="card">
-        <div className="mono-label">Why this plan</div>
-        {plan.reasons.map(t => <p className="muted para" key={t}>{t}</p>)}
-      </div>
-
-      </div>
-      <h3 className="section-heading">Your week</h3>
-      <div className="week-grid">
-        {displayedDays.map(({ index, name, exercises,change }) => {
-          const rest = !exercises.length
-          return <div key={index} aria-current={index === todayIdx ? 'date' : undefined} className={'day-cell' + (rest ? ' rest' : ' active') + (index === todayIdx ? ' today' : '')}><div className="day-name">{DAYS[index]}</div><div className="day-type">{change || (rest ? 'Rest' : name.split(' ')[0])}</div></div>
-        })}
-      </div>
+      <section className="plan-schedule" aria-labelledby="plan-schedule-title">
+        <h2 className="section-heading" id="plan-schedule-title">Weekly schedule</h2>
+        <ol className="week-grid">
+          {displayedDays.map(({ index, name, exercises, change }) => {
+            const rest = !exercises.length
+            return <li key={index} aria-current={index === todayIdx ? 'date' : undefined}
+              className={'day-cell' + (rest ? ' rest' : ' active') + (index === todayIdx ? ' today' : '')}>
+              <span className="day-name">{DAYS[index]}</span><span className="day-type">{change || (rest ? 'Rest' : name)}</span>
+            </li>
+          })}
+        </ol>
+        {sessions.length > 0 && <details className="plan-session-list">
+          <summary>View session exercises</summary>
+          <div className="plan-session-grid">
+            {sessions.map(({ index, name, exercises }) => (
+              <Link to={index === todayIdx ? '/workout' : '/workout?day=' + index} key={index} className={'card row-link' + (index === todayIdx ? ' hot' : '')}>
+                <div className="grow"><div className="mono-label tight">{DAYS[index]}</div><div className="row-name">{name}</div><div className="muted small">{exercises.map(ex => ex.name).join(' · ')}</div></div>
+                {index === todayIdx && <span className="badge amber">Today</span>}<span className="muted" aria-hidden="true">→</span>
+              </Link>
+            ))}
+          </div>
+        </details>}
+      </section>
 
       <TrainingReview key={today} today={today} plan={plan} onPlanChange={()=>setRetry(n=>n+1)} />
 
-      {sessions.length > 0 && <><h3 className="section-heading">Sessions</h3>
-      <div className="plan-session-grid">
-        {sessions.map(({ index, name, exercises }) => (
-          <Link to={index === todayIdx ? '/workout' : '/workout?day=' + index} key={index} className={'card row-link' + (index === todayIdx ? ' hot' : '')}>
-            <div className="grow"><div className="mono-label tight">{DAYS[index]}</div><div className="row-name">{name}</div><div className="muted small">{exercises.map(ex => ex.name).join(' · ')}</div></div>
-            {index === todayIdx && <span className="badge amber">Today</span>}<span className="muted">→</span>
-          </Link>
-        ))}
-      </div></>}
-
       <div className="card spaced">
-        <div className="between"><h3 className="lg">Nutrition targets</h3><Link to="/nutrition" className="amber-link">Full breakdown →</Link></div>
+        <div className="between"><h2>Nutrition targets</h2><Link to="/nutrition" className="amber-link">Full breakdown →</Link></div>
         {n ? <div className="macro-row">
           {[['calories', n.calories.toLocaleString(), 'Calories', 'kcal / day'], ['protein', n.protein, 'Protein', 'g / day'], ['carbs', n.carbs, 'Carbs', 'g / day'], ['fat', n.fat, 'Fat', 'g / day']].map(([c, v, l, u]) => (
             <div className="macro-cell" key={l}><div className={'macro-num ' + c}>{v}</div><div className="cell-label">{l}</div><div className="muted small">{u}</div></div>

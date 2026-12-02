@@ -1,18 +1,23 @@
 import { useEffect,useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '../lib/AuthProvider.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
+import { displayDate } from '../lib/displayDate.js'
 import { dateKey } from '../lib/storage.js'
 import { reminderClock, reminderDue } from '../lib/trainingCheckin.js'
 import { hasTrainingProfile, scheduledWorkout } from '../lib/workoutPlan.js'
 import { useBrowserReminders } from '../lib/useBrowserReminders.js'
 
 export default function TrainingNotice(){
+  const { pathname } = useLocation()
+  const { user } = useAuth()
   const {data,profile,ready,favourites}=useAccountData()
   const [review,setReview]=useState(null)
   const [plan, setPlan] = useState(null)
   const [now,setNow]=useState(()=>new Date())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [dismissed, setDismissed] = useState('')
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const due = reminderDue(review, now)
   const path = scheduledWorkout(plan, dateKey(now)) ? '/workout' : '/workout?mode=custom'
@@ -41,8 +46,12 @@ export default function TrainingNotice(){
     window.addEventListener('focus',refresh)
     return ()=>{active=false;clearInterval(interval);window.removeEventListener('focus',refresh)}
   },[data,profile,ready,favourites,zone])
-  if(!review)return null
-  if(!review.offer && !due)return null
+  const offer = review?.offer
+  const offerKey = offer ? 'gf-dismissed-missed-' + (user?.id ?? 'guest') + '-' + offer.source : ''
+  let alreadyDismissed = dismissed === offerKey
+  try { alreadyDismissed ||= Boolean(offerKey && sessionStorage.getItem(offerKey)) } catch {}
+  const showOffer = pathname === '/' && Boolean(offer) && !alreadyDismissed
+  if (!due && !showOffer) return null
   async function snooze() {
     setBusy(true)
     setError('')
@@ -50,11 +59,19 @@ export default function TrainingNotice(){
     catch (err) { setError(err.message) }
     finally { setBusy(false) }
   }
-  return <aside className="training-notice">
-    <Link to={due ? path : '/plan'}>
-      {due ? 'Training reminder · Open workout' : 'Missed a workout? Review this week’s options'}
-    </Link>
-    {due && <button type="button" className="btn-ghost sm" disabled={busy} onClick={snooze}>Snooze 30 min</button>}
-    {error && <span role="alert">{error}</span>}
-  </aside>
+  return <>
+    {due && <aside className="training-notice" aria-label="Scheduled reminder">
+      <Link to={path}>Training reminder · Open workout</Link>
+      <button type="button" className="btn-ghost sm" disabled={busy} onClick={snooze}>Snooze 30 min</button>
+      {error && <span role="alert">{error}</span>}
+    </aside>}
+    {showOffer && <aside className="home-missed-notice" aria-label="Missed workout">
+      <p><strong>Missed {offer.name} on {displayDate(offer.source, 'short')}?</strong> Review the options for this week.</p>
+      <Link to="/plan?review=missed" className="btn-ghost sm">Review workout</Link>
+      <button type="button" className="amber-link small" onClick={() => {
+        setDismissed(offerKey)
+        try { sessionStorage.setItem(offerKey, '1') } catch {}
+      }}>Dismiss</button>
+    </aside>}
+  </>
 }

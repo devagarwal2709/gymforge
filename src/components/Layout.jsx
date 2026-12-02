@@ -42,7 +42,7 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
         </div>
         <div className="reading-progress" aria-hidden="true" />
       </nav>
-      {!['/plan','/privacy','/login','/register','/forgot-password','/reset-password','/onboarding'].includes(pathname) && <TrainingNotice/>}
+      {!['/','/plan','/privacy','/login','/register','/forgot-password','/reset-password','/onboarding'].includes(pathname) && <TrainingNotice/>}
       <main id="main-content" tabIndex={-1} className={`page ${pageClass}`}>
         {(back || right) && <div className="page-tools">
           {back && <Link to={back} className="nav-back">← {backLabel}</Link>}
@@ -57,6 +57,7 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
           }
         }}>Discard unsynced sets</button>}
         {children}
+        {pathname === '/' && <TrainingNotice/>}
       </main>
       <footer className="site-footer">
         <div className="site-bar">
@@ -79,12 +80,13 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
       </Modal>
 
       <Modal open={pendingImport} titleId="local-import-title">
-        <h3 className="lg" id="local-import-title">Bring your saved data into this account?</h3>
-        <p className="muted small">Copy your profile, workouts, meals, body measurements and favourites from this browser. Your browser copy stays here.</p>
+        <h3 className="lg" id="local-import-title">Copy your browser data to this account?</h3>
+        <p className="muted small">Bring your saved profile, workouts, meals, measurements, favourites and training preferences into this empty account. You can then access them on other devices.</p>
+        <p className="muted small">Your browser copy stays here either way. If you skip, LiftStreak remembers your choice for this account.</p>
         {importError && <p className="error" role="alert">{importError}</p>}
         <div className="btn-row">
           <button className="btn-primary grow" disabled={importBusy} onClick={() => decideImport('import')}>Import my data</button>
-          <button className="btn-ghost" disabled={importBusy} onClick={() => decideImport('skip')}>Skip</button>
+          <button className="btn-ghost" disabled={importBusy} onClick={() => decideImport('skip')}>Skip import</button>
         </div>
       </Modal>
     </>

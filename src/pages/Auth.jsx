@@ -49,10 +49,10 @@ export default function Auth({ mode }) {
         const coachSearch = location.state?.coachSearch
         navigate(location.state?.next === '/coach' ? {
           pathname: '/coach', search: typeof coachSearch === 'string' && coachSearch.startsWith('?') ? coachSearch : '',
-        } : '/plan')
+        } : '/')
       } else if (mode === 'register') {
         await register(email, password, consent)
-        navigate('/onboarding')
+        navigate('/')
       } else if (mode === 'forgot') {
         await api('POST', '/auth/forgot', { email })
         setNotice('If that email has an account, check your inbox for a reset link.')
@@ -77,7 +77,7 @@ export default function Auth({ mode }) {
           <p className="muted">Signed in as <strong>{user.email}</strong>.</p>
         </div>
         <div className="btn-row">
-          <Link to="/plan" className="btn-primary">Go to my plan →</Link>
+          <Link to="/" className="btn-primary">Go to Today →</Link>
         </div>
       </Layout>
     )
