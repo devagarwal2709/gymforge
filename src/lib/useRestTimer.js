@@ -22,10 +22,10 @@ export function useRestTimer(key, enabled = true) {
     if (!enabled) return null
     try {
       const saved = JSON.parse(sessionStorage.getItem(storageKey))
-      return saved?.endsAt > Date.now() ? saved : null
+      return saved?.pausedSeconds > 0 || saved?.endsAt > Date.now() ? saved : null
     } catch { return null }
   })
-  const left = timer ? Math.max(0, Math.ceil((timer.endsAt - now) / 1000)) : 0
+  const left = timer?.pausedSeconds ?? (timer ? Math.max(0, Math.ceil((timer.endsAt - now) / 1000)) : 0)
   const stop = useCallback(() => {
     setTimer(null)
     if (enabled) {
@@ -42,7 +42,7 @@ export function useRestTimer(key, enabled = true) {
   }, [enabled, storageKey, timer])
 
   useEffect(() => {
-    if (!timer) return
+    if (!timer || timer.pausedSeconds) return
     const refresh = () => setNow(Date.now())
     refresh()
     const tick = setInterval(refresh, 250)
@@ -69,13 +69,27 @@ export function useRestTimer(key, enabled = true) {
       setTimer({ endsAt: start + seconds * 1000, duration: seconds, next })
     },
     stop,
+    togglePause() {
+      const time = Date.now()
+      setNow(time)
+      setTimer(current => {
+        if (!current) return current
+        if (current.pausedSeconds) return { ...current, pausedSeconds: null, endsAt: time + current.pausedSeconds * 1000 }
+        const remaining = Math.ceil((current.endsAt - time) / 1000)
+        return remaining > 0 ? { ...current, pausedSeconds: remaining } : current
+      })
+    },
     extend(seconds) {
-      if (!left) return
-      setTimer(current => ({
-        ...current,
-        duration: Math.min(600, Math.max(5, current.duration + seconds)),
-        endsAt: Date.now() + Math.min(600, Math.max(5, left + seconds)) * 1000,
-      }))
+      const time = Date.now()
+      setNow(time)
+      setTimer(current => {
+        if (!current) return current
+        const remaining = current.pausedSeconds ?? Math.ceil((current.endsAt - time) / 1000)
+        if (remaining <= 0) return current
+        const updated = Math.max(1, Math.min(600, remaining + seconds))
+        return { ...current, duration: Math.max(current.duration, updated),
+          ...(current.pausedSeconds ? { pausedSeconds: updated } : { endsAt: time + updated * 1000 }) }
+      })
     },
   }
 }

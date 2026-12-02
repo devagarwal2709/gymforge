@@ -2,6 +2,14 @@
 
 Update this file at the end of every checkpoint. Last updated December 2, 2026.
 
+## UI audit Batch I · Workout logging, rest timer and routines
+
+- Scheduled workouts show the inline set logger at phone and desktop widths. Each exercise shows its target and last result, and extra guidance sits under Exercise details. Unsubmitted set fields stay in the current tab through navigation or reload. Saved sets retain detailed effort, editing and undo.
+- The rest timer can pause, resume, add 15 or 30 seconds, subtract 15 seconds or skip. A paused timer survives reload in the same tab. Assistive updates announce rest states without reading every tick.
+- Recaps show logged sets, completed exercises, recorded elapsed time and weighted volume when the source data supports those metrics. Early finishes retain the logged sets and offer Resume. Existing notes can be displayed.
+- Custom workouts protect pending input, allow editing and confirmed removal of logged sets, and preview templates and saved routines. Preview time ranges assume 4–7 minutes per exercise including rest. The app distinguishes routine deletion from resetting a dated workout.
+- Production build, size budget, syntax checks and all 141 tests passed. Chrome verified guest and controlled account flows, 320–1920 px reflow, 16 automated accessibility checks, and offline recovery with one server write per queued set. Physical devices, screen readers and live Vercel remain open. No dependencies, database schema or deployment configuration changed.
+
 ## UI audit Batch H · Navigation, Today and training setup
 
 - Main navigation has an explicit Today link and highlights the active section during setup. Signed-in users can find Settings, privacy and logout under Account. Guests can build a plan, log a workout and explore exercises or nutrition from the public homepage.

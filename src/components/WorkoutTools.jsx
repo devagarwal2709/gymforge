@@ -49,23 +49,38 @@ export function RestBar({ rest }) {
       </div>
       <div className="timer-next muted small">Up next<strong>{timer.next}</strong></div>
       <div className="rest-actions">
-        <button className="btn-ghost sm" type="button" aria-label="Remove 15 seconds" disabled={!left} onClick={() => rest.extend(-15)}>−15s</button>
-        <button className="btn-ghost sm" type="button" aria-label="Add 15 seconds" disabled={!left} onClick={() => rest.extend(15)}>+15s</button>
-        <button className="btn-ghost sm" type="button" onClick={rest.stop}>Skip rest</button>
+        <button className="btn-ghost sm" type="button" disabled={!left} onClick={rest.togglePause}>{timer.pausedSeconds ? 'Resume' : 'Pause'}</button>
+        <button className="btn-ghost sm" type="button" aria-label="−15s (remove 15 seconds)" disabled={left <= 15} onClick={() => rest.extend(-15)}>−15s</button>
+        <button className="btn-ghost sm" type="button" aria-label="+15s (add 15 seconds)" disabled={!left} onClick={() => rest.extend(15)}>+15s</button>
+        <button className="btn-ghost sm" type="button" aria-label="+30s (add 30 seconds)" disabled={!left} onClick={() => rest.extend(30)}>+30s</button>
+        <button className="btn-ghost sm" type="button" onClick={rest.stop}>{left ? 'Skip rest' : 'Dismiss'}</button>
       </div>
+      <p role="status" className="count-accessible">{!left ? 'Rest complete' : timer.pausedSeconds ? 'Rest timer paused' : 'Rest timer running'}</p>
     </div>
   </section>
 }
 
-export function WorkoutRecap({ id, name, completed, total, exercises, partial, records = [], next, standalone = false, children }) {
+const formatNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
+
+export function workoutVolume(sets) {
+  return sets.reduce((sum, { reps, weightKg }) => reps > 0 && weightKg > 0 ? sum + reps * weightKg : sum, 0)
+}
+
+export function WorkoutRecap({ id, name, completed, total, exercises, partial, records = [], next, duration, volume, notes, standalone = false, children }) {
   const Heading = standalone ? 'h1' : 'h2'
   return <section id={id} tabIndex={id ? -1 : undefined} className="card workout-recap" aria-label="Workout recap">
     <p className="eyebrow">Workout recap</p>
     <Heading>{name}</Heading>
-    <p><strong>{completed}{total != null && ' / ' + total}</strong> working {completed === 1 && total == null ? 'set' : 'sets'} logged · {exercises} {exercises === 1 ? 'exercise' : 'exercises'}</p>
+    <dl className="recap-metrics">
+      <div><dt>Sets logged</dt><dd>{completed}{total != null && ' / ' + total}</dd></div>
+      <div><dt>Exercises</dt><dd>{exercises}</dd></div>
+      {duration > 0 && <div><dt>Elapsed time</dt><dd>{duration < 60 ? '<1' : Math.floor(duration / 60)} min</dd></div>}
+      {volume > 0 && <div><dt>Logged volume</dt><dd>{formatNumber.format(volume)} kg</dd></div>}
+    </dl>
     {partial && <p className="muted">Finished early. Your logged sets are saved.</p>}
     {!!records.length && <p><strong>Personal best:</strong> {records[0]}{records.length > 1 && ' and ' + (records.length - 1) + ' more'}</p>}
     {next && <p className="muted"><strong>Next session:</strong> {next}</p>}
+    {notes && <p className="muted"><strong>Notes:</strong> {notes}</p>}
     {children}
     {completed > 0 && <ShareRecap name={name} completed={completed} exercises={exercises} records={records} />}
   </section>

@@ -1146,16 +1146,8 @@ label.meal-check { display:flex; align-items:center; gap:10px; padding-block:6px
 .session-options[open] { padding-bottom:12px; }
 .session-options .workout-actions { margin-block:4px 0; }
 .session-options button { min-height:44px; }
-.quick-set { display:none; }
 .set-effort { margin-bottom:12px; }
 #current-workout-recap { scroll-margin-top:90px; }
-@media (min-width:1024px) {
-  .quick-set { display:grid; gap:8px; padding:12px; margin-top:12px; border-radius:var(--radius); border:1px solid var(--field-border); background:var(--field-bg); }
-  .quick-set-fields { display:grid; grid-template-columns:minmax(4.5rem,1fr) minmax(8.5rem,1.6fr) auto; align-items:end; gap:8px; }
-  .quick-set-fields label { font-size:.85rem; }
-  .quick-set-fields .btn-primary { padding:10px 16px; min-height:44px; }
-  .quick-set > button { justify-self:start; min-height:32px; white-space:normal; text-align:left; }
-}
 .saved-routines { border-color:var(--field-border); }
 .routine-templates { background:var(--field-bg); }
 .custom-timed-lift { border-inline-start:3px solid var(--blue); }
@@ -1329,3 +1321,65 @@ label.meal-check { display:flex; align-items:center; gap:10px; padding-block:6px
 .makeup-option > p { margin:0; }
 .makeup-change h4 { font-size:.9rem; }
 .makeup-change li { border-inline-start:2px solid var(--control-border); padding-inline-start:var(--space-2); }
+
+/* Batch I: active logging, rest and workout recap */
+.session-index { background:var(--surface); }
+.session-log .exercise-card.active { border-color:var(--amber); }
+.session-log .exercise-top .badge { align-self:start; }
+.session-log .form-cue summary { padding-block:var(--space-2); color:var(--text-2); }
+.quick-set {
+  display:grid; gap:var(--space-2); padding:var(--space-3); margin-top:var(--space-3);
+  border:1px solid var(--control-border); border-radius:var(--radius); background:var(--field-bg);
+}
+.quick-set-fields {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);
+  gap:var(--space-2); align-items:end;
+}
+.quick-set-fields label { display:grid; gap:var(--space-1); font-size:.85rem; }
+.quick-set-fields .btn-primary { grid-column:1 / -1; padding-inline:var(--space-4); }
+.quick-set > button { justify-self:start; min-height:var(--control-height); white-space:normal; text-align:start; }
+@media (min-width:1024px) {
+  .quick-set-fields { grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) auto; }
+  .quick-set-fields .btn-primary { grid-column:auto; }
+}
+html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
+.timer-bar .nav-inner { max-width:1040px; }
+.rest-actions { display:grid; grid-template-columns:repeat(5,minmax(0,auto)); }
+.rest-actions .btn-ghost { padding-inline:var(--space-2); white-space:normal; }
+.timer-next strong { overflow-wrap:anywhere; }
+@media (max-width:760px) {
+  .timer-bar .nav-inner { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--space-2); }
+  .rest-actions { grid-column:1 / -1; grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .rest-actions .btn-ghost { padding:var(--space-1); font-size:.75rem; }
+}
+.workout-recap { gap:var(--space-3); }
+.recap-metrics {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));
+  width:100%; gap:var(--space-2);
+}
+.recap-metrics div { padding:var(--space-3); background:var(--field-bg); border:1px solid var(--border); border-radius:var(--field-radius); }
+.recap-metrics dt { color:var(--text-2); font-size:.8rem; }
+.recap-metrics dd { margin:0; font-family:var(--font-label); font-size:clamp(1rem,3vw,1.35rem); color:var(--amber); }
+.custom-workout-page { max-width:var(--measure-settings); }
+.custom-workout-page .page-header { padding-block:var(--space-6); margin-bottom:var(--space-6); }
+.custom-workout-page .page-header h1 { font-size:var(--size-title); }
+.custom-session-heading { margin-bottom:var(--space-3); }
+.custom-exercise-list { display:grid; gap:var(--space-3); }
+.custom-exercise-list .custom-gym-lift { margin-block:0; }
+.custom-set-form {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:end; gap:var(--space-3);
+}
+.custom-set-form .btn-primary { grid-column:1 / -1; }
+.custom-set-form label, .custom-gym-lift dialog label { display:grid; gap:var(--space-1); }
+.custom-set-form label:only-of-type { grid-column:1 / -1; }
+.custom-set-form .btn-ghost { grid-column:1 / -1; justify-self:start; }
+.custom-set-records li { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); border-top:1px solid var(--border); }
+.custom-set-records li button { min-width:44px; }
+.routine-preview details { margin-top:var(--space-1); }
+.routine-preview ol { padding-inline-start:var(--space-6); margin-bottom:var(--space-2); }
+.custom-workout-page .routine-choice .btn-row { align-self:start; }
+@media (max-width:500px) {
+  .custom-workout-page .routine-choice { grid-template-columns:minmax(0,1fr); }
+  .custom-workout-page .routine-choice .btn-row { justify-content:start; }
+}

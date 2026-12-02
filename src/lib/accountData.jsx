@@ -12,7 +12,7 @@ import { guestMeals, accountMeals } from './mealData.js'
 import { api } from './api.js'
 import { keepAdaptiveMaintenance, NUTRITION_FIELDS, nutritionTargets } from './nutrition.js'
 import { fetchExercises } from './library.js'
-import { generatePlan, hasTrainingProfile, legacyWorkout, planInputs, scheduledWorkout } from './workoutPlan.js'
+import { generatePlan, hasTrainingProfile, legacyWorkout, planInputs, scheduledWorkout, workoutComplete } from './workoutPlan.js'
 import { adjustWorkout } from './workoutAdjustments.js'
 import { progressWindow, workoutProgress } from './workoutProgress.js'
 import {
@@ -40,6 +40,9 @@ function serverWorkout(session, prescription, plan) {
     prescription, plan,
     skipped: Boolean(session?.skippedAt),
     endedEarly: Boolean(session?.endedEarlyAt),
+    startedAt: session?.startedAt,
+    finishedAt: session?.endedEarlyAt ?? session?.finishedAt,
+    notes: session?.notes,
     adjustmentVersion: session?.adjustmentVersion ?? 0,
     entries: workoutEntries(prescription, (id, i) => {
       const set = stored.get(`${id}:${i + 1}`)
@@ -53,6 +56,7 @@ function serverWorkout(session, prescription, plan) {
 function guestWorkout(saved, fallback, plan) {
   const prescription = saved ? saved.prescription ?? legacyWorkout : fallback
   return { prescription, plan, saved: Boolean(saved), skipped: saved?.skipped ?? false, endedEarly: saved?.endedEarly ?? false, adjustmentVersion: saved?.adjustmentVersion ?? 0,
+    startedAt: saved?.startedAt, finishedAt: saved?.finishedAt, notes: saved?.notes,
     entries: workoutEntries(prescription, (id, i) => ({ ...emptySet(), ...browserEntry(saved, id)?.sets?.[i] })),
   }
 }
@@ -68,11 +72,14 @@ function currentGuestWorkout(date, session) {
 
 function saveGuestWorkout(date, session) {
   const { prescription, entries, skipped, endedEarly, adjustmentVersion } = session
+  const now = new Date().toISOString()
+  const startedAt = session.startedAt ?? now
+  const complete = !skipped && (endedEarly || workoutComplete(prescription, (id, set) => entries[id]?.sets[set - 1]?.done))
+  const finishedAt = complete ? session.finishedAt ?? now : null
   localStorage.setItem(sessionKey(date), JSON.stringify({
-    prescription, entries, skipped, endedEarly, adjustmentVersion,
-    startedAt: read(sessionKey(date))?.startedAt ?? new Date().toISOString(),
+    prescription, entries, skipped, endedEarly, adjustmentVersion, startedAt, finishedAt, notes: session.notes,
   }))
-  return session
+  return { ...session, startedAt, finishedAt }
 }
 
 async function ensureAccountWorkout(date, session, owner) {
