@@ -2,6 +2,13 @@
 
 Update this file at the end of every checkpoint. Last updated December 2, 2026.
 
+## UI audit Batch G · Shared design system
+
+- Shared CSS variables define typography, spacing, control sizes, page and dialog widths, focus, surfaces and action colors. Buttons, fields, cards, dialogs and feedback use these values. Existing component classes still work across the app.
+- Login, registration and password recovery use a compact account panel and one shared field label pattern. Password visibility, autocomplete, validation and account routing still work. Pending actions name what is happening, and repeated submissions use one request.
+- Settings uses the shared heading and field styles and distinguishes reset actions visually. The reset dialog announces what will be cleared, focuses Cancel first, and restores focus to the opener when dismissed.
+- The production build, size budget, syntax checks and all 141 tests passed. Chrome exercised account and Settings controls at widths from 320 to 1440 px using demo API data. The same desktop views were captured before and after Batch G. Manual screen-reader, physical-device and production checks remain open. No package or schema changes.
+
 ## UI audit Batches E and F · Library, progress, Coach, settings and QA
 
 - The exercise library uses a responsive grid with real-slug favourite buttons, removable filter chips, and a clear-all action. Search and filters are part of the URL and follow you back from exercise guides. A failed load can be retried, and a failed next page leaves the existing results visible.

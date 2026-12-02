@@ -9,6 +9,7 @@ import { useLocalDate } from '../lib/useLocalDate.js'
 import Modal from '../components/Modal.jsx'
 import ReminderEditor from '../components/ReminderEditor.jsx'
 import ViewStatus from '../components/ViewStatus.jsx'
+import FormField from '../components/FormField.jsx'
 
 function ReminderPreferences({ today }) {
   const { ready, profile, favourites, data } = useAccountData()
@@ -94,9 +95,9 @@ export default function Settings() {
     <div className="settings-grid">
     <section className="card"><h2>Training and units</h2>
       <Link className="btn-ghost" to="/onboarding">Training preferences</Link>
-      {profile && <label>Bodyweight unit<select value={profile.unit} disabled={busy} onChange={event => changeUnits(event.target.value)}>
+      {profile && <FormField id="settings-unit" label="Bodyweight unit"><select id="settings-unit" className="field-control" value={profile.unit} disabled={busy} onChange={event => changeUnits(event.target.value)}>
         <option value="kg">Kilograms (kg)</option><option value="lbs">Pounds (lb)</option>
-      </select></label>}
+      </select></FormField>}
       {hasTrainingProfile(profile) && <button className="btn-ghost" onClick={() => setConfirm({
         title: 'Redo training answers?',
         text: 'You’ll open a fresh training form. Your existing plan stays active until you save the new answers.',
@@ -104,12 +105,12 @@ export default function Settings() {
       })}>Redo training answers</button>}</section>
     <section className="card stack"><h2>Nutrition</h2>
       <Link className="btn-ghost" to="/onboarding?setup=nutrition">Nutrition preferences</Link>
-      <button className="btn-ghost" disabled={!ready || busy} onClick={() => setConfirm({
+      <button className="btn-ghost is-destructive" disabled={!ready || busy} onClick={() => setConfirm({
         title: 'Reset this week’s meal plan?',
         text: 'Clear meal suggestions and swaps for the week of ' + displayDate(weekStart(today)) + '. Your food diary entries stay saved.',
         label: 'Clear weekly meal plan', action: () => data.resetMealPlan(today), success: 'This week’s meal plan was cleared.',
       })}>Reset this week’s meal plan</button>
-      <button className="btn-ghost" disabled={!profile || busy} onClick={() => setConfirm({
+      <button className="btn-ghost is-destructive" disabled={!profile || busy} onClick={() => setConfirm({
         title: 'Reset nutrition setup?',
         text: 'Clear nutrition targets, meal preferences and activity answers. Your food diary, measurements, allergies and health restrictions stay saved.',
         label: 'Clear nutrition setup', action: resetNutrition, success: 'Nutrition setup reset. Choose Nutrition preferences to start again.',
@@ -122,14 +123,14 @@ export default function Settings() {
       <p>Review how LiftStreak stores your data and manage your account records.</p>
       <Link className="btn-ghost" to="/privacy">Open privacy and account</Link></section>
   </div>
-  <Modal open={Boolean(confirm)} titleId="settings-confirm-title" onClose={busy ? undefined : () => { setConfirm(null); setError('') }}>
+  <Modal open={Boolean(confirm)} titleId="settings-confirm-title" descriptionId="settings-confirm-copy" onClose={busy ? undefined : () => { setConfirm(null); setError('') }}>
     <h2 id="settings-confirm-title">{confirm?.title}</h2>
-    <p>{confirm?.text}</p>
+    <p id="settings-confirm-copy" className="modal-copy">{confirm?.text}</p>
     {error && <p className="error" role="alert">{error}</p>}
-    <div className="btn-row">
-      <button type="button" className={'btn-primary' + (confirm?.destructive === false ? '' : ' is-destructive')}
-        disabled={busy} onClick={reset}>{busy ? 'Saving…' : confirm?.label}</button>
+    <div className="btn-row modal-actions">
       <button type="button" className="btn-ghost" data-initial-focus disabled={busy} onClick={() => { setConfirm(null); setError('') }}>Cancel</button>
+      <button type="button" className={'btn-primary' + (confirm?.destructive === false ? '' : ' is-destructive')}
+        aria-busy={busy} disabled={busy} onClick={reset}>{busy ? 'Saving…' : confirm?.label}</button>
     </div>
   </Modal>
   </Layout>

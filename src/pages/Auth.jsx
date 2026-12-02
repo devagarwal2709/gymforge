@@ -1,14 +1,15 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
+import FormField from '../components/FormField.jsx'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { api } from '../lib/api.js'
 
 const MODES = {
-  login: { eyebrow: 'Your account', h1: ['Log in', 'and train.'], button: 'Log in', email: true, password: true },
-  register: { eyebrow: 'Your account', h1: ['Create your', 'account.'], button: 'Create account', email: true, password: true },
-  forgot: { eyebrow: 'Reset password', h1: ['Forgot', 'password?'], button: 'Send reset link', email: true, password: false },
-  reset: { eyebrow: 'Reset password', h1: ['Choose a', 'new password.'], button: 'Save password', email: false, password: true },
+  login: { title: 'Log in', detail: 'Access your saved workouts, plans, and progress.', button: 'Log in', pending: 'Logging in…', email: true, password: true },
+  register: { title: 'Create your account', detail: 'Save your LiftStreak records and access them on other devices.', button: 'Create account', pending: 'Creating account…', email: true, password: true },
+  forgot: { title: 'Forgot your password?', detail: 'Enter the email you use for LiftStreak to request a reset link.', button: 'Send reset link', pending: 'Sending link…', email: true, password: false },
+  reset: { title: 'Choose a new password', button: 'Save password', pending: 'Saving password…', email: false, password: true },
 }
 
 // Must match the rules in server/routes/auth.js (the server has the final say)
@@ -34,12 +35,15 @@ export default function Auth({ mode }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(location.state?.notice || '')
   const [busy, setBusy] = useState(false)
+  const submitting = useRef(false)
 
   const needsStrongPassword = m.password && mode !== 'login'
   const passwordOk = !needsStrongPassword || RULES.every(([, test]) => test(password))
 
   async function submit(e) {
     e.preventDefault()
+    if (submitting.current || !passwordOk || (mode === 'reset' && !token)) return
+    submitting.current = true
     setError('')
     setNotice('')
     setBusy(true)
@@ -63,6 +67,7 @@ export default function Auth({ mode }) {
     } catch (err) {
       setError(err.message)
     } finally {
+      submitting.current = false
       setBusy(false)
     }
   }
@@ -70,13 +75,10 @@ export default function Auth({ mode }) {
   // Already logged in? Don't show the login or register form again.
   if (user && (mode === 'login' || mode === 'register')) {
     return (
-      <Layout back="/" backLabel="Home">
-        <div className="page-header">
-          <div className="eyebrow">Your account</div>
-          <h1>You're<br /><em>logged in.</em></h1>
+      <Layout back="/" backLabel="Home" pageClass="auth-page">
+        <div className="card auth-panel">
+          <h1>You’re logged in</h1>
           <p className="muted">Signed in as <strong>{user.email}</strong>.</p>
-        </div>
-        <div className="btn-row">
           <Link to="/" className="btn-primary">Go to Today →</Link>
         </div>
       </Layout>
@@ -84,62 +86,61 @@ export default function Auth({ mode }) {
   }
 
   return (
-    <Layout back="/" backLabel="Home">
-      <div className="page-header">
-        <div className="eyebrow">{m.eyebrow}</div>
-        <h1>{m.h1[0]}<br /><em>{m.h1[1]}</em></h1>
-      </div>
+    <Layout back="/" backLabel="Home" pageClass="auth-page">
+      <section className="card auth-panel" aria-labelledby="account-title">
+        <header><h1 id="account-title">{m.title}</h1>{m.detail && <p className="muted">{m.detail}</p>}</header>
 
-      <form className="auth-form" onSubmit={submit}>
-        {notice && <div className="notice" role="status">{notice}</div>}
+        <form className="auth-form" onSubmit={submit}>
+          {notice && <div className="notice" role="status">{notice}</div>}
 
-        {m.email && (
-          <>
-            <label className="mono-label tight" htmlFor="account-email">Email</label>
-            <input id="account-email" className="search-input" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
-          </>
-        )}
-        {m.password && (
-          <>
-            <label htmlFor="account-password" className="mono-label tight">{mode === 'reset' ? 'New password' : 'Password'}</label>
-            <div className="password-field">
-              <input
-                id="account-password" className="search-input" type={visible ? 'text' : 'password'}
-                required value={password} onChange={e => setPassword(e.target.value)}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                aria-describedby={needsStrongPassword ? 'password-rules' : undefined}
-              />
-              <button type="button" className="password-toggle" onClick={() => setVisible(value => !value)}>
-                {visible ? 'Hide' : 'Show'}
-              </button>
-            </div>
-            {needsStrongPassword && (
-              <ul className="pw-rules" id="password-rules">
-                {RULES.map(([label, test]) => (
-                  <li key={label} className={test(password) ? 'ok' : ''}><span aria-hidden="true">{test(password) ? '✓' : '○'}</span> {label}</li>
-                ))}
-              </ul>
-            )}
-            {needsStrongPassword && <span role="status" className="count-accessible">
-              {password ? `${RULES.filter(([, test]) => test(password)).length} of ${RULES.length} password requirements met.` : ''}
-            </span>}
-          </>
-        )}
-        {mode === 'reset' && !token && <div className="error">This link is missing its token. Request a new one.</div>}
-        {error && <div className="error" role="alert">{error}</div>}
+          {m.email && (
+            <FormField id="account-email" label="Email">
+              <input id="account-email" className="field-control" name="email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
+            </FormField>
+          )}
+          {m.password && (
+            <>
+              <FormField id="account-password" label={mode === 'reset' ? 'New password' : 'Password'}>
+                <div className="password-field">
+                  <input
+                    id="account-password" className="field-control" name="password" type={visible ? 'text' : 'password'}
+                    required value={password} onChange={e => setPassword(e.target.value)}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    aria-describedby={needsStrongPassword ? 'password-rules' : undefined}
+                  />
+                  <button type="button" className="btn-ghost sm password-toggle" onClick={() => setVisible(value => !value)} aria-controls="account-password">
+                    {visible ? 'Hide' : 'Show'}<span className="count-accessible"> password</span>
+                  </button>
+                </div>
+              </FormField>
+              {needsStrongPassword && (
+                <ul className="pw-rules" id="password-rules">
+                  {RULES.map(([label, test]) => (
+                    <li key={label} className={test(password) ? 'ok' : ''}><span aria-hidden="true">{test(password) ? '✓' : '○'}</span> {label}</li>
+                  ))}
+                </ul>
+              )}
+              {needsStrongPassword && <span role="status" className="count-accessible">
+                {password ? `${RULES.filter(([, test]) => test(password)).length} of ${RULES.length} password requirements met.` : ''}
+              </span>}
+            </>
+          )}
+          {mode === 'reset' && !token && <div className="error">This link is missing its token. Request a new one.</div>}
+          {error && <div className="error" role="alert">{error}</div>}
 
-        {mode === 'register' && <label className="privacy-consent"><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} /> I agree to LiftStreak processing my workout and nutrition data as described in the <Link to="/privacy">privacy notice</Link>.</label>}
-        <button className="btn-primary" disabled={busy || !passwordOk || (mode === 'reset' && !token)}>
-          {busy ? 'One moment…' : m.button}
-        </button>
+          {mode === 'register' && <label className="privacy-consent"><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} /> I agree to LiftStreak processing my workout and nutrition data as described in the <Link to="/privacy">privacy notice</Link>.</label>}
+          <button className="btn-primary" aria-busy={busy} disabled={busy || !passwordOk || (mode === 'reset' && !token)}>
+            {busy ? m.pending : m.button}
+          </button>
 
-        <div className="auth-links">
-          {mode === 'login' && <><Link to="/register" className="amber-link">Create an account</Link><Link to="/forgot-password" className="amber-link">Forgot password?</Link></>}
-          {mode === 'register' && <Link to="/login" className="amber-link">I already have an account</Link>}
-          {mode === 'forgot' && <Link to="/login" className="amber-link">Back to log in</Link>}
-          {mode === 'reset' && <Link to="/forgot-password" className="amber-link">Request a new link</Link>}
-        </div>
-      </form>
+          <div className="auth-links">
+            {mode === 'login' && <><Link to="/register" className="amber-link">Create an account</Link><Link to="/forgot-password" className="amber-link">Forgot password?</Link></>}
+            {mode === 'register' && <Link to="/login" className="amber-link">I already have an account</Link>}
+            {mode === 'forgot' && <Link to="/login" className="amber-link">Back to log in</Link>}
+            {mode === 'reset' && <Link to="/forgot-password" className="amber-link">Request a new link</Link>}
+          </div>
+        </form>
+      </section>
     </Layout>
   )
 }

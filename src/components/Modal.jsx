@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 // The browser handles focus trapping and returns focus to the opener on close.
-export default function Modal({ open, titleId, onClose, children }) {
+export default function Modal({ open, titleId, descriptionId, onClose, children }) {
   const modal = useRef(null)
 
   useEffect(() => {
@@ -27,6 +27,7 @@ export default function Modal({ open, titleId, onClose, children }) {
       ref={modal}
       className="modal"
       aria-labelledby={titleId}
+      aria-describedby={descriptionId}
       onCancel={event => { event.preventDefault(); onClose?.() }}
       onClick={event => {
         if (event.target !== event.currentTarget || !onClose) return
