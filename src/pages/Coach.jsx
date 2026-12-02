@@ -8,20 +8,35 @@ import { api, authenticatedFetch } from '../lib/api.js'
 
 import { useAccountData } from '../lib/accountData.jsx'
 const STARTERS = [
-  ['My training plan', 'Show my current workout plan.'],
-  ['Recent progress', 'Summarise my workout logs from the last two weeks.'],
-  ['Exercise library', 'Find squat exercises in the library.'],
-  ['Food diary', 'What meals did I log today?'],
-  ['Meal plan', 'Show my meal plan for today.'],
-  ['Food search', 'Find food rajma.'],
-  ['Workout length', 'Propose a shorter workout.'],
-  ['Nutrition targets', 'What are my saved calorie and macro targets?'],
+  ['Next workout', [['My training plan', 'Show my current workout plan.']]],
+  ['Exercise technique', [['Find squat exercises', 'Find squat exercises in the library.']]],
+  ['Plan changes', [['Shorter workout', 'Propose a shorter workout.']]],
+  ['Progress review', [['Recent workouts', 'Summarise my workout logs from the last two weeks.']]],
+  ['Nutrition', [['Food diary', 'What meals did I log today?'], ['Meal plan', 'Show my meal plan for today.'],
+    ['Food search', 'Find food rajma.'], ['Nutrition targets', 'What are my saved calorie and macro targets?']]],
 ]
 const LIMIT = 600
 const contextualQuestions = {
   why: 'Why is this exercise in my workout?',
   next: 'What should I lift next for this exercise?',
   change: 'Why did my plan change on this date?',
+}
+
+function CoachReply({ text }) {
+  const lines = text.split('\n')
+  const source = lines.find(line => /^Source: (?:your saved schedule change in History|saved workout for \d{4}-\d{2}-\d{2}|current schedule for \d{4}-\d{2}-\d{2}|\d{4}-\d{2}-\d{2} · set \d+)/.test(line))
+  if (!source) return <p>{text}</p>
+  const date = source.match(/\d{4}-\d{2}-\d{2}/)?.[0]
+  return <>
+    <p>{lines.filter(line => line !== source).join('\n')}</p>
+    <div className="coach-source">
+      <span className="muted small">Source in reply</span><p>{source.slice('Source: '.length)}</p>
+      <Link to={source.startsWith('Source: current schedule') ? '/plan'
+        : date ? '/history?date=' + date : '/history?view=calendar'} className="amber-link small">
+        {source.startsWith('Source: current schedule') ? 'Open plan' : date ? 'Open workout history for ' + displayDate(date) : 'Open training calendar'} →
+      </Link>
+    </div>
+  </>
 }
 
 async function readReply(body, receive) {
@@ -99,6 +114,7 @@ function CoachChat({ preset }) {
   const [context, setContext] = useState(preset)
   const [error, setError] = useState('')
   const [failedChat, setFailedChat] = useState(null)
+  const [retrySend, setRetrySend] = useState(null)
   const [busy, setBusy] = useState(false)
   const [loadingChat, setLoadingChat] = useState(false)
   const controller = useRef(null)
@@ -136,6 +152,7 @@ function CoachChat({ preset }) {
     setContext(null)
     setError('')
     setFailedChat(null)
+    setRetrySend(null)
     input.current?.focus()
   }
 
@@ -144,6 +161,7 @@ function CoachChat({ preset }) {
     setLoadingChat(true)
     setError('')
     setFailedChat(null)
+    setRetrySend(null)
     try {
       const chat = await api('GET', '/coach/conversations/' + encodeURIComponent(id))
       if (request !== opening.current) return
@@ -167,6 +185,8 @@ function CoachChat({ preset }) {
     setBusy(true)
     setError('')
     setFailedChat(null)
+    setRetrySend(null)
+    let startedChat = null
     let receivedReply = false
     try {
       const response = await authenticatedFetch('POST', '/coach/messages', {
@@ -176,6 +196,7 @@ function CoachChat({ preset }) {
       }, request.signal)
       await readReply(response.body, event => {
         if (event.type === 'started') {
+          startedChat = event.conversationId
           setDraft('')
           setContext(null)
           setMatches([])
@@ -196,7 +217,11 @@ function CoachChat({ preset }) {
       })
       if (!receivedReply) throw new Error('The reply was interrupted. Reopen the chat to check for a saved reply.')
     } catch (err) {
-      if (!request.signal.aborted) setError(err.message || 'Couldn’t send your question.')
+      if (!request.signal.aborted) {
+        setError(err.message || 'Couldn’t send your question.')
+        if (startedChat) setFailedChat(startedChat)
+        else setRetrySend({ question, context: selectedContext })
+      }
     } finally {
       controller.current = null
       if (!request.signal.aborted) setBusy(false)
@@ -206,13 +231,13 @@ function CoachChat({ preset }) {
   return (
     <div className="coach-grid">
       <aside className="coach-sidebar card" aria-label="Saved chats">
-        <button type="button" className="btn-primary" onClick={newChat} disabled={busy}><span aria-hidden="true">＋</span> New chat</button>
+        <button type="button" className="btn-primary" onClick={newChat} disabled={busy || deciding}><span aria-hidden="true">＋</span> New chat</button>
         <h2>Saved chats</h2>
         {chatList === 'loading' && <p role="status" className="muted small">Loading saved chats…</p>}
         {chatList === 'error' && <ViewStatus kind="error" title="Couldn’t load saved chats" retry={() => setRetryList(n => n + 1)} />}
         {chatList === 'ready' && !chats.length && <p className="muted small">Your chats will appear here.</p>}
         {chats.map(chat => (
-          <button key={chat.id} type="button" className="coach-history" disabled={busy}
+          <button key={chat.id} type="button" className="coach-history" disabled={busy || deciding}
             aria-current={chat.id === chatId ? 'true' : undefined} onClick={() => openChat(chat.id)}>
             {chat.title}
           </button>
@@ -225,16 +250,18 @@ function CoachChat({ preset }) {
             <div className="coach-starters">
               <h2>What would you like to check?</h2>
               <div className="coach-prompts">
-                {STARTERS.map(([label, question]) => (
-                  <button key={label} type="button" disabled={busy} onClick={() => send(question)}>
-                    <span>{label}</span><span aria-hidden="true">→</span>
-                  </button>
-                ))}
+                {STARTERS.map(([group, options]) => <section className="coach-prompt-group" key={group}>
+                  <h3>{group}</h3>
+                  {options.map(([label, question]) => <button key={label} type="button" disabled={busy} onClick={() => {
+                    setDraft(question); setRetrySend(null); input.current?.focus()
+                  }}><span>{label}</span><span aria-hidden="true">→</span></button>)}
+                </section>)}
               </div>
             </div>
           ) : messages.map(message => (
             <article className={'coach-message ' + (message.role === 'user' ? 'coach-user' : 'coach-answer')} key={message.id}>
-              <strong>{message.role === 'user' ? 'You' : 'Coach'}</strong><p>{message.text}</p>
+              <strong>{message.role === 'user' ? 'You' : 'Coach'}</strong>
+              {message.role === 'user' ? <p>{message.text}</p> : <CoachReply text={message.text} />}
               {message.proposal && (message.proposal.status === 'pending'
                 ? <div className="coach-proposal">
                     <h3>Proposed workout duration</h3>
@@ -242,7 +269,7 @@ function CoachChat({ preset }) {
                       <div><dt>Current plan</dt><dd>{message.proposal.from} min</dd></div>
                       <div><dt>Suggested plan</dt><dd>{message.proposal.to} min</dd></div>
                     </dl>
-                    <p className="small">Review the duration before applying it to your plan.</p>
+                    <p className="small">Apply this to change the time budget for future workouts.</p>
                     <div className="coach-actions">
                       <button className="btn-primary" disabled={deciding || busy} onClick={() => decide(message.id, true)}>Apply change</button>
                       <button className="btn-ghost" disabled={deciding || busy} onClick={() => decide(message.id, false)}>Keep current plan</button>
@@ -263,11 +290,12 @@ function CoachChat({ preset }) {
             <span>{context.kind === 'change' ? 'Schedule change' : context.slug.replaceAll('_', ' ')} · {displayDate(context.date)}</span>
             <button type="button" className="amber-link small" onClick={() => setContext(null)}>Clear context</button>
           </div>}
-          {failedChat && <ViewStatus kind="error" title="Couldn’t open that chat" retry={() => openChat(failedChat)} />}
-          {error && <p className="error" role="alert">{error}</p>}
+          {failedChat && <ViewStatus kind="error" title="Reload the saved chat" retry={() => openChat(failedChat)} />}
+          {error && <p className="error" role="alert">{error}{retrySend && <> <button type="button" className="amber-link"
+            onClick={() => send(retrySend.question, retrySend.context)}>Retry question</button></>}</p>}
           <label className="mono-label" htmlFor="coach-question">Your question</label>
           <textarea ref={input} id="coach-question" rows={2} maxLength={LIMIT} value={draft}
-            placeholder="Ask about your training…" onChange={event => setDraft(event.target.value)} />
+            placeholder="Ask about your training…" onChange={event => { setDraft(event.target.value); setRetrySend(null) }} />
           <div className="coach-actions">
             <span className="muted small">{draft.length}/{LIMIT}</span>
             <button className="btn-primary" disabled={busy || loadingChat || !draft.trim()}>Send <span aria-hidden="true">↑</span></button>

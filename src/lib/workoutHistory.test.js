@@ -1,11 +1,25 @@
 import { expect, it } from 'vitest'
-import { historyRange, summarizeHistory } from './workoutHistory.js'
+import { calendarStatus, historyRange, summarizeHistory } from './workoutHistory.js'
 import { progressCsv } from './progressCsv.js'
 import { aliasMatches } from './exerciseTracking.js'
 
 it('pages across a year boundary without overlap', () => {
   expect(historyRange('2026-01-01', 0)).toEqual({ from: '2025-12-08', to: '2026-01-01' })
   expect(historyRange('2026-01-01', 1).to).toBe('2025-12-07')
+})
+
+it('marks missed days only against the schedule in effect and respects saved changes', () => {
+  const date = '2026-11-30'
+  const schedule = { date, weekdays: [0, 2, 4] }
+  const baseline = { today: '2026-12-02', entries: [] }
+  expect(calendarStatus(date, baseline)).toBe('No record')
+  expect(calendarStatus(date, { ...baseline, schedule, start: baseline.today })).toBe('No record')
+  expect(calendarStatus(date, { ...baseline, schedule })).toBe('Missed')
+  expect(calendarStatus('2026-12-01', { ...baseline, schedule })).toBe('Rest')
+  expect(calendarStatus(date, { ...baseline, schedule, change: { kind: 'move' } })).toBe('Adjusted')
+  expect(calendarStatus(date, { ...baseline, schedule, change: { kind: 'skip' } })).toBe('Skipped')
+  expect(calendarStatus(date, { ...baseline, schedule, entries: [{ status: 'Counts toward schedule' }] })).toBe('Completed')
+  expect(calendarStatus(baseline.today, { ...baseline, planned: true })).toBe('Planned')
 })
 
 it('counts only logged working sets and preserves missing values on skipped legacy days', () => {

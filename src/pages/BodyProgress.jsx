@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Layout from '../components/Layout.jsx'
 import ViewStatus from '../components/ViewStatus.jsx'
+import Modal from '../components/Modal.jsx'
 import { displayDate } from '../lib/displayDate.js'
 import { useAccountData } from '../lib/accountData.jsx'
 import { useLocalDate } from '../lib/useLocalDate.js'
@@ -33,6 +34,7 @@ function Tracker({ today }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [retry, setRetry] = useState(0)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   useEffect(() => {
     let active = true
     data.progress(today).then(r => { if (active) setResult(r) }).catch(err => { if (active) setError(err.message) })
@@ -40,8 +42,8 @@ function Tracker({ today }) {
   }, [data, today, retry])
   async function update(fn, message) {
     setBusy(true); setError(''); setNotice('')
-    try { await fn(); setResult(await data.progress(today)); setNotice(message) }
-    catch (err) { setError(err.message) }
+    try { await fn(); setResult(await data.progress(today)); setNotice(message); return true }
+    catch (err) { setError(err.message); return false }
     finally { setBusy(false) }
   }
   const estimate = result?.estimate
@@ -51,18 +53,17 @@ function Tracker({ today }) {
     {error && <ViewStatus kind="error" title={result ? 'Couldn’t update progress' : 'Couldn’t load measurements'}
       retry={() => { setError(''); setRetry(n => n + 1) }}>{error}</ViewStatus>}
     {!result ? !error && <ViewStatus kind="loading" title="Loading measurements…" /> : <div className="body-progress-layout">
-      <MeasurementTrend pounds={profile?.unit==='lbs'} rows={result.rows} edit={selected=>{setDate(selected);document.getElementById('entry-date')?.focus()}} />
+      <MeasurementTrend today={today} pounds={profile?.unit==='lbs'} rows={result.rows} edit={selected=>{setDate(selected);setNotice('');document.getElementById('entry-date')?.focus()}} />
       <div className="body-progress-controls meal-diary">
       <section className="card meal-fields"><h2>{row?'Edit daily entry':'Daily entry'}</h2>
+        <p className="muted small">{date === today ? 'Today · ' : 'Past entry · '}{displayDate(date)}</p>
         <label>Date<input id="entry-date" type="date" max={today} disabled={busy} value={date} onChange={e => { if (e.target.value && e.target.value <= today) { setDate(e.target.value); setNotice('') } }} /></label>
         <Entry pounds={profile?.unit==='lbs'} key={JSON.stringify([date,row])} row={row} busy={busy} date={date} save={r => update(() => data.saveMetric(r), 'Entry saved.')} />
-        {row && <button className="btn-ghost is-destructive" disabled={busy} onClick={()=>{
-          if(window.confirm('Delete all measurements and the intake-complete mark for '+displayDate(date)+'?'))
-            update(()=>data.saveMetric({date,weightKg:null,bodyFatPct:null,waistCm:null,intakeComplete:false}),'Dated entry deleted.')
-        }}>Delete this entry</button>}
+        {row && <button className="btn-ghost is-destructive" disabled={busy} onClick={() => { setError(''); setConfirmDelete(true) }}>Delete this entry</button>}
       </section>
-      <section className="card meal-fields"><h2>Adaptive calorie target</h2>
+      <details className="card meal-fields adaptive-target"><summary>Adaptive calorie target</summary>
         {profile?.nutrition && <p>Current target · {profile.nutrition.calories} kcal/day</p>}
+        <p className="muted small">This is an optional estimate based on your logs.</p>
         <small>Review period · {displayDate(shiftDate(today, -21))} to {displayDate(shiftDate(today, -1))}</small>
         {estimate.reason ? <p>{estimate.reason}</p> : <>
           <p>Average logged intake was {estimate.intake} kcal/day across {estimate.days} complete food days. Your seven-day average weight changed by {estimate.change.toFixed(2)} kg over {estimate.span} days.</p>
@@ -70,8 +71,19 @@ function Tracker({ today }) {
           <button className="btn-primary" disabled={busy || profile?.adaptiveMaintenance === estimate.maintenance} onClick={() => update(() => changeTarget(today, false), 'Target updated.')}>Use {estimate.calories} kcal/day</button>
         </>}
         {profile?.adaptiveMaintenance != null && <button className="btn-ghost" disabled={busy} onClick={() => update(() => changeTarget(today, true), 'Profile target restored.')}>Restore profile target</button>}
-      </section>
+      </details>
       <p role="status">{notice}</p>
+      <Modal open={confirmDelete} titleId="body-delete-title" descriptionId="body-delete-copy" onClose={busy ? undefined : () => setConfirmDelete(false)}>
+        <h2 id="body-delete-title">Delete this entry?</h2>
+        <p id="body-delete-copy">Clear measurements and the intake-complete mark for {displayDate(date)}.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="btn-row"><button className="btn-primary is-destructive" disabled={busy} onClick={async () => {
+          if (await update(() => data.saveMetric({date,weightKg:null,bodyFatPct:null,waistCm:null,intakeComplete:false}), 'Dated entry deleted.')) {
+            setConfirmDelete(false)
+            requestAnimationFrame(() => document.getElementById('entry-date')?.focus())
+          }
+        }}>Delete entry</button><button className="btn-ghost" disabled={busy} data-initial-focus onClick={() => setConfirmDelete(false)}>Cancel</button></div>
+      </Modal>
       </div>
     </div>}
   </>
@@ -80,6 +92,6 @@ function Tracker({ today }) {
 export default function BodyProgress() {
   const { ready } = useAccountData()
   const [today] = useLocalDate()
-  return <Layout back="/nutrition" backLabel="Nutrition" pageClass="body-progress-page">{ready ? <Tracker key={today} today={today} /> :
+  return <Layout back="/history?view=body" backLabel="Body measurements" pageClass="body-progress-page">{ready ? <Tracker key={today} today={today} /> :
     <><h1>Body progress</h1><ViewStatus kind="loading" title="Loading profile…" /></>}</Layout>
 }

@@ -1,4 +1,4 @@
-import { legacyWorkout, plannedExercises, workoutComplete } from './workoutPlan.js'
+import { dayIndex, legacyWorkout, plannedExercises, workoutComplete } from './workoutPlan.js'
 import { dateKey } from './storage.js'
 
 function shiftDay(key, days) {
@@ -14,6 +14,23 @@ export function monday(date) {
 export function historyRange(today, page) {
   const from = shiftDay(monday(today), -21 - page * 28)
   return { from, to: page ? shiftDay(from, 27) : today }
+}
+
+export function calendarStatus(date, { today, start, schedule, change, planned, currentPlan, entries }) {
+  if (entries.some(entry => ['Complete', 'Counts toward schedule'].includes(entry.status))) return 'Completed'
+  if (entries.some(entry => entry.status === 'Skipped') || change?.kind === 'skip') return 'Skipped'
+  if (change) return 'Adjusted'
+  if (entries.some(entry => !entry.custom && entry.lifts.length > 0)) return 'Logged'
+  if (date >= today) {
+    if (planned) return 'Planned'
+    if (entries.some(entry => entry.lifts.length)) return 'Logged'
+    return currentPlan ? 'Rest' : 'No record'
+  }
+  if (schedule && (!start || date >= start)) {
+    if (planned || schedule.weekdays.includes(dayIndex(date))) return 'Missed'
+    if (!entries.some(entry => entry.lifts.length)) return 'Rest'
+  }
+  return entries.some(entry => entry.lifts.length) ? 'Logged' : 'No record'
 }
 
 export function summarizeHistory(sessions) {

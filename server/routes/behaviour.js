@@ -67,9 +67,16 @@ router.put('/weekly-goal', wrap(async (req, res) => {
 }))
 
 router.get('/changes',wrap(async(req,res)=>{
-  const {from,to}=z.object({from:localDate,to:localDate}).parse(req.query)
+  const {from,to,includeSchedule}=z.object({from:localDate,to:localDate,includeSchedule:z.literal('1').optional()}).parse(req.query)
   const rows=await prisma.behaviourEvent.findMany({where:{userId:req.userId,type:{in:['makeup','makeup.archive']},key:{gte:from,lte:to}},orderBy:{key:'desc'},select:{payload:true}})
-  res.json({changes:rows.map(row=>row.payload)})
+  const changes=rows.map(row=>row.payload)
+  if (!includeSchedule) return res.json({changes})
+  const where={userId:req.userId,type:'schedule'}
+  const [initial, schedules]=await Promise.all([
+    prisma.behaviourEvent.findFirst({where:{...where,key:{lte:from}},orderBy:{key:'desc'},select:{payload:true}}),
+    prisma.behaviourEvent.findMany({where:{...where,key:{gt:from,lte:to}},orderBy:{key:'asc'},select:{payload:true}}),
+  ])
+  res.json({changes,schedules:[...(initial ? [initial.payload] : []),...schedules.map(row=>row.payload)]})
 }))
 router.get('/', wrap(async (req,res) => {
   const { today,zone } = args.parse(req.query)

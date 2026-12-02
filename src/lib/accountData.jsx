@@ -127,7 +127,10 @@ function listFavourites(favourites, query) {
 const clearedNutritionAnswers = {nutritionMode:'later',nutritionGoal:null,activity:null,dietType:null,cuisine:null,mealsPerDay:null,bodyFatPercent:null}
 
 const guestData = {
-  async makeupHistory(from,to){return read('gf_makeup',[]).filter(d=>d.source>=from && d.source<=to)},
+  async calendarHistory(from,to) {
+    const schedules = read('gf_training_schedules', []).filter(row => row.date <= to)
+    return { changes: read('gf_makeup', []).filter(d => d.source >= from && d.source <= to), schedules }
+  },
   async resetNutrition() {
     const current=getProfile()
     if(!current) throw new Error('Set up your profile first.')
@@ -236,7 +239,7 @@ const guestData = {
 }
 
 const serverData = {
-  makeupHistory:(from,to)=>api('GET','/behaviour/changes?'+new URLSearchParams({from,to})).then(r=>r.changes),
+  calendarHistory:(from,to)=>api('GET','/behaviour/changes?'+new URLSearchParams({from,to,includeSchedule:'1'})),
   async resetNutrition() {
     return profileView((await api('PATCH','/me',clearedNutritionAnswers)).profile)
   },

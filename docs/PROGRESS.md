@@ -2,6 +2,14 @@
 
 Update this file at the end of every checkpoint. Last updated December 2, 2026.
 
+## UI audit Batch L · History, body measurements and Coach
+
+- History has separate Workout log, Calendar, Exercise progress and Body measurements views. The calendar labels dates with text and symbols, and selecting a date shows its status and available workouts. A past day is only marked missed if its saved schedule shows a planned session.
+- Exercise and measurement charts show dated values on hover or keyboard focus and offer a table. Body Progress adds 30-day and 90-day ranges, identifies historical entries and confirms dated deletion.
+- Coach groups starter questions by goal and puts them in the composer for review. Recognized source lines are set apart with links, and failed sends offer a retry before a saved turn is acknowledged. Proposals still require an explicit apply or keep-current decision.
+- The authenticated schedule-history route can include existing schedule records. Its previous response shape is still available. No database migrations or dependencies were added.
+- The production build, bundle budget, syntax checks and all 142 tests passed. Chrome checked 320–1920 px layouts and 21 automated accessibility scans using demo account data. An Express route check used a stubbed database. Live Vercel, physical devices and a manual screen-reader pass remain open.
+
 ## UI audit Batch K · Food diary and weekly meal planning
 
 - Food Diary and Meal Plan have separate navigation. The diary keeps its selected date, meal and portion while switching between the two within Nutrition.
