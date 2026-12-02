@@ -2,6 +2,14 @@
 
 Update this file at the end of every checkpoint. Last updated December 2, 2026.
 
+## UI audit Batch K · Food diary and weekly meal planning
+
+- Food Diary and Meal Plan have separate navigation. The diary keeps its selected date, meal and portion while switching between the two within Nutrition.
+- The diary puts logged calories, targets and macro progress above the food logger and meals. Missing data is shown as unknown or partial and the remaining-calorie calculation is withheld when energy data is incomplete. Vitamins and minerals are available below the main diary.
+- Food logging shows the destination meal, serving and estimated nutrition before saving. Recent foods, saved foods and saved meals remain available. Barcode and custom foods share a secondary disclosure. A successful save followed by a failed refresh can be recovered by reloading the diary without submitting the save again.
+- The meal plan has a weekly day selector, daily recipes and a comparison before saving a replacement. Existing filters and allergy exclusions govern eligible swaps. The shopping checklist groups items and saves checks and quantity edits in this browser for the current week. Quantity edits affect only the checklist.
+- Production build, bundle budget, syntax checks and all 141 tests passed. Chrome checked 320–1920 px reflow and 18 automated accessibility scans. Guest storage and fixture-backed account flows covered serving preview, missing data, a failed refresh after save, mixed plans, swaps and the shopping list. Live Vercel, physical devices and manual screen-reader checks remain open. No dependencies or database migrations were added.
+
 ## UI audit Batch J · Exercise library and guides
 
 - Search, muscle and equipment filters are visible on the library page. More filters adds experience level and exercise type. The URL retains filters and alphabetical sort, and results show how many exercises have loaded.

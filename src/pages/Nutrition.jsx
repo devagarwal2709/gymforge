@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import DietPlan from '../components/DietPlan.jsx'
 import MealDiary from '../components/MealDiary.jsx'
 import Layout from '../components/Layout.jsx'
@@ -13,23 +14,15 @@ const IGNORE = [
   ['Eating perfectly every day', "One bad day doesn't undo a good week. Get back on it the next meal."],
 ]
 
-function DailyTargets({ profile, targets }) {
-  return <section className="card nutrition-targets" aria-labelledby="nutrition-targets-title">
-    <h2 id="nutrition-targets-title">Daily targets</h2>
-    <div><strong className="big-num">{targets.calories.toLocaleString()}</strong> <span className="muted small">kcal / day</span></div>
-    <dl className="nutrition-macros">
-      {[['Protein', targets.protein], ['Carbs', targets.carbs], ['Fat', targets.fat]].map(([label, value]) =>
-        <div key={label}><dt>{label}</dt><dd><strong>{value} g</strong></dd></div>)}
-    </dl>
-    <details>
-      <summary>How these estimates are calculated</summary>
+function TargetSettings({ profile, targets }) {
+  return <details className="card nutrition-guides">
+      <summary>About your nutrition targets</summary>
       <p className="muted small">{profile.adaptiveMaintenance ? 'Your weight trend and logged intake adjusted this estimate.' :
         `${targets.formula} · Resting energy ${targets.bmr.toLocaleString()} kcal × ${targets.activityFactor} activity factor.`}
         {' '}Estimated maintenance is {targets.tdee.toLocaleString()} kcal/day.</p>
       <p className="muted small">{targets.floorApplied ? 'LiftStreak applied its adult calorie minimum.' : 'LiftStreak adjusts estimated maintenance based on your goal.'}</p>
+      <Link className="btn-ghost sm" to="/onboarding?setup=nutrition">Edit nutrition settings</Link>
     </details>
-    <Link className="btn-ghost sm" to="/onboarding?setup=nutrition">Edit nutrition settings</Link>
-  </section>
 }
 
 function NutritionGuides({ profile }) {
@@ -64,34 +57,45 @@ function NutritionGuides({ profile }) {
 
 export default function Nutrition() {
   const { ready, error, profile } = useAccountData()
-  if (!ready) return <Layout back="/plan" backLabel="My plan">{!error && <p className="muted">Loading your profile…</p>}</Layout>
-  const targets = profile?.nutrition
+  const [params] = useSearchParams()
+  const planning = params.get('view') === 'plan'
+  const [diaryVisited, setDiaryVisited] = useState(!planning)
+  useEffect(() => { if (!planning) setDiaryVisited(true) }, [planning])
+  if (!ready) return <Layout back="/" backLabel="Today">{!error && <p className="muted" role="status">Loading nutrition…</p>}</Layout>
   const restricted = nutritionStatus(profile) === 'restricted'
+  const targets = restricted ? null : profile?.nutrition
 
   return (
-    <Layout back="/plan" backLabel="My plan" pageClass="nutrition-page">
+    <Layout back="/" backLabel="Today" pageClass="nutrition-page">
       <header className="page-header nutrition-heading">
         <h1>Nutrition</h1>
-        <p className="muted">Log your meals and check your daily nutrition.</p>
       </header>
-      <div className="nutrition-layout">
-        <MealDiary />
-        <aside className="nutrition-sidebar" aria-label="Targets and meal planning">
-          {targets ? <>
-            <DailyTargets profile={profile} targets={targets} />
-            <details className="card nutrition-week-panel"><summary>Weekly meal plan</summary><DietPlan /></details>
-            <NutritionGuides profile={profile} />
-            <p className="muted small">Targets are estimates for general fitness. For personal medical guidance, talk with a qualified healthcare professional.</p>
-          </> : <section className="card nutrition-targets">
+      <nav className="nutrition-views" aria-label="Nutrition views">
+        <Link to="/nutrition?view=diary" aria-current={!planning ? 'page' : undefined}>Food diary</Link>
+        <Link to="/nutrition?view=plan" aria-current={planning ? 'page' : undefined}>Meal plan</Link>
+      </nav>
+      {(!planning || diaryVisited) && <div hidden={planning} className="nutrition-content">
+        <MealDiary targets={targets} canSetTargets={!restricted} />
+        {targets && <>
+          <TargetSettings profile={profile} targets={targets} />
+          <NutritionGuides profile={profile} />
+          <p className="muted small">Targets are estimates for general fitness. For personal medical guidance, talk with a qualified healthcare professional.</p>
+        </>}
+      </div>}
+      {planning && <section className="nutrition-content" aria-labelledby="meal-plan-title">
+        <div className="meal-card-heading">
+          <h2 id="meal-plan-title">Weekly meal plan</h2>
+          {targets && <Link className="nav-link" to="/onboarding?setup=nutrition">Nutrition preferences</Link>}
+        </div>
+        {targets ? <DietPlan /> : <section className="card nutrition-targets">
             <h2>Meal plan and targets</h2>
             <p>{restricted ? 'Talk with a qualified healthcare professional about nutrition targets for your situation.' :
               profile?.nutritionMode === 'estimate' && profile.age && !profile.sex ? 'Food logging is available. To get calorie estimates, choose a sex in your profile.' :
                 'Set up nutrition to get meal suggestions and daily targets if eligible.'}</p>
             <Link className="btn-ghost" to="/onboarding?setup=nutrition">Set up nutrition</Link>
           </section>}
-          <Link className="btn-ghost" to="/body-progress">Body progress</Link>
-        </aside>
-      </div>
+      </section>}
+      <Link className="nav-link nutrition-progress-link" to="/body-progress">Body progress <span aria-hidden="true">→</span></Link>
     </Layout>
   )
 }

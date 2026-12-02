@@ -143,7 +143,7 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
         ...(saved ? {} : { nutritionMode: 'later' }),
       })
       try { sessionStorage.removeItem(draftKey) } catch {}
-      navigate(nutrition ? '/nutrition' : '/plan')
+      navigate(nutrition ? '/nutrition?view=plan' : '/plan')
     } catch (err) {
       setSaveError(err.message)
     } finally {

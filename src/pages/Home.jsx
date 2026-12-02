@@ -53,7 +53,7 @@ function Today({ action, showHistory, trained, hasNutrition, plan, today, histor
     [trained ? '/plan' : '/onboarding', trained ? 'View weekly plan' : 'Build a workout plan'],
     [customWorkout, 'Log a custom workout'],
     ['/nutrition?view=diary', 'Log food'],
-    [hasNutrition ? '/nutrition' : '/onboarding?setup=nutrition', hasNutrition ? 'View meal plan' : 'Set up nutrition'],
+    [hasNutrition ? '/nutrition?view=plan' : '/onboarding?setup=nutrition', hasNutrition ? 'View meal plan' : 'Set up nutrition'],
     ...(showHistory ? [['/body-progress', 'Log bodyweight'], ['/history', 'Training history']] : []),
     ['/exercises', 'Browse exercises'],
   ]

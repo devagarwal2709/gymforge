@@ -64,7 +64,7 @@ export default function Plan() {
         <div className="btn-row">
           <Link to={customToday ? '/history?' + new URLSearchParams({ date: today, session: customToday.customSessionId }) : '/workout'} className="btn-primary">{todaySkipped ? 'Review skipped workout' : todayDone ? 'Review today’s workout' : displayedDays[todayIdx]?.exercises.length
             ? 'Start today’s workout' : 'View today’s schedule'} <span className="link-arrow" aria-hidden="true">→</span></Link>
-          <Link to={n ? '/nutrition' : '/onboarding?setup=nutrition'} className="btn-ghost">{n ? 'View meal plan' : 'Set up my meals'}</Link>
+          <Link to={n ? '/nutrition?view=plan' : '/onboarding?setup=nutrition'} className="btn-ghost">{n ? 'View meal plan' : 'Set up my meals'}</Link>
         </div>
       </div>
 
