@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { displayDate } from '../lib/displayDate.js'
 import { dayNumber, measures } from '../lib/bodyProgress.js'
 
 export const asShown=(value,key,pounds)=>key==='weightKg' && pounds && value!=null ? Number((value*2.20462262185).toFixed(2)) : value
@@ -19,12 +20,12 @@ export default function MeasurementTrend({ rows, edit, pounds, weightOnly = fals
   return <section className="card meal-fields"><h2>{metric==='weightKg'?'Weight by date':'Measurement trends'}</h2>
     {!weightOnly && <label>Measurement<select value={metric} onChange={e => setMetric(e.target.value)}>
       {Object.entries(measures).map(([key, m]) => <option key={key} value={key}>{m.label}</option>)}</select></label>}
-    {start ? <><p>{start.date} · {start[metric]} {unit}{start !== end && <> → {end.date} · {end[metric]} {unit}</>}</p>
+    {start ? <><p>{displayDate(start.date)} · {start[metric]} {unit}{start !== end && <> → {displayDate(end.date)} · {end[metric]} {unit}</>}</p>
       <svg viewBox="0 0 320 85" role="img" aria-label={label + ' trend in ' + unit}>
         <polyline points={coords.map(p => p.x + ',' + p.y).join(' ')} fill="none" stroke="var(--amber)" strokeWidth="2" />
-        {coords.map((p, i) => <circle key={points[i].date} cx={p.x} cy={p.y} r="2.5" fill="var(--amber)"><title>{points[i].date} · {values[i]} {unit}</title></circle>)}
+        {coords.map((p, i) => <circle key={points[i].date} cx={p.x} cy={p.y} r="2.5" fill="var(--amber)"><title>{displayDate(points[i].date)} · {values[i]} {unit}</title></circle>)}
       </svg><ul className="measurement-list">{points.slice().reverse().map(p => <li key={p.date}>
-        <span>{p.date} · {p[metric]} {unit}</span>{edit && <button className="btn-ghost sm" onClick={() => edit(p.date)}>Edit entry</button>}</li>)}</ul></> :
+        <span>{displayDate(p.date)} · {p[metric]} {unit}</span>{edit && <button className="btn-ghost sm" onClick={() => edit(p.date)}>Edit entry</button>}</li>)}</ul></> :
       <p>No {label.toLowerCase()} entries yet.</p>}
   </section>
 }

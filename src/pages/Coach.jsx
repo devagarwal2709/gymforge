@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { displayDate } from '../lib/displayDate.js'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { useAuth } from '../lib/AuthProvider.jsx'
@@ -218,7 +219,7 @@ function CoachChat({ preset }) {
               <div className="coach-prompts">
                 {STARTERS.map(([label, question]) => (
                   <button key={label} type="button" disabled={busy} onClick={() => send(question)}>
-                    <span>{label}</span><span aria-hidden="true">↗</span>
+                    <span>{label}</span><span aria-hidden="true">→</span>
                   </button>
                 ))}
               </div>
@@ -235,7 +236,7 @@ function CoachChat({ preset }) {
             </article>
           ))}
           {matches.length > 0 && <div className="coach-results">
-            {matches.map(exercise => <Link key={exercise.slug} to={'/exercises/' + encodeURIComponent(exercise.slug)}>{exercise.name} ↗</Link>)}
+            {matches.map(exercise => <Link key={exercise.slug} to={'/exercises/' + encodeURIComponent(exercise.slug)}>{exercise.name} →</Link>)}
           </div>}
           {busy && <p className="coach-wait muted" role="status">Preparing your reply<span className="count-accessible">…</span>
             {[0,1,2].map(i => <span aria-hidden="true" key={i} style={{ '--i': i }}>.</span>)}
@@ -244,7 +245,7 @@ function CoachChat({ preset }) {
         </div>
         <form className="coach-compose" onSubmit={event => { event.preventDefault(); send(draft, context) }}>
           {context && <div className="coach-context-preview">
-            <span>{context.kind === 'change' ? 'Schedule change' : context.slug.replaceAll('_', ' ')} · {context.date}</span>
+            <span>{context.kind === 'change' ? 'Schedule change' : context.slug.replaceAll('_', ' ')} · {displayDate(context.date)}</span>
             <button type="button" className="amber-link small" onClick={() => setContext(null)}>Clear context</button>
           </div>}
           {error && <p className="error" role="alert">{error}</p>}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { displayDate } from '../lib/displayDate.js'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
@@ -97,7 +98,7 @@ export default function Settings() {
     <section className="card stack"><h2>Nutrition</h2>
       <button className="btn-ghost" disabled={!ready || busy} onClick={() => setConfirm({
         title: 'Reset this week’s meal plan?',
-        text: 'Clear meal suggestions and swaps for the week of ' + weekStart(today) + '. Your food diary entries stay saved.',
+        text: 'Clear meal suggestions and swaps for the week of ' + displayDate(weekStart(today)) + '. Your food diary entries stay saved.',
         label: 'Clear weekly meal plan', action: () => data.resetMealPlan(today), success: 'This week’s meal plan was cleared.',
       })}>Reset this week’s meal plan</button>
       <button className="btn-ghost" disabled={!profile || busy} onClick={() => setConfirm({
@@ -115,8 +116,8 @@ export default function Settings() {
     <p>{confirm?.text}</p>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="btn-row">
-      <button type="button" className="btn-primary" disabled={busy} onClick={reset}>{busy ? 'Saving…' : confirm?.label}</button>
-      <button type="button" className="btn-ghost" disabled={busy} onClick={() => { setConfirm(null); setError('') }}>Cancel</button>
+      <button type="button" className="btn-primary is-destructive" disabled={busy} onClick={reset}>{busy ? 'Saving…' : confirm?.label}</button>
+      <button type="button" className="btn-ghost" data-initial-focus disabled={busy} onClick={() => { setConfirm(null); setError('') }}>Cancel</button>
     </div>
   </Modal>
   </Layout>

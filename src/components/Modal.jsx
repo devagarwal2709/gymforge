@@ -9,6 +9,7 @@ export default function Modal({ open, titleId, onClose, children }) {
     if (open && !dialog.open) {
       const opener = document.activeElement
       dialog.showModal()
+      dialog.querySelector('[data-initial-focus]')?.focus()
       if (opener instanceof HTMLElement && opener !== document.body &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const from = opener.getBoundingClientRect()

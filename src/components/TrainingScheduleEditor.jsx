@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { displayDate } from '../lib/displayDate.js'
 import { DAYS } from '../data.js'
 import { usualTrainingDays } from '../lib/workoutPlan.js'
 import { useAccountData } from '../lib/accountData.jsx'
 
-const dateLabel = date => new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
+const dateLabel = date => displayDate(date, 'weekday')
 
 export function UsualTrainingDays({ profile }) {
   const { saveProfile } = useAccountData()

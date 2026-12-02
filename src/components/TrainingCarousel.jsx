@@ -86,7 +86,7 @@ export default function TrainingCarousel() {
         </span>
         <strong key={slide.title}>{slide.title}</strong>
       </span>
-      <span className="link-arrow" aria-hidden="true">↗</span>
+      <span className="link-arrow" aria-hidden="true">→</span>
     </Link>
   </>
 }

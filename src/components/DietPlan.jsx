@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { displayDate } from '../lib/displayDate.js'
 import { Link } from 'react-router-dom'
 import { useAccountData } from '../lib/accountData.jsx'
 import { useLocalDate } from '../lib/useLocalDate.js'
@@ -84,7 +85,7 @@ function CurrentWeek({ data, profile, today, owner }) {
     {error && <p role="alert" className="error">{error} <Link to="/onboarding?setup=nutrition">Edit nutrition preferences</Link></p>}
     {!plan && <><p>Build a week of meals using your diet, allergies and daily targets.</p>
       <button className="btn-primary" disabled={busy} onClick={generate}>{busy ? 'Loading…' : 'Build my meal plan'}</button></>}
-    {meals && <><label>Week of {plan.week}<select disabled={busy} value={day} onChange={e => setDay(Number(e.target.value))}>
+    {meals && <><label>Week of {displayDate(plan.week)}<select disabled={busy} value={day} onChange={e => setDay(Number(e.target.value))}>
       {['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map((label, i) => <option key={label} value={i}>{label}</option>)}</select></label>
       {profile.dietType==='mixed' && <div className="meal-mode" role="group" aria-label="Meals for this day">
         {[['veg', 'Vegetarian'], ['non_veg', 'Non-vegetarian']].map(([diet, label]) => <button key={diet} type="button" className="btn-ghost sm"

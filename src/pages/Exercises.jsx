@@ -108,7 +108,7 @@ export default function Exercises() {
       </div>
 
       <form className="library-search" role="search" onSubmit={e => { e.preventDefault(); remember(f.q) }}>
-        <input className="search-input" type="search" maxLength={100} aria-label="Search exercises" placeholder="Try OHP, plank, or dumbbell row" value={f.q} onChange={e => set('q', e.target.value)} />
+        <input className="search-input" type="search" maxLength={100} aria-label="Search exercises" placeholder="Try plank or OHP" value={f.q} onChange={e => set('q', e.target.value)} />
         <button type="submit" className="btn-ghost">Search</button>
       </form>
       {!f.q.trim() && !!recent.length && <div className="library-recent" aria-label="Recent exercise searches">
@@ -156,7 +156,7 @@ export default function Exercises() {
         </div>
       )}
 
-      {!error && <div className="mono-label">{loading && items.length === 0 ? '…' : total} result{total === 1 ? '' : 's'}</div>}
+      {!error && <div className="mono-label" role="status" aria-busy={loading}>{loading && items.length === 0 ? 'Loading exercises…' : `${total} result${total === 1 ? '' : 's'}`}</div>}
       <div className="stack">
         {items.map(e => (
           <Link key={e.slug} to={`/exercises/${encodeURIComponent(e.slug)}`} className="card row-link" onClick={() => remember(f.q)}>

@@ -1,8 +1,9 @@
 import { DAYS } from '../data.js'
+import { displayDate } from '../lib/displayDate.js'
 import { shiftDate } from '../lib/bodyProgress.js'
 import { monday } from '../lib/workoutHistory.js'
 
-const shortDate = date => new Date(date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+const shortDate = date => displayDate(date, 'short')
 
 export default function ProgressCalendar({ from, to, days, upcoming, selected, onSelect }) {
   const byDate = new Map()

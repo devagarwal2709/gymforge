@@ -1,6 +1,13 @@
 # LiftStreak — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated December 1, 2026.
+Update this file at the end of every checkpoint. Last updated December 2, 2026.
+
+## UI audit Batch A · Shared controls and layout
+
+- Dropdowns use one chevron with native selection and a system control in high-contrast mode. Exercise filters expand in the page at every width and stack on small screens. Short pages fill the viewport. Settings and nutrition form controls align to the top of each grid row. Calendar markers have more space.
+- Shared styles improve placeholder and feedback contrast, disabled controls, focus indicators and tap areas. Destructive confirmations use red, and their shared native dialogs focus Cancel first. Account feedback and exercise results expose live announcements.
+- Internal links use forward arrows. Plan, schedule, nutrition, History, body-progress and Coach context dates use the same day-first display, with saved date keys, date inputs and exports kept in their existing formats.
+- The production build, syntax checks and all 140 tests passed. Chrome checks with demo data covered 320, 360, 768 and 1440 px, focus restoration, Escape, reduced motion and short-page footer placement. Full screen-reader and device reviews are part of Batch F.
 
 ## Batches C and D · Reminders and missed workouts
 

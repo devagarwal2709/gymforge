@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { displayDate } from '../lib/displayDate.js'
 import { customSessions } from '../lib/customSessions.js'
 import { setText } from '../lib/exerciseTracking.js'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -16,7 +17,7 @@ import { dayIndex, hasTrainingProfile, scheduledWorkout } from '../lib/workoutPl
 import WeeklyGoal from '../components/WeeklyGoal.jsx'
 import CoachLink from '../components/CoachLink.jsx'
 
-const label = key => new Date(key + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const label = displayDate
 
 function Bars({ rows }) {
   const max = Math.max(1, ...rows.map(row => row.value))

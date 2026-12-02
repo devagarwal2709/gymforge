@@ -44,6 +44,6 @@ export default function Privacy() {
     {user && <section><h2>Your account data</h2><button className="btn-ghost" onClick={download}>Download my data</button>
       <form onSubmit={remove}><label htmlFor="delete-password">Current password</label>
         <input className="search-input" id="delete-password" type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/>
-        <button className="btn-ghost" disabled={busy}>Delete my account</button></form></section>}
+        <button className="btn-ghost is-destructive" disabled={busy}>Delete my account</button></form></section>}
     <p role="status">{message}</p></Layout>
 }

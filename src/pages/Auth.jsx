@@ -91,7 +91,7 @@ export default function Auth({ mode }) {
       </div>
 
       <form className="auth-form" onSubmit={submit}>
-        {notice && <div className="notice">{notice}</div>}
+        {notice && <div className="notice" role="status">{notice}</div>}
 
         {m.email && (
           <>
@@ -107,24 +107,28 @@ export default function Auth({ mode }) {
                 id="account-password" className="search-input" type={visible ? 'text' : 'password'}
                 required value={password} onChange={e => setPassword(e.target.value)}
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                aria-describedby={needsStrongPassword ? 'password-rules' : undefined}
               />
               <button type="button" className="password-toggle" onClick={() => setVisible(value => !value)}>
                 {visible ? 'Hide' : 'Show'}
               </button>
             </div>
             {needsStrongPassword && (
-              <ul className="pw-rules">
+              <ul className="pw-rules" id="password-rules">
                 {RULES.map(([label, test]) => (
-                  <li key={label} className={test(password) ? 'ok' : ''}>{test(password) ? '✓' : '○'} {label}</li>
+                  <li key={label} className={test(password) ? 'ok' : ''}><span aria-hidden="true">{test(password) ? '✓' : '○'}</span> {label}</li>
                 ))}
               </ul>
             )}
+            {needsStrongPassword && <span role="status" className="count-accessible">
+              {password ? `${RULES.filter(([, test]) => test(password)).length} of ${RULES.length} password requirements met.` : ''}
+            </span>}
           </>
         )}
         {mode === 'reset' && !token && <div className="error">This link is missing its token. Request a new one.</div>}
-        {error && <div className="error">{error}</div>}
+        {error && <div className="error" role="alert">{error}</div>}
 
-        {mode === 'register' && <label><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} /> I agree to LiftStreak processing my workout and nutrition data as described in the <Link to="/privacy">privacy notice</Link>.</label>}
+        {mode === 'register' && <label className="privacy-consent"><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} /> I agree to LiftStreak processing my workout and nutrition data as described in the <Link to="/privacy">privacy notice</Link>.</label>}
         <button className="btn-primary" disabled={busy || !passwordOk || (mode === 'reset' && !token)}>
           {busy ? 'One moment…' : m.button}
         </button>

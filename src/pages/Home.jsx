@@ -45,15 +45,15 @@ function Today({ action }) {
       <p className="eyebrow">Today</p>
       <h1 id="today-title">{action.title}</h1>
       <p className="muted">{action.detail}</p>
-      <Link to={action.to} className="btn-primary">{action.label} <span aria-hidden="true">↗</span></Link>
+      <Link to={action.to} className="btn-primary">{action.label} <span aria-hidden="true">→</span></Link>
     </div>
     <nav className="today-links" aria-label="Quick actions">
-      {action.to !== customWorkout && <Link to={customWorkout}>Log a custom workout <span aria-hidden="true">↗</span></Link>}
-      {action.to === customWorkout && <Link to="/plan">Training plan <span aria-hidden="true">↗</span></Link>}
-      <Link to="/nutrition?view=diary">Log food <span aria-hidden="true">↗</span></Link>
-      <Link to="/body-progress">Log bodyweight <span aria-hidden="true">↗</span></Link>
-      <Link to="/history">Training history <span aria-hidden="true">↗</span></Link>
-      <Link to="/exercises">Browse exercises <span aria-hidden="true">↗</span></Link>
+      {action.to !== customWorkout && <Link to={customWorkout}>Log a custom workout <span aria-hidden="true">→</span></Link>}
+      {action.to === customWorkout && <Link to="/plan">Training plan <span aria-hidden="true">→</span></Link>}
+      <Link to="/nutrition?view=diary">Log food <span aria-hidden="true">→</span></Link>
+      <Link to="/body-progress">Log bodyweight <span aria-hidden="true">→</span></Link>
+      <Link to="/history">Training history <span aria-hidden="true">→</span></Link>
+      <Link to="/exercises">Browse exercises <span aria-hidden="true">→</span></Link>
     </nav>
   </section>
 }
@@ -96,8 +96,8 @@ export default function Home() {
           <h1>Train<br /><em>your way.</em></h1>
           <p className="hero-description">Follow a plan or track the workouts you already do.</p>
           <div className="home-starts">
-            <Link to="/onboarding"><strong>Build a workout plan <span aria-hidden="true">↗</span></strong><span>Get a weekly routine around your schedule and equipment.</span></Link>
-            <Link to={customWorkout}><strong>Log a workout <span aria-hidden="true">↗</span></strong><span>Record your sets and see what you lifted last time.</span></Link>
+            <Link to="/onboarding"><strong>Build a workout plan <span aria-hidden="true">→</span></strong><span>Get a weekly routine around your schedule and equipment.</span></Link>
+            <Link to={customWorkout}><strong>Log a workout <span aria-hidden="true">→</span></strong><span>Record your sets and see what you lifted last time.</span></Link>
           </div>
           <nav className="home-quick-links" aria-label="More ways to start">
             <Link to={profile?.nutrition ? '/nutrition' : '/onboarding?setup=nutrition'}>{profile?.nutrition ? 'View meal plan' : 'Build a meal plan'}</Link>
@@ -131,8 +131,8 @@ export default function Home() {
       </section>
       </>}
       {!trained && !action && <section className="streak-tools" aria-label="Training tools">
-        <Link to="/history"><h2>Training history ↗</h2><p>Compare your reps and weights across sessions, or revisit a timed hold from your last custom workout.</p></Link>
-        <Link to="/nutrition"><h2>Food diary ↗</h2><p>Log portions, review your daily nutrients, and plan meals around your training week.</p></Link>
+        <Link to="/history"><h2>Training history →</h2><p>Compare your reps and weights across sessions, or revisit a timed hold from your last custom workout.</p></Link>
+        <Link to="/nutrition"><h2>Food diary →</h2><p>Log portions, review your daily nutrients, and plan meals around your training week.</p></Link>
       </section>}
     </Layout>
   )

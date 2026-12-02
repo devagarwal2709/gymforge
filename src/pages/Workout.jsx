@@ -448,7 +448,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
           {pending && saveError && <p className="error" role="alert">{saveError}</p>}
           <div className="btn-row">
             <button className="btn-primary grow" disabled={saving} onClick={() => finishSet(false)}>{saving ? 'Saving…' : pending?.editing ? 'Save changes' : 'Done'}</button>
-            {pending?.editing ? <button className="btn-ghost" disabled={saving}
+            {pending?.editing ? <button className="btn-ghost is-destructive" disabled={saving}
               onClick={() => openAdjustment({ type: 'delete' })}>Delete set</button> :
               <button className="btn-ghost" disabled={saving} onClick={() => finishSet(true)}>Skip weight</button>}
           </div>
@@ -486,12 +486,12 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
         </ul>}
         {adjustment && saveError && <p className="error" role="alert">{saveError}</p>}
         <div className="btn-row">
-          {adjustment?.type !== 'swap' && <button type="button" className="btn-primary" disabled={saving}
+          {adjustment?.type !== 'swap' && <button type="button" className={adjustment?.type === 'delete' ? 'btn-primary is-destructive' : 'btn-primary'} disabled={saving}
             onClick={() => adjustment.type === 'delete' ? removeSet() : changeWorkout(adjustment)}>
             {saving ? 'Saving…' : adjustment?.type === 'finish' ? 'Save and finish' : adjustment?.type === 'skip' ? 'Skip workout' :
               adjustment?.type === 'delete' ? 'Delete set' : 'Shorten workout'}
           </button>}
-          <button type="button" className="btn-ghost" disabled={saving} onClick={() => setAdjustment(null)}>Cancel</button>
+          <button type="button" className="btn-ghost" data-initial-focus={adjustment?.type === 'delete' ? '' : undefined} disabled={saving} onClick={() => setAdjustment(null)}>Cancel</button>
         </div>
       </Modal>
     </Layout>

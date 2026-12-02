@@ -37,7 +37,7 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
           <div className="site-account">
             {user
               ? <button className="account-link" onClick={() => setConfirming(true)} title={user.email}>Log out</button>
-              : <Link to="/login" className="account-link">Log in <span aria-hidden="true">↗</span></Link>}
+              : <Link to="/login" className="account-link">Log in <span aria-hidden="true">→</span></Link>}
           </div>
         </div>
         <div className="reading-progress" aria-hidden="true" />
@@ -64,7 +64,7 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
           <small>© {new Date().getFullYear()} LiftStreak</small>
           <Link to="/settings" className="nav-link">Settings</Link>
           <Link to="/privacy" className="nav-link">Privacy and account</Link>
-          <Link to="/exercises" className="nav-link">Exercise library <span aria-hidden="true">↗</span></Link>
+          <Link to="/exercises" className="nav-link">Exercise library <span aria-hidden="true">→</span></Link>
         </div>
       </footer>
 
@@ -73,8 +73,8 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
         <h3 className="lg" id="logout-title">Log out?</h3>
         <p className="muted small">You'll need to log in again to get back to your account.</p>
         <div className="btn-row">
-          <button className="btn-primary grow" onClick={doLogout}>Yes, log out</button>
-          <button className="btn-ghost" onClick={() => setConfirming(false)}>Cancel</button>
+          <button className="btn-primary is-destructive grow" onClick={doLogout}>Yes, log out</button>
+          <button className="btn-ghost" data-initial-focus onClick={() => setConfirming(false)}>Cancel</button>
         </div>
       </Modal>
 

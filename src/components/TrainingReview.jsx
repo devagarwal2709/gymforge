@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { displayDate } from '../lib/displayDate.js'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAccountData } from '../lib/accountData.jsx'
 import MakeupChoices from './MakeupChoices.jsx'
@@ -61,14 +62,14 @@ export default function TrainingReview({ today, plan, onPlanChange }) {
       <div className="hairline-grid two"><div><strong>{review.planned ? Math.round(100 * review.completed / review.planned) + '%' : '—'}</strong>
         <p>Last 14 days · {review.completed}/{review.planned} planned sessions complete</p></div>
         <div><strong>{review.streak} sessions</strong><p>Current training streak · rest days are free</p></div></div>
-      {review.freezeDate && <button className="btn-ghost" disabled={busy} onClick={() => act('freeze', review.freezeDate)}>Use this week’s streak freeze for {review.freezeDate}</button>}
+      {review.freezeDate && <button className="btn-ghost" disabled={busy} onClick={() => act('freeze', review.freezeDate)}>Use this week’s streak freeze for {displayDate(review.freezeDate)}</button>}
       <MakeupChoices review={review} busy={busy} act={act}/>
       <UsualTrainingDays key={profile.days} profile={profile}/>
       <UpcomingWorkoutMove options={review.upcoming ?? []} busy={busy} act={act}/>
       {notice && <p role="status">{notice}</p>}
       {review.recovery && !review.offer && <div><h3>Ease back in</h3><p>Your last two scheduled sessions were missed. Today you can do one easy set of each of up to two lifts.</p>
         <button className="btn-primary" disabled={busy} onClick={() => act('recovery')}>Start easy return</button></div>}
-      <details><summary>Weekly review · week of {review.weekly.start}</summary>
+      <details><summary>Weekly review · week of {displayDate(review.weekly.start)}</summary>
         <p>{review.weekly.wins} completed · {review.weekly.misses} missed.</p>
         {review.offer ? <button className="btn-ghost sm" type="button" onClick={() => document.querySelector('.makeup-offer button')?.focus()}>
           Review options for {review.offer.name}

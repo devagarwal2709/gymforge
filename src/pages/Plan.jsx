@@ -53,14 +53,14 @@ export default function Plan() {
   const sessions = displayedDays.filter(day => day.exercises.length)
 
   return (
-    <Layout pageClass="training-plan-page" right={<Link to="/settings" className="nav-link">Settings <span aria-hidden="true">↗</span></Link>}>
+    <Layout pageClass="training-plan-page" right={<Link to="/settings" className="nav-link">Settings <span aria-hidden="true">→</span></Link>}>
       <div className="page-header plan-intro">
         <div className="eyebrow">Your Plan — Week {week} of 12</div>
         <h1>{plan.name}</h1>
         <p className="muted">{equipmentLabel[plan.equipment]} · {plan.minutes} min available per workout</p>
         <div className="btn-row">
           <Link to={customToday ? "/history" : "/workout"} className="btn-primary">{todaySkipped ? 'Review skipped workout' : todayDone ? 'Review today’s workout' : displayedDays[todayIdx]?.exercises.length
-            ? 'Start today’s workout' : 'View today’s schedule'} <span className="link-arrow" aria-hidden="true">↗</span></Link>
+            ? 'Start today’s workout' : 'View today’s schedule'} <span className="link-arrow" aria-hidden="true">→</span></Link>
           <Link to={n ? '/nutrition' : '/onboarding?setup=nutrition'} className="btn-ghost">{n ? 'View meal plan' : 'Set up my meals'}</Link>
         </div>
       </div>
