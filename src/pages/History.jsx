@@ -4,6 +4,7 @@ import { customSessions } from '../lib/customSessions.js'
 import { setText } from '../lib/exerciseTracking.js'
 import { Link, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
+import ViewStatus from '../components/ViewStatus.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
 import { useLocalDate } from '../lib/useLocalDate.js'
 import { historyRange, summarizeHistory } from '../lib/workoutHistory.js'
@@ -19,10 +20,10 @@ import CoachLink from '../components/CoachLink.jsx'
 
 const label = displayDate
 
-function Bars({ rows }) {
+function Bars({ rows, unit }) {
   const max = Math.max(1, ...rows.map(row => row.value))
   return <ul className="history-bars">{rows.map(({ name, value }) => <li key={name}>
-    <span>{name}</span><span className="history-track"><i style={{ width: (100 * value / max) + '%' }} /></span><strong>{value}</strong>
+    <span>{name}</span><span className="history-track" aria-hidden="true"><i style={{ width: (100 * value / max) + '%' }} /></span><strong>{value}{unit && ' ' + unit}</strong>
   </li>)}</ul>
 }
 
@@ -56,7 +57,7 @@ function Results({ days, trends, weeks, refresh, selectedDate, selectedSession, 
   useEffect(() => {
     if (highlightedId) document.getElementById('history-recap-' + highlightedId)?.focus()
   }, [highlightedId])
-  if (!days.length) return <p className="card">No workouts saved in this period.</p>
+  if (!days.length) return <ViewStatus title="No workouts saved in this period">Choose a different period or log a workout to see your progress.</ViewStatus>
   const points = trends.get(slug)?.points ?? []
   const metrics = Object.entries({weight:'Heaviest set (kg)',reps:'Most reps in one set',seconds:'Longest set (seconds)',distance:'Longest distance (km)'})
     .filter(([key])=>points.some(p=>Number.isFinite(p[key])))
@@ -77,10 +78,12 @@ function Results({ days, trends, weeks, refresh, selectedDate, selectedSession, 
         <p className="progress-best"><strong>Best this period · {best.value} {unit}</strong><span className="muted small">{best.name}</span></p>
         {records?.slug === slug && Number.isFinite(records.bests?.[selected]) &&
           <p className="muted small">All-time best across workouts · {records.bests[selected]} {unit}</p>}
-        <Bars rows={rows} />
-        <details><summary>Results by date</summary><ul className="measurement-list">
-          {[...rows].reverse().map(row => <li key={row.name}><span>{row.name}</span><strong>{row.value} {unit}</strong></li>)}
-        </ul></details>
+        <Bars rows={rows} unit={unit} />
+        <details><summary>Exact results by date</summary><table className="progress-table">
+          <caption className="count-accessible">Exercise results by date</caption>
+          <thead><tr><th scope="col">Date</th><th scope="col">Result ({unit})</th></tr></thead>
+          <tbody>{[...rows].reverse().map(row => <tr key={row.name}><th scope="row">{row.name}</th><td>{row.value}</td></tr>)}</tbody>
+        </table></details>
       </> : <p>No recorded values for this measure.</p>}
     </section>}
     {!!weeks.size && <section className="card"><h2>Weekly muscle volume</h2><p className="muted small">Completed working sets per primary muscle. Weeks start on Monday.</p>
@@ -215,9 +218,10 @@ export default function History() {
         {d.changes.map(c=><p key={c.date}>{label(c.date)} · {c.details.join(' · ')}</p>)}
         <CoachLink kind="change" date={d.source}>Why did my plan change?</CoachLink>
       </details>)}</section>}
-    {!current ? <p role="status">Loading history…</p> : current.error ? <p role="alert">{current.error} <button onClick={() => { setResult(null); setRetry(retry + 1) }}>Try again</button></p>
+    {!current ? <ViewStatus kind="loading" title="Loading history…" /> : current.error ?
+      <ViewStatus kind="error" title="Couldn’t load workout history" retry={() => { setResult(null); setRetry(n => n + 1) }}>{current.error}</ViewStatus>
       : <Results {...history} today={today} revision={retry} focusDate={openDay} selectedDate={openDay ? null : selectedDate} selectedSession={selectedSession} refresh={()=>setRetry(n=>n+1)} />}
-    {bodyResult?.error ? <p className="muted small" role="status">Bodyweight history couldn’t load. Workout progress is still available.</p> :
+    {bodyResult?.error ? <ViewStatus kind="error" title="Couldn’t load bodyweight history" retry={() => setRetry(n => n + 1)}>Workout progress is still available.</ViewStatus> :
       bodyResult && <MeasurementTrend rows={body} pounds={profile?.unit === 'lbs'} weightOnly />}
     <Link className="btn-ghost sm" to="/body-progress">Log a body measurement</Link>
   </Layout>

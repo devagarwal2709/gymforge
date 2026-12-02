@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import Layout from '../components/Layout.jsx'
+import ViewStatus from '../components/ViewStatus.jsx'
+import { displayDate } from '../lib/displayDate.js'
 import { useAccountData } from '../lib/accountData.jsx'
 import { useLocalDate } from '../lib/useLocalDate.js'
 import { measures, shiftDate } from '../lib/bodyProgress.js'
@@ -44,21 +46,24 @@ function Tracker({ today }) {
   }
   const estimate = result?.estimate
   const row = result?.rows.find(r => r.date === date)
-  return <div className="meal-diary"><h1>Body progress</h1>
-    {error && <p role="alert" className="error">{error} <button onClick={() => { setError(''); setRetry(n => n + 1) }}>Reload</button></p>}
-    {!result ? !error && <p role="status">Loading measurements…</p> : <>
+  return <>
+    <div className="page-header progress-heading"><h1>Body progress</h1><p className="muted">Record measurements and review your changes over time.</p></div>
+    {error && <ViewStatus kind="error" title={result ? 'Couldn’t update progress' : 'Couldn’t load measurements'}
+      retry={() => { setError(''); setRetry(n => n + 1) }}>{error}</ViewStatus>}
+    {!result ? !error && <ViewStatus kind="loading" title="Loading measurements…" /> : <div className="body-progress-layout">
       <MeasurementTrend pounds={profile?.unit==='lbs'} rows={result.rows} edit={selected=>{setDate(selected);document.getElementById('entry-date')?.focus()}} />
+      <div className="body-progress-controls meal-diary">
       <section className="card meal-fields"><h2>{row?'Edit daily entry':'Daily entry'}</h2>
         <label>Date<input id="entry-date" type="date" max={today} disabled={busy} value={date} onChange={e => { if (e.target.value && e.target.value <= today) { setDate(e.target.value); setNotice('') } }} /></label>
         <Entry pounds={profile?.unit==='lbs'} key={JSON.stringify([date,row])} row={row} busy={busy} date={date} save={r => update(() => data.saveMetric(r), 'Entry saved.')} />
-        {row && <button className="btn-ghost" disabled={busy} onClick={()=>{
-          if(window.confirm('Delete all measurements and the intake-complete mark for '+date+'?'))
+        {row && <button className="btn-ghost is-destructive" disabled={busy} onClick={()=>{
+          if(window.confirm('Delete all measurements and the intake-complete mark for '+displayDate(date)+'?'))
             update(()=>data.saveMetric({date,weightKg:null,bodyFatPct:null,waistCm:null,intakeComplete:false}),'Dated entry deleted.')
         }}>Delete this entry</button>}
       </section>
       <section className="card meal-fields"><h2>Adaptive calorie target</h2>
         {profile?.nutrition && <p>Current target · {profile.nutrition.calories} kcal/day</p>}
-        <small>Review period · {shiftDate(today, -21)} to {shiftDate(today, -1)}</small>
+        <small>Review period · {displayDate(shiftDate(today, -21))} to {displayDate(shiftDate(today, -1))}</small>
         {estimate.reason ? <p>{estimate.reason}</p> : <>
           <p>Average logged intake was {estimate.intake} kcal/day across {estimate.days} complete food days. Your seven-day average weight changed by {estimate.change.toFixed(2)} kg over {estimate.span} days.</p>
           <p>The trend suggests maintenance near {estimate.observed} kcal/day. Water shifts and incomplete records can affect this estimate. LiftStreak limits the change in estimated maintenance to 150 kcal/day from your profile estimate.</p>
@@ -67,12 +72,14 @@ function Tracker({ today }) {
         {profile?.adaptiveMaintenance != null && <button className="btn-ghost" disabled={busy} onClick={() => update(() => changeTarget(today, true), 'Profile target restored.')}>Restore profile target</button>}
       </section>
       <p role="status">{notice}</p>
-    </>}
-  </div>
+      </div>
+    </div>}
+  </>
 }
 
 export default function BodyProgress() {
   const { ready } = useAccountData()
   const [today] = useLocalDate()
-  return <Layout back="/nutrition" backLabel="Nutrition">{ready ? <Tracker key={today} today={today} /> : <p>Loading profile…</p>}</Layout>
+  return <Layout back="/nutrition" backLabel="Nutrition" pageClass="body-progress-page">{ready ? <Tracker key={today} today={today} /> :
+    <><h1>Body progress</h1><ViewStatus kind="loading" title="Loading profile…" /></>}</Layout>
 }

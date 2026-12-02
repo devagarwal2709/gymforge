@@ -8,6 +8,7 @@ import { useLocalDate } from '../lib/useLocalDate.js'
 import { catalogueFood, macros, mealTotals, mealTypes } from '../lib/meals.js'
 import { shiftDate } from '../lib/bodyProgress.js'
 import { displayDate } from '../lib/displayDate.js'
+import ViewStatus from './ViewStatus.jsx'
 
 function FoodPicker({ custom, recent, add, busy, meal, searchInput }) {
   const [query, setQuery] = useState('')
@@ -150,7 +151,8 @@ function Day({ date, today }) {
   const add = items => addTo(items, date, type, 'Added to ' + type.toLowerCase() + '.')
   const save = (kind, name, items) => mutate(JSON.stringify([kind, name, items]), id =>
     data.saveMealPreset({ id: id(0), kind, name, items }), kind === 'food' ? 'Custom food saved.' : 'Meal saved for reuse.')
-  if (!diary) return error ? <p role="alert">{error} <button onClick={() => { setError(''); setRetry(n => n + 1) }}>Try again</button></p> : <p role="status">Loading meals…</p>
+  if (!diary) return error ? <ViewStatus kind="error" title="Couldn’t load your food diary" retry={() => { setError(''); setRetry(n => n + 1) }}>{error}</ViewStatus> :
+    <ViewStatus kind="loading" title="Loading meals…" />
   const totals = mealTotals(diary.entries)
   return <>
     <div className="card meal-fields diary-quick-add">

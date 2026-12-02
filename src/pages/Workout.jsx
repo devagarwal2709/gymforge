@@ -5,6 +5,7 @@ import Count from '../components/Count.jsx'
 import CustomWorkout from './CustomWorkout.jsx'
 import Layout from '../components/Layout.jsx'
 import Modal from '../components/Modal.jsx'
+import ViewStatus from '../components/ViewStatus.jsx'
 import { DAYS } from '../data.js'
 import { planWeek } from '../lib/nutrition.js'
 import { dateKey } from '../lib/storage.js'
@@ -46,13 +47,19 @@ function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, onQuickLog, s
       <div className="sets-row">
         {data.sets.map((s, i) => {
           const next = !s.done && !all && (i === 0 || data.sets[i - 1].done)
+          const setLabel = ex.label || `Set ${i + 1}`
+          const setReps = (s.reps ?? ex.repRange) + (ex.timed ? '' : ' reps')
+          const setWeight = s.weight != null ? loadFormat.format(s.weight) + ' kg' : '—'
+          const setEffort = s.rpe != null ? 'RPE ' + s.rpe : ''
           return <div className="workout-set" key={i}>
-            <button className={'set-box' + (s.done ? ' done-set' : next ? ' active-set' : '')} aria-label={`${ex.name}, ${ex.label || `set ${i + 1}`}`} aria-pressed={s.done} disabled={saving} onClick={() => onTap(ex.id, i)}>
-              <div className="set-num">{ex.label || `Set ${i + 1}`}</div>
-              <div className="set-reps">{s.reps ?? ex.repRange}{!ex.timed && ' reps'}</div>
-              <div className="set-weight">{s.weight != null ? loadFormat.format(s.weight) + ' kg' : '—'}</div>
-              {s.rpe != null && <div className="set-weight">RPE {s.rpe}</div>}
+            <button className={'set-box' + (s.done ? ' done-set' : next ? ' active-set' : '')}
+              aria-pressed={s.done} disabled={saving} onClick={() => onTap(ex.id, i)}>
+              <div className="set-num">{setLabel}</div>
+              <div className="set-reps">{setReps}</div>
+              <div className="set-weight">{setWeight}</div>
+              {setEffort && <div className="set-weight">{setEffort}</div>}
               {records[i] && <span className="workout-pr">{records[i]}</span>}
+              <span className="count-accessible"> · {ex.name}</span>
             </button>
             {s.done && !ex.timed && <button type="button" className="amber-link small workout-set-edit"
               aria-label={`Edit ${ex.name}, set ${i + 1}`} disabled={saving} onClick={() => onEdit(ex.id, i)}>Edit</button>}
@@ -100,7 +107,8 @@ export default function Workout() {
   const preview = rawDay && /^[0-6]$/.test(rawDay) && Number(rawDay) !== dayIndex(date) ? Number(rawDay) : null
 
   if (params.get('mode') === 'custom') return <CustomWorkout />
-  if (!ready) return <Layout back="/plan" backLabel="My plan" right={<Link className="btn-ghost sm" to="/workout?mode=custom">Custom workout</Link>}>{!error && <p className="muted">Loading your workout…</p>}</Layout>
+  if (!ready) return <Layout back="/plan" backLabel="My plan" right={<Link className="btn-ghost sm" to="/workout?mode=custom">Custom workout</Link>}>
+    <h1>Workout</h1>{!error && <ViewStatus kind="loading" title="Loading your workout…" />}</Layout>
   return <WorkoutDay key={(past || date) + ':' + preview} historical={Boolean(past)} date={past || date} preview={preview} data={data}
     profile={profile} favourites={favourites} onDayChange={setDate} refreshProfile={refreshProfile} notice={notice} />
 }
@@ -177,9 +185,10 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
   if (!session) {
     return (
       <Layout back="/plan" backLabel="My plan" right={<Link className="btn-ghost sm" to="/workout?mode=custom">Custom workout</Link>}>
-        {loadingError ? <p className="error" role="alert">
-          {loadingError} <button className="amber-link" onClick={() => { setLoadingError(''); setRetry(value => value + 1) }}>Try again</button>
-        </p> : <p className="muted">Loading your workout…</p>}
+        <h1>Workout</h1>
+        {loadingError ? <ViewStatus kind="error" title="Couldn’t load your workout" retry={() => {
+          setLoadingError(''); setRetry(value => value + 1)
+        }}>{loadingError}</ViewStatus> : <ViewStatus kind="loading" title="Loading your workout…" />}
       </Layout>
     )
   }
@@ -350,8 +359,9 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     .filter(Boolean).map(record => ex.name + ' · ' + record))
   const loggedExercises = main.filter(ex => entries[ex.id].sets.some(set => set.done))
   const nextTarget = loggedExercises.find(ex => !prescription.recovery && Number.isInteger(ex.reps))
+  const recapOnly = session.endedEarly || (params.get('view') === 'recap' && loggedSets > 0)
   const recap = <WorkoutRecap id="current-workout-recap" name={prescription.name} completed={loggedSets} total={totalSets}
-    exercises={loggedExercises.length} records={records} partial={session.endedEarly}
+    exercises={loggedExercises.length} records={records} partial={session.endedEarly} standalone={recapOnly}
     next={nextTarget ? 'Aim for ' + nextTarget.repRange + ' reps on ' + nextTarget.name + ' with a manageable weight.' : undefined}>
     <div className="btn-row">
       <RecapHistoryLink date={date} id={session.id} />
@@ -384,7 +394,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     card?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   }
 
-  if (session.endedEarly || (params.get('view') === 'recap' && loggedSets > 0)) {
+  if (recapOnly) {
     return <Layout back="/history" backLabel="History" pageClass="workout-page">
       {saveError && <p className="error" role="alert">{saveError}</p>}
       {recap}

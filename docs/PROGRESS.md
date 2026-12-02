@@ -2,6 +2,14 @@
 
 Update this file at the end of every checkpoint. Last updated December 2, 2026.
 
+## UI audit Batches E and F · Library, progress, Coach, settings and QA
+
+- The exercise library uses a responsive grid with real-slug favourite buttons, removable filter chips, and a clear-all action. Search and filters are part of the URL and follow you back from exercise guides. A failed load can be retried, and a failed next page leaves the existing results visible.
+- Body Progress displays dates and units on the chart, exact values on hover, and a dated table with edit links. Workout History shows units beside results and offers exact values in a table. Desktop layouts give Body Progress and Coach more room.
+- Coach compares the current and proposed workout duration before offering Apply change or Keep current plan. The existing explicit decision endpoint still governs approval. Settings groups training, nutrition, reminders, data and privacy, and shows saved and unsaved reminder settings. Shared status cards clarify empty, loading and recoverable error states.
+- The production build, syntax check, 141 unit tests, frontend size budget and Chromium regressions passed locally. Automated accessibility checks found zero violations across 28 sampled views after the workout labels were fixed. Guest workflows used browser storage. Signed-in flows used a controlled API. Checks included 320–1440 px reflow, skip-link and dialog keyboard behavior, offline refresh, a rejected workout write, and exactly one successful sync per queued set after recovery.
+- Manual checks with a screen reader, physical phones and tablets, and the live Vercel deployment remain open. No packages or migrations were added.
+
 ## UI audit Batches C and D · Workout logging and nutrition
 
 - Scheduled workouts offer inline reps and optional weight for the next working set on desktop. Logging moves keyboard focus to the next set or recap. Set tiles still open the detailed entry, which has optional effort rating. Session options holds shorten, finish, skip and reset. Reset still requires confirmation. Completed, skipped and early-finished sessions clear their rest timer.

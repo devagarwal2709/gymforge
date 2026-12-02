@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { displayDate } from '../lib/displayDate.js'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
+import ViewStatus from '../components/ViewStatus.jsx'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { api, authenticatedFetch } from '../lib/api.js'
 
@@ -60,7 +61,7 @@ export default function Coach() {
         <h1>Your training <em>coach.</em></h1>
         <p className="muted">Ask about your plan, see what you’ve logged, or find an exercise.</p>
       </header>
-      {loading ? <p role="status">Loading your account…</p> : user
+      {loading ? <ViewStatus kind="loading" title="Loading your account…" /> : user
         ? <CoachChat key={user.id + search} preset={context} />
         : <div className="card coach-gate">
             <h2>Bring your training history</h2>
@@ -88,6 +89,8 @@ function CoachChat({ preset }) {
     }
   }
   const [chats, setChats] = useState([])
+  const [chatList, setChatList] = useState('loading')
+  const [retryList, setRetryList] = useState(0)
   const [aiEnabled, setAIEnabled] = useState(false)
   const [chatId, setChatId] = useState(null)
   const [messages, setMessages] = useState([])
@@ -95,32 +98,32 @@ function CoachChat({ preset }) {
   const [draft, setDraft] = useState(() => preset ? contextualQuestions[preset.kind] : '')
   const [context, setContext] = useState(preset)
   const [error, setError] = useState('')
+  const [failedChat, setFailedChat] = useState(null)
   const [busy, setBusy] = useState(false)
   const [loadingChat, setLoadingChat] = useState(false)
   const controller = useRef(null)
-  const messagesEnd = useRef(null)
+  const thread = useRef(null)
   const input = useRef(null)
   const opening = useRef(0)
 
   useEffect(() => {
     let active = true
+    setChatList('loading')
     api('GET', '/coach/conversations')
       .then(result => {
         if (active) {
           setChats(current => [...current, ...result.conversations.filter(chat => !current.some(item => item.id === chat.id))])
           setAIEnabled(result.aiEnabled)
+          setChatList('ready')
         }
       })
-      .catch(() => { if (active) setError('Couldn’t load your saved chats.') })
-    return () => {
-      active = false
-      opening.current++
-      controller.current?.abort()
-    }
-  }, [])
+      .catch(() => { if (active) setChatList('error') })
+    return () => { active = false }
+  }, [retryList])
+  useEffect(() => () => { opening.current++; controller.current?.abort() }, [])
 
   useEffect(() => {
-    messagesEnd.current?.scrollIntoView({ block: 'nearest' })
+    if (thread.current) thread.current.scrollTop = thread.current.scrollHeight
   }, [messages])
 
   function newChat() {
@@ -132,6 +135,7 @@ function CoachChat({ preset }) {
     setDraft('')
     setContext(null)
     setError('')
+    setFailedChat(null)
     input.current?.focus()
   }
 
@@ -139,6 +143,7 @@ function CoachChat({ preset }) {
     const request = ++opening.current
     setLoadingChat(true)
     setError('')
+    setFailedChat(null)
     try {
       const chat = await api('GET', '/coach/conversations/' + encodeURIComponent(id))
       if (request !== opening.current) return
@@ -148,7 +153,7 @@ function CoachChat({ preset }) {
       setDraft('')
       setContext(null)
     } catch {
-      if (request === opening.current) setError('Couldn’t open that chat.')
+      if (request === opening.current) setFailedChat(id)
     } finally {
       if (request === opening.current) setLoadingChat(false)
     }
@@ -161,6 +166,7 @@ function CoachChat({ preset }) {
     controller.current = request
     setBusy(true)
     setError('')
+    setFailedChat(null)
     let receivedReply = false
     try {
       const response = await authenticatedFetch('POST', '/coach/messages', {
@@ -202,7 +208,9 @@ function CoachChat({ preset }) {
       <aside className="coach-sidebar card" aria-label="Saved chats">
         <button type="button" className="btn-primary" onClick={newChat} disabled={busy}><span aria-hidden="true">＋</span> New chat</button>
         <h2>Saved chats</h2>
-        {!chats.length && <p className="muted small">Your chats will appear here.</p>}
+        {chatList === 'loading' && <p role="status" className="muted small">Loading saved chats…</p>}
+        {chatList === 'error' && <ViewStatus kind="error" title="Couldn’t load saved chats" retry={() => setRetryList(n => n + 1)} />}
+        {chatList === 'ready' && !chats.length && <p className="muted small">Your chats will appear here.</p>}
         {chats.map(chat => (
           <button key={chat.id} type="button" className="coach-history" disabled={busy}
             aria-current={chat.id === chatId ? 'true' : undefined} onClick={() => openChat(chat.id)}>
@@ -212,7 +220,7 @@ function CoachChat({ preset }) {
       </aside>
       <section className="coach-panel card" aria-label="Training conversation">
         <div className="coach-mode"><span aria-hidden="true" />{aiEnabled ? 'AI coach enabled' : 'LiftStreak guide'}</div>
-        <div className="coach-thread" role="log" aria-label="Messages" aria-busy={loadingChat}>
+        <div className="coach-thread" ref={thread} role="log" aria-label="Messages" aria-busy={loadingChat}>
           {loadingChat ? <p className="muted" role="status">Opening chat…</p> : !messages.length ? (
             <div className="coach-starters">
               <h2>What would you like to check?</h2>
@@ -228,9 +236,17 @@ function CoachChat({ preset }) {
             <article className={'coach-message ' + (message.role === 'user' ? 'coach-user' : 'coach-answer')} key={message.id}>
               <strong>{message.role === 'user' ? 'You' : 'Coach'}</strong><p>{message.text}</p>
               {message.proposal && (message.proposal.status === 'pending'
-                ? <div className="coach-actions">
-                    <button className="btn-primary" disabled={deciding || busy} onClick={() => decide(message.id, true)}>Approve change</button>
-                    <button className="btn-secondary" disabled={deciding || busy} onClick={() => decide(message.id, false)}>Keep current plan</button>
+                ? <div className="coach-proposal">
+                    <h3>Proposed workout duration</h3>
+                    <dl>
+                      <div><dt>Current plan</dt><dd>{message.proposal.from} min</dd></div>
+                      <div><dt>Suggested plan</dt><dd>{message.proposal.to} min</dd></div>
+                    </dl>
+                    <p className="small">Review the duration before applying it to your plan.</p>
+                    <div className="coach-actions">
+                      <button className="btn-primary" disabled={deciding || busy} onClick={() => decide(message.id, true)}>Apply change</button>
+                      <button className="btn-ghost" disabled={deciding || busy} onClick={() => decide(message.id, false)}>Keep current plan</button>
+                    </div>
                   </div>
                 : <p role="status">{{ approved: 'Change approved.', declined: 'Kept your current plan.', expired: 'Your plan changed since this suggestion. Ask for a new one.' }[message.proposal.status]}</p>)}
             </article>
@@ -241,13 +257,13 @@ function CoachChat({ preset }) {
           {busy && <p className="coach-wait muted" role="status">Preparing your reply<span className="count-accessible">…</span>
             {[0,1,2].map(i => <span aria-hidden="true" key={i} style={{ '--i': i }}>.</span>)}
           </p>}
-          <div ref={messagesEnd} />
         </div>
         <form className="coach-compose" onSubmit={event => { event.preventDefault(); send(draft, context) }}>
           {context && <div className="coach-context-preview">
             <span>{context.kind === 'change' ? 'Schedule change' : context.slug.replaceAll('_', ' ')} · {displayDate(context.date)}</span>
             <button type="button" className="amber-link small" onClick={() => setContext(null)}>Clear context</button>
           </div>}
+          {failedChat && <ViewStatus kind="error" title="Couldn’t open that chat" retry={() => openChat(failedChat)} />}
           {error && <p className="error" role="alert">{error}</p>}
           <label className="mono-label" htmlFor="coach-question">Your question</label>
           <textarea ref={input} id="coach-question" rows={2} maxLength={LIMIT} value={draft}

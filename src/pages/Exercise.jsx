@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
+import ViewStatus from '../components/ViewStatus.jsx'
 import ExerciseFrames from '../components/ExerciseFrames.jsx'
 import Video from '../components/Video.jsx'
 import { EXERCISES, WORKOUT } from '../data.js'
@@ -25,6 +26,7 @@ export default function Exercise() {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [retry, setRetry] = useState(0)
 
   // Library exercises come from the API. The hand-written guides need no request.
   useEffect(() => {
@@ -36,7 +38,7 @@ export default function Exercise() {
       .then(d => { if (!cancelled) setEx(d) })
       .catch(e => { if (!cancelled) setError(e.status === 404 ? 'notfound' : e.message) })
     return () => { cancelled = true }
-  }, [slug, isCurated])
+  }, [slug, isCurated, retry])
 
   const isFav = favourites?.includes(librarySlug(slug)) ?? false
   const toggleFav = async () => {
@@ -81,16 +83,19 @@ export default function Exercise() {
     }
   }, [view?.name, error])
   const fromWorkout = isCurated || state?.fromWorkout
-  const back = fromWorkout ? ['/workout', 'Back to workout'] : ['/exercises', 'Library']
+  const library = '/exercises' + (typeof state?.librarySearch === 'string' && state.librarySearch.startsWith('?') ? state.librarySearch : '')
+  const back = fromWorkout ? ['/workout', 'Back to workout'] : [library, 'Library']
 
   if (!view) {
     return (
       <Layout back={back[0]} backLabel={back[1]}>
         <div className="page-header">
-          <h1>{error === 'notfound' ? 'Exercise not found' : error ? "Couldn't load" : 'Loading…'}</h1>
-          {error && error !== 'notfound' && <p className="muted">{error}. Make sure the API is running.</p>}
-          {error && <Link to="/exercises" className="amber-link">Browse the library →</Link>}
+          <h1>{error === 'notfound' ? 'Exercise not found' : 'Exercise guide'}</h1>
         </div>
+        {error === 'notfound' ? <ViewStatus title="This exercise isn’t in the library">
+          <Link to={library} className="amber-link">Browse the library →</Link>
+        </ViewStatus> : error ? <ViewStatus kind="error" title="Couldn’t load this guide" retry={() => { setError(''); setRetry(n => n + 1) }}>{error}</ViewStatus> :
+          <ViewStatus kind="loading" title="Loading exercise guide…" />}
       </Layout>
     )
   }
@@ -145,7 +150,7 @@ export default function Exercise() {
               <h3 className="section-heading">{view.alternatives?.length ? 'Exercise alternatives' : 'Similar exercises'}</h3>
               <div className="stack">
                 {(view.alternatives?.length ? view.alternatives : view.similar).map(s => (
-                  <Link key={s.slug} to={`/exercises/${encodeURIComponent(s.slug)}`} className="card row-link">
+                  <Link key={s.slug} to={`/exercises/${encodeURIComponent(s.slug)}`} state={state} className="card row-link">
                     <div className="grow"><div className="row-name">{s.name}</div>{s.reason && <p className="muted small">{s.reason}</p>}</div><span className="muted">→</span>
                   </Link>
                 ))}

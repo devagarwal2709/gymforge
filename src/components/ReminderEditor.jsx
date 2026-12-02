@@ -5,6 +5,7 @@ import { useAuth } from '../lib/AuthProvider.jsx'
 import { read, write } from '../lib/storage.js'
 import { browserReminderKey } from '../lib/useBrowserReminders.js'
 import { reminderClock } from '../lib/trainingCheckin.js'
+import { displayDate } from '../lib/displayDate.js'
 
 const clock = minute => String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0')
 const minutes = value => {
@@ -24,10 +25,14 @@ export default function ReminderEditor({review,act,busy}){
   const [overrides, setOverrides] = useState(() => Object.fromEntries(
     Object.entries(review.settings.minutesByDay ?? {}).map(([day, value]) => [day, clock(value)])))
   const paused = review.enabled && review.settings.pausedUntil > reminderClock(review.settings.zone).date
+  const dirty = time !== clock(review.settings.minute) || zone !== review.settings.zone ||
+    days.length !== review.settings.weekdays.length || days.some(day => !review.settings.weekdays.includes(day)) ||
+    days.some(day => (overrides[day] || '') !== (review.settings.minutesByDay?.[day] == null ? '' : clock(review.settings.minutesByDay[day])))
   const zones=[...new Set([review.settings.zone,Intl.DateTimeFormat().resolvedOptions().timeZone,'UTC',...(Intl.supportedValuesOf?.('timeZone') ?? [])])]
   return <details className="reminder-editor" open={params.has('reminders') || undefined}>
     <summary><span>Training reminders <span className="reminder-status" data-enabled={review.enabled && !paused}>{paused ? 'Paused' : review.enabled ? 'On' : 'Off'}</span></span></summary>
-    <p>Reminders work while LiftStreak is open. Pick a default time and override it on individual training days.</p>
+    <p>Choose a default time in your time zone. Reminders appear in LiftStreak while it’s open.</p>
+    <p className="muted small">Saved time zone · {review.settings.zone}</p>
     <form onSubmit={e=>{
       e.preventDefault()
       const minutesByDay = Object.fromEntries(days.filter(day => overrides[day]).map(day => [day, minutes(overrides[day])]))
@@ -40,11 +45,13 @@ export default function ReminderEditor({review,act,busy}){
         onChange={e => setOverrides(current => ({ ...current, [day]: e.target.value }))}/></label>)}</div>
       <p className="muted small">Leave a day blank to use the default.</p>
     </details>}
-    <div className="btn-row"><button className="btn-primary" disabled={busy || !days.length || !time}>{review.enabled?'Save reminder':'Turn reminders on'}</button>
+    <p className="muted small">{busy ? 'Saving reminder preferences…' : dirty ? 'You have unsaved reminder changes.' :
+      review.enabled ? 'Reminder preferences saved.' : 'Reminders are off.'}</p>
+    <div className="btn-row"><button className="btn-primary" disabled={busy || !days.length || !time || (review.enabled && !dirty)}>{review.enabled?'Save reminder':'Turn reminders on'}</button>
     {review.enabled && <button className="btn-ghost" type="button" disabled={busy}
       onClick={() => act(paused ? 'resumeReminders' : 'pauseReminders')}>{paused ? 'Resume reminders' : 'Pause for a week'}</button>}
     {review.enabled && <button className="btn-ghost" type="button" disabled={busy} onClick={()=>act('disable')}>Turn off</button>}</div></form>
-    {paused && <p className="muted small">Paused until {review.settings.pausedUntil} in your reminder time zone.</p>}
+    {paused && <p className="muted small">Paused until {displayDate(review.settings.pausedUntil)} in your reminder time zone.</p>}
     {globalThis.Notification && <button className="btn-ghost sm" type="button" onClick={async () => {
       setBrowserStatus('')
       if (browser) { write(key, false); setBrowser(false); return }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
+import ViewStatus from '../components/ViewStatus.jsx'
 import { DAYS } from '../data.js'
 import { currentWeekDays } from '../lib/makeup.js'
 import TrainingReview from '../components/TrainingReview.jsx'
@@ -28,21 +29,21 @@ export default function Plan() {
   useEffect(() => {
     if (!ready) return
     let active = true
-    data.history()
+    data.history(today)
       .then(sessions => { if (active) setHistory(sessions) })
       .catch(err => { if (active) setHistoryError(err.message) })
     return () => { active = false }
-  }, [data, ready, retry])
+  }, [data, ready, retry, today])
 
-  if (!ready) return <Layout>{!error && <p className="muted">Loading your plan…</p>}</Layout>
+  if (!ready) return <Layout><h1>Training plan</h1>{!error && <ViewStatus kind="loading" title="Loading your plan…" />}</Layout>
   if (!hasTrainingProfile(p)) return <Layout><div className="card spaced"><h1>Build your plan</h1>
     <p className="muted para">Tell LiftStreak what equipment you have and how often you can train.</p>
     <Link to="/onboarding" className="btn-primary">Set up your plan</Link>
   </div></Layout>
-  if (!plan || planError) return <Layout>{planError
-    ? <p className="error" role="alert">{planError} <button className="amber-link" onClick={() => {
+  if (!plan || planError) return <Layout><h1>Training plan</h1>{planError
+    ? <ViewStatus kind="error" title="Couldn’t load your plan" retry={() => {
       setPlanError(''); setRetry(value => value + 1)
-    }}>Try again</button></p> : <p className="muted">Building your plan…</p>}</Layout>
+    }}>{planError}</ViewStatus> : <ViewStatus kind="loading" title="Building your plan…" />}</Layout>
   const n = p.nutrition
   const week = planWeek(p.planStartDate, today)
   const todayDone = history?.some(s => s.date === today && s.completed)

@@ -57,10 +57,11 @@ export function RestBar({ rest }) {
   </section>
 }
 
-export function WorkoutRecap({ id, name, completed, total, exercises, partial, records = [], next, children }) {
+export function WorkoutRecap({ id, name, completed, total, exercises, partial, records = [], next, standalone = false, children }) {
+  const Heading = standalone ? 'h1' : 'h2'
   return <section id={id} tabIndex={id ? -1 : undefined} className="card workout-recap" aria-label="Workout recap">
     <p className="eyebrow">Workout recap</p>
-    <h2>{name}</h2>
+    <Heading>{name}</Heading>
     <p><strong>{completed}{total != null && ' / ' + total}</strong> working {completed === 1 && total == null ? 'set' : 'sets'} logged · {exercises} {exercises === 1 ? 'exercise' : 'exercises'}</p>
     {partial && <p className="muted">Finished early. Your logged sets are saved.</p>}
     {!!records.length && <p><strong>Personal best:</strong> {records[0]}{records.length > 1 && ' and ' + (records.length - 1) + ' more'}</p>}

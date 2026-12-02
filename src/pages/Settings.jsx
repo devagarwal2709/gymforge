@@ -8,6 +8,7 @@ import { hasTrainingProfile } from '../lib/workoutPlan.js'
 import { useLocalDate } from '../lib/useLocalDate.js'
 import Modal from '../components/Modal.jsx'
 import ReminderEditor from '../components/ReminderEditor.jsx'
+import ViewStatus from '../components/ViewStatus.jsx'
 
 function ReminderPreferences({ today }) {
   const { ready, profile, favourites, data } = useAccountData()
@@ -34,7 +35,7 @@ function ReminderPreferences({ today }) {
   }, [data, ready, profile, favourites, today, zone, retry])
   const loaded = Boolean(state)
   useEffect(() => {
-    if (loaded && jumpToReminders) document.getElementById('settings-reminders')?.scrollIntoView({ block: 'start' })
+    if (loaded && jumpToReminders) document.getElementById('settings-reminders-title')?.focus()
   }, [loaded, jumpToReminders])
   async function act(action, date, details) {
     setBusy(true)
@@ -47,10 +48,10 @@ function ReminderPreferences({ today }) {
     } catch (err) { setError(err.message) }
     finally { setBusy(false) }
   }
-  return <section className="card settings-reminders" id="settings-reminders">
-    <h2>Time zone and reminders</h2>
+  return <section className="card settings-reminders" id="settings-reminders" aria-labelledby="settings-reminders-title">
+    <h2 id="settings-reminders-title" tabIndex={-1}>Time zone and reminders</h2>
     {state && <ReminderEditor review={state.review} act={act} busy={busy} />}
-    {!state && !error && <p role="status">Loading reminder preferences…</p>}
+    {!state && !error && <ViewStatus kind="loading" title="Loading reminder preferences…" />}
     {notice && <p role="status">{notice}</p>}
     {error && <p className="error" role="alert">{error}{!state && <button className="amber-link" onClick={() => { setError(''); setRetry(n => n + 1) }}>Try again</button>}</p>}
   </section>
@@ -74,28 +75,35 @@ export default function Settings() {
     if (!profile || profile.unit === unit) return
     setBusy(true)
     setError('')
+    setMessage('')
     try {
       const kg = profile.bodyweightKg
-      await saveProfile({ unit, bodyweightKg: kg, bodyweight: unit === 'lbs' ? Number((kg * 2.205).toFixed(2)) : kg })
+      await saveProfile({ unit, ...(Number.isFinite(kg) && kg > 0 ? {
+        bodyweightKg: kg, bodyweight: unit === 'lbs' ? Number((kg * 2.205).toFixed(2)) : kg,
+      } : {}) })
       setMessage('Units saved.')
     } catch (err) { setError(err.message) }
     finally { setBusy(false) }
   }
-  return <Layout><h1>Settings</h1><div className="settings-grid">
-    <section className="card"><h2>Profile and preferences</h2>
-      <div className="btn-row">
-        <Link className="btn-primary" to="/onboarding">Training preferences</Link>
-        <Link className="btn-ghost" to="/onboarding?setup=nutrition">Nutrition preferences</Link>
-      </div>
+  return <Layout pageClass="settings-page"><div className="page-header progress-heading"><h1>Settings</h1>
+    <p className="muted">Manage your training, nutrition, reminders and data.</p></div>
+    {(message || (error && !confirm)) && <div className="settings-feedback">
+      {message && <p className="notice" role="status">{message}</p>}
+      {error && !confirm && <p className="error" role="alert">{error}</p>}
+    </div>}
+    <div className="settings-grid">
+    <section className="card"><h2>Training and units</h2>
+      <Link className="btn-ghost" to="/onboarding">Training preferences</Link>
       {profile && <label>Bodyweight unit<select value={profile.unit} disabled={busy} onChange={event => changeUnits(event.target.value)}>
         <option value="kg">Kilograms (kg)</option><option value="lbs">Pounds (lb)</option>
       </select></label>}
       {hasTrainingProfile(profile) && <button className="btn-ghost" onClick={() => setConfirm({
         title: 'Redo training answers?',
         text: 'You’ll open a fresh training form. Your existing plan stays active until you save the new answers.',
-        label: 'Redo training answers', action: () => navigate('/onboarding?restart=training'), success: '',
+        label: 'Redo training answers', action: () => navigate('/onboarding?restart=training'), destructive: false,
       })}>Redo training answers</button>}</section>
     <section className="card stack"><h2>Nutrition</h2>
+      <Link className="btn-ghost" to="/onboarding?setup=nutrition">Nutrition preferences</Link>
       <button className="btn-ghost" disabled={!ready || busy} onClick={() => setConfirm({
         title: 'Reset this week’s meal plan?',
         text: 'Clear meal suggestions and swaps for the week of ' + displayDate(weekStart(today)) + '. Your food diary entries stay saved.',
@@ -108,15 +116,19 @@ export default function Settings() {
       })}>Reset nutrition setup</button></section>
     <ReminderPreferences today={today} />
     <section className="card stack"><h2>Workouts and measurements</h2>
-      <Link to="/history">Edit or reset a dated workout</Link><Link to="/body-progress">Edit or delete a dated body entry</Link></section>
-    {message && <p role="status">{message}</p>}{error && !confirm && <p role="alert">{error}</p>}
+      <Link className="btn-ghost" to="/history">Edit or reset a dated workout</Link>
+      <Link className="btn-ghost" to="/body-progress">Edit or delete a dated body entry</Link></section>
+    <section className="card"><h2>Privacy and account</h2>
+      <p>Review how LiftStreak stores your data and manage your account records.</p>
+      <Link className="btn-ghost" to="/privacy">Open privacy and account</Link></section>
   </div>
   <Modal open={Boolean(confirm)} titleId="settings-confirm-title" onClose={busy ? undefined : () => { setConfirm(null); setError('') }}>
     <h2 id="settings-confirm-title">{confirm?.title}</h2>
     <p>{confirm?.text}</p>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="btn-row">
-      <button type="button" className="btn-primary is-destructive" disabled={busy} onClick={reset}>{busy ? 'Saving…' : confirm?.label}</button>
+      <button type="button" className={'btn-primary' + (confirm?.destructive === false ? '' : ' is-destructive')}
+        disabled={busy} onClick={reset}>{busy ? 'Saving…' : confirm?.label}</button>
       <button type="button" className="btn-ghost" data-initial-focus disabled={busy} onClick={() => { setConfirm(null); setError('') }}>Cancel</button>
     </div>
   </Modal>

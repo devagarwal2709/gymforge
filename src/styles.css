@@ -1194,3 +1194,48 @@ label.meal-check { display:flex; align-items:center; gap:10px; padding-block:6px
   .nutrition-layout .card { padding-inline:14px; }
   .nutrition-layout .meal-pair { grid-template-columns:minmax(0,1fr); }
 }
+
+/* UI audit: library, progress, Coach and settings */
+.view-status { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:10px 18px; padding:16px; margin-block:12px; }
+.view-status p { margin-top:3px; }
+.view-status[data-kind="error"] { border-color:#A95A62; }
+.view-status[data-kind="error"] strong { color:var(--danger); }
+.view-status[data-kind="loading"]::after { content:''; width:min(100%,7rem); height:5px; border-radius:5px; background:var(--field-border); }
+.exercise-library-page,.body-progress-page,.coach-page { max-width:1120px; }
+.exercise-library-page .page-header,.progress-heading { padding-bottom:24px; margin-bottom:24px; }
+.library-filter-chips { display:flex; flex-wrap:wrap; gap:8px; margin-block:0 16px; }
+.library-filter-chips .chip { min-height:44px; }
+.library-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:12px; }
+.library-grid:empty { display:none; }
+.library-card { display:grid; grid-template-columns:minmax(0,1fr) auto; align-content:start; align-items:start; gap:8px; padding:16px; }
+.library-card:focus-within,.library-card:hover { border-color:var(--field-border); }
+.library-card-link { min-height:48px; display:block; }
+.library-card-link:hover .row-name { color:var(--amber); }
+.library-card-link .row-name { margin-bottom:4px; }
+.library-card .fav-btn { min-width:44px; min-height:44px; padding:5px; font:inherit; font-size:1.25rem; }
+.library-card .fav-btn[aria-disabled="true"] { opacity:.65; cursor:default; }
+.library-card-meta { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.progress-heading h1 { font-size:clamp(40px,6vw,64px); }
+.progress-table { width:100%; border-collapse:collapse; font-size:.9rem; }
+.progress-table :is(th,td) { text-align:left; padding:8px 5px; border-bottom:1px solid var(--border); }
+.progress-table thead th { color:var(--text-2); }
+.progress-table tbody th { font-weight:500; }
+.measurement-chart { width:100%; min-height:105px; }
+.measurement-chart text { fill:var(--text-2); font-size:14px; }
+.measurement-chart line { stroke:var(--field-border); vector-effect:non-scaling-stroke; }
+.body-progress-layout { display:grid; align-items:start; gap:16px; }
+.body-progress-layout .body-progress-controls { margin:0; min-width:0; }
+.settings-page { max-width:960px; }
+.settings-reminders h2 { scroll-margin-top:90px; }
+.settings-grid .settings-reminders { grid-column:1 / -1; }
+.coach-proposal { padding:12px; margin-top:10px; border:1px solid var(--field-border); border-radius:var(--field-radius); background:var(--field-bg); }
+.coach-proposal dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-block:8px; }
+.coach-proposal dl div { border:1px solid var(--border); border-radius:8px; padding:8px; }
+.coach-proposal dt { color:var(--text-2); font-size:.85rem; }
+.coach-proposal dd { font-weight:700; }
+.coach-proposal .coach-actions { flex-wrap:wrap; justify-content:start; }
+.coach-answer { width:100%; max-width:68ch; }
+@media (min-width:900px) {
+  .body-progress-layout { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); }
+  .coach-grid { grid-template-columns:minmax(230px,.8fr) minmax(0,2fr); gap:20px; }
+}
