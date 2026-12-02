@@ -7,7 +7,7 @@ import Modal from './Modal.jsx'
 
 const LINKS = [['/', 'Today'], ['/plan', 'Plan'], ['/workout', 'Workout'], ['/history', 'History'], ['/exercises', 'Exercises'], ['/nutrition', 'Nutrition'], ['/coach', 'Coach']]
 
-export default function Layout({ back, backLabel, right, pageClass = '', children }) {
+export default function Layout({ back, backLabel, backState, right, pageClass = '', children }) {
   const { pathname, search } = useLocation()
   const setupSection = pathname === '/onboarding'
     ? new URLSearchParams(search).get('setup') === 'nutrition' ? '/nutrition' : '/plan'
@@ -67,7 +67,7 @@ export default function Layout({ back, backLabel, right, pageClass = '', childre
       {!['/','/plan','/privacy','/login','/register','/forgot-password','/reset-password','/onboarding'].includes(pathname) && <TrainingNotice/>}
       <main id="main-content" tabIndex={-1} className={`page ${pageClass}`}>
         {(back || right) && <div className="page-tools">
-          {back && <Link to={back} className="nav-back">← {backLabel}</Link>}
+          {back && <Link to={back} state={backState} className="nav-back">← {backLabel}</Link>}
           {right}
         </div>}
         {error && <p className="error" role="alert">{error} <button className="amber-link" onClick={reload}>Try again</button></p>}

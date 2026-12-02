@@ -2,6 +2,14 @@
 
 Update this file at the end of every checkpoint. Last updated December 2, 2026.
 
+## UI audit Batch J · Exercise library and guides
+
+- Search, muscle and equipment filters are visible on the library page. More filters adds experience level and exercise type. The URL retains filters and alphabetical sort, and results show how many exercises have loaded.
+- Returning from a guide restores the loaded pages, scroll position, and keyboard focus on the selected result. If a saved exercise is removed from a favourites-only view, the list rechecks its results.
+- Guides put available demonstrations and numbered steps beside equipment, muscles and Add to workout. Curated cues and mistakes appear where available. Related exercises link to their guides. Media failures leave instructions available, and the production restriction on unverified photos remains in effect.
+- The exercise and paginated favourites endpoints accept type and name order. The unpaginated favourites endpoint once again returns the saved slugs used by account state. No database migration, package or deployment configuration changes.
+- Production build, syntax checks and all 141 tests passed. Chrome checked reflow from 320 to 1920 px, 16 automated accessibility scans, favourites, retry, return navigation, Add to workout and image fallback using fixtures. The Express route checks used a stubbed database. Live Vercel, physical devices and manual screen-reader checks remain open.
+
 ## UI audit Batch I · Workout logging, rest timer and routines
 
 - Scheduled workouts show the inline set logger at phone and desktop widths. Each exercise shows its target and last result, and extra guidance sits under Exercise details. Unsubmitted set fields stay in the current tab through navigation or reload. Saved sets retain detailed effort, editing and undo.
