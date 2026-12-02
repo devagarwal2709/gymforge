@@ -10,6 +10,7 @@ import Modal from '../components/Modal.jsx'
 import ReminderEditor from '../components/ReminderEditor.jsx'
 import ViewStatus from '../components/ViewStatus.jsx'
 import FormField from '../components/FormField.jsx'
+import { restAlertsEnabled, saveRestAlerts } from '../lib/useRestTimer.js'
 
 function ReminderPreferences({ today }) {
   const { ready, profile, favourites, data } = useAccountData()
@@ -64,6 +65,7 @@ export default function Settings() {
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   const [confirm, setConfirm] = useState(null)
+  const [restAlerts, setRestAlerts] = useState(restAlertsEnabled)
   async function reset(){
     if (!confirm) return
     setBusy(true);setError('');setMessage('')
@@ -95,6 +97,12 @@ export default function Settings() {
     <div className="settings-grid">
     <section className="card"><h2>Training and units</h2>
       <Link className="btn-ghost" to="/onboarding">Training preferences</Link>
+      <label className="meal-check"><input type="checkbox" checked={restAlerts} aria-describedby="rest-alerts-help" onChange={event => {
+        const enabled = event.target.checked
+        saveRestAlerts(enabled)
+        setRestAlerts(enabled)
+      }} />Rest timer sound and vibration</label>
+      <p id="rest-alerts-help" className="muted small">Applies to this browser when its device supports alerts.</p>
       {profile && <FormField id="settings-unit" label="Bodyweight unit"><select id="settings-unit" className="field-control" value={profile.unit} disabled={busy} onChange={event => changeUnits(event.target.value)}>
         <option value="kg">Kilograms (kg)</option><option value="lbs">Pounds (lb)</option>
       </select></FormField>}

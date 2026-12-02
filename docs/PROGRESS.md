@@ -2,6 +2,13 @@
 
 Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
+## UI audit Batch N · Motion, feedback and release QA
+
+- Shared motion timings are 140 ms for quick feedback, 190 ms for entrances and 320 ms for progress. Homepage carousel labels stay readable, and pointer-following effects, looping highlights and per-second timer movement were removed. User-triggered carousel, menu and dialog feedback respects reduced motion.
+- Shared empty, loading and error cards use consistent text and visual markers. Workout status names the set that was logged, edited, undone or removed. Rest completion stays visible until dismissed or replaced. Settings can mute rest sound and vibration in the current browser.
+- All batch G–M Chrome regression suites passed against the final build, including the 174-layout sweep, 58 route-level accessibility scans and the offline workout retry. Targeted checks also passed for reduced-motion carousel behavior, mute persistence, timer completion, library error and retry, reminder saving, reset cancellation, demo account export and deletion cancellation.
+- The production build, bundle budget, syntax checks and all 142 tests passed. Account flows used demo data. Live Vercel, physical devices and manual screen readers remain outside local verification. No dependencies or schema changes are required. Batch N closes the planned UI audit.
+
 ## UI audit Batch M · Accessibility and responsive verification
 
 - Keyboard navigation moves focus into the page after opening another route, while the skip link closes open navigation. The mobile menu and account panel scroll independently on short screens. Key navigation and table-edit controls have larger touch targets, and selected states keep a visible outline or border in forced-colors mode.

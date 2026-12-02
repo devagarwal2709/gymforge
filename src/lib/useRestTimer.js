@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
+import { read, write } from './storage.js'
+
+const alertsKey = 'gf_rest_alerts'
+export const restAlertsEnabled = () => read(alertsKey, true) !== false
+export const saveRestAlerts = enabled => write(alertsKey, enabled)
 
 function ring() {
   try {
@@ -26,6 +31,7 @@ export function useRestTimer(key, enabled = true) {
     } catch { return null }
   })
   const left = timer?.pausedSeconds ?? (timer ? Math.max(0, Math.ceil((timer.endsAt - now) / 1000)) : 0)
+  const running = Boolean(timer && !timer.pausedSeconds && left > 0)
   const stop = useCallback(() => {
     setTimer(null)
     if (enabled) {
@@ -42,7 +48,7 @@ export function useRestTimer(key, enabled = true) {
   }, [enabled, storageKey, timer])
 
   useEffect(() => {
-    if (!timer || timer.pausedSeconds) return
+    if (!running) return
     const refresh = () => setNow(Date.now())
     refresh()
     const tick = setInterval(refresh, 250)
@@ -51,13 +57,10 @@ export function useRestTimer(key, enabled = true) {
       clearInterval(tick)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [timer])
+  }, [running])
 
   useEffect(() => {
-    if (!timer || left > 0) return
-    ring()
-    const hide = setTimeout(() => setTimer(null), 3000)
-    return () => clearTimeout(hide)
+    if (timer && left === 0 && restAlertsEnabled()) ring()
   }, [timer, left])
 
   return {

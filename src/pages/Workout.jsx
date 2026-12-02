@@ -128,6 +128,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
   const [plateOpen, setPlateOpen] = useState(false)
   const [retryingSync, setRetryingSync] = useState(false)
   const [savedHere, setSavedHere] = useState(false)
+  const [setFeedback, setSetFeedback] = useState('')
   const rest = useRestTimer(JSON.stringify([user?.id ?? 'guest', date, 'planned']), !historical && preview === null)
   const stopRest = rest.stop
   const [session, setSession] = useState(null)
@@ -288,7 +289,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     </div>
   </Layout>
 
-  function tap(id, idx, quickFields) {
+  async function tap(id, idx, quickFields) {
     const today = historical ? date : dateKey()
     if (today !== date) {
       onDayChange(today)
@@ -296,8 +297,12 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     }
     const s = entries[id].sets[idx]
     const ex = exercises.find(e => e.id === id)
-    if (s.done) return update(id, idx, { done: false, weight: null, reps: null, rpe: null })
-    if (ex.timed) return update(id, idx, { done: true, weight: null, reps: null, rpe: null })
+    if (s.done || ex.timed) {
+      if (await update(id, idx, { done: !s.done, weight: null, reps: null, rpe: null })) {
+        setSetFeedback(ex.name + (s.done ? ', set ' + (idx + 1) + ' undone.' : ' complete.'))
+      }
+      return
+    }
     const last = entries[id].sets.findLast(set => set.done && set.reps) ?? progress?.[id]?.lastSet
     const drafted = readSetFields(draftFor(id, idx))
     setWeight(quickFields?.get('weight') ?? drafted.weight ?? String(last?.weight ?? ''))
@@ -318,6 +323,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
 
   async function removeSet() {
     if (!await mutate(today => data.deleteSet(today, session, pending.id, pending.idx))) return
+    setSetFeedback(pendingName + ', set ' + (pending.idx + 1) + ' deleted.')
     setPending(null)
     setAdjustment(null)
   }
@@ -329,12 +335,14 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     }
     const saved = await update(id, index, { done: true, weight: weight ?? null, reps, rpe: rpe ?? null })
     if (!saved) return false
+    const exercise = exercises.find(ex => ex.id === id)
+    setSetFeedback(exercise.name + ', set ' + (index + 1) + (editing ? ' updated.' : ' logged.'))
     if (!editing) {
       clearSetFields(draftFor(id, index))
       const next = saved.prescription?.exercises.find(ex => !ex.timed && saved.entries[ex.id].sets.some(set => !set.done))
       if (next) {
         const setIndex = saved.entries[next.id].sets.findIndex(set => !set.done)
-        rest.start(exercises.find(ex => ex.id === id).restSeconds, next.name + ' · Set ' + (setIndex + 1))
+        rest.start(exercise.restSeconds, next.name + ' · Set ' + (setIndex + 1))
       } else stopRest()
       if (quick) setFocusAfterLog(next?.id ?? 'recap')
     }
@@ -408,6 +416,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
 
   async function resetWorkout() {
     if (!await mutate(day => data.resetWorkout(day, session, recorded))) return
+    setSetFeedback('Workout reset.')
     stopRest()
     for (const ex of main) entries[ex.id].sets.forEach((_, index) => clearSetFields(draftFor(ex.id, index)))
     setAdjustment(null)
@@ -437,6 +446,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
           <button type="button" className="btn-ghost" onClick={() => setPlateOpen(true)}>Plate calculator</button>
         </div>
         {(saving || retryingSync || savedHere || session.syncPending) && <p className="muted small workout-sync" role="status">
+          {!saving && !retryingSync && setFeedback && <span>{setFeedback} </span>}
           {saving || retryingSync ? 'Saving or syncing…' : session.syncPending ? 'Saved on this device · Sync pending' : user ? 'Synced to your account' : 'Saved on this device'}
           {session.syncPending && data.sync && <button type="button" className="amber-link" disabled={saving || retryingSync} onClick={async () => {
             setRetryingSync(true)

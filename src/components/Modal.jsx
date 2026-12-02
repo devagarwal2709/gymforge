@@ -7,16 +7,8 @@ export default function Modal({ open, titleId, descriptionId, onClose, children 
   useEffect(() => {
     const dialog = modal.current
     if (open && !dialog.open) {
-      const opener = document.activeElement
       dialog.showModal()
       dialog.querySelector('[data-initial-focus]')?.focus()
-      if (opener instanceof HTMLElement && opener !== document.body &&
-          !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const from = opener.getBoundingClientRect()
-        const to = dialog.getBoundingClientRect()
-        dialog.style.transformOrigin = (from.left + from.width / 2 - to.left) + 'px ' +
-          (from.top + from.height / 2 - to.top) + 'px'
-      } else dialog.style.removeProperty('transform-origin')
     }
     if (!open && dialog.open) dialog.close()
     return () => { if (dialog.open) dialog.close() }

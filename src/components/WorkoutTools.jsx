@@ -38,13 +38,14 @@ export function PlateCalculator({ open, close }) {
 export function RestBar({ rest }) {
   const { timer, left } = rest
   if (!timer) return null
-  return <section aria-label="Rest timer" className="timer-bar visible">
+  const status = !left ? 'Rest complete' : timer.pausedSeconds ? 'Rest paused' : 'Rest timer'
+  return <section aria-label="Rest timer" className="timer-bar visible" data-complete={left === 0 || undefined}>
     <div className="timer-track" aria-hidden="true"><div style={{ width: Math.min(100, left / timer.duration * 100) + '%' }} /></div>
     <div className="nav-inner">
       <div>
-        <div className="mono-label tight">Rest timer</div>
+        <div className="mono-label tight" role="status">{status}</div>
         <div role="timer" className={'timer-value' + (left <= 10 && left > 0 ? ' urgent' : '')}>
-          {Math.floor(left / 60)}:<span className="timer-digit" key={left}>{String(left % 60).padStart(2, '0')}</span>
+          {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
         </div>
       </div>
       <div className="timer-next muted small">Up next<strong>{timer.next}</strong></div>
@@ -55,7 +56,6 @@ export function RestBar({ rest }) {
         <button className="btn-ghost sm" type="button" aria-label="+30s (add 30 seconds)" disabled={!left} onClick={() => rest.extend(30)}>+30s</button>
         <button className="btn-ghost sm" type="button" onClick={rest.stop}>{left ? 'Skip rest' : 'Dismiss'}</button>
       </div>
-      <p role="status" className="count-accessible">{!left ? 'Rest complete' : timer.pausedSeconds ? 'Rest timer paused' : 'Rest timer running'}</p>
     </div>
   </section>
 }
