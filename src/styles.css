@@ -1561,3 +1561,8 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
   .session-mobile-exercise { display:grid; gap:var(--space-1); margin-top:var(--space-2); }
   .session-mobile-exercise select { width:100%; min-height:44px; }
 }
+/* Workflow repair Batch 3: exercise guides and routines */
+.builder-search-result { flex-wrap:wrap; gap:var(--space-2); }
+.builder-search-result button { text-align:left; white-space:normal; }
+.guide-workout-choice label { display:grid; gap:var(--space-1); }
+.guide-workout-choice h2 { scroll-margin-top:100px; }

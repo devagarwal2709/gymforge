@@ -5,6 +5,7 @@ import { requireAuth } from '../auth/middleware.js'
 import { accountWorkoutPlan } from '../workout-plans.js'
 import { scheduledWorkout } from '../../src/lib/workoutPlan.js'
 import { accountError, localDate, writeAccount } from '../account-data.js'
+import { appendWorkoutExercise } from '../../src/lib/customWorkoutData.js'
 
 const router = Router()
 router.use(requireAuth)
@@ -76,6 +77,21 @@ router.patch('/:id',wrap(async(req,res)=>{
     const payload=row.kind==='set'?{...row.payload,loggedAt:old.payload.loggedAt,sessionId:old.payload.sessionId,sessionName:old.payload.sessionName,exercise:old.payload.exercise}:row.payload
     customEntry.parse({...row,payload})
     return tx.customWorkoutEntry.update({where,data:{payload},select:fields})
+  })
+  res.json(saved)
+}))
+router.post('/:id/exercises', wrap(async (req, res) => {
+  const id = z.string().uuid().parse(req.params.id)
+  const exercise = movement.parse(req.body)
+  const saved = await writeAccount(req.userId, async tx => {
+    const where = { userId_id: { userId: req.userId, id } }
+    const routine = await tx.customWorkoutEntry.findUnique({ where, select: fields })
+    if (routine?.kind !== 'routine') throw accountError(404, 'NOT_FOUND', 'Workout routine not found.')
+    let exercises
+    try { exercises = appendWorkoutExercise(routine.payload.exercises, exercise) }
+    catch (err) { throw accountError(409, 'ROUTINE_FULL', err.message) }
+    if (exercises === routine.payload.exercises) return routine
+    return tx.customWorkoutEntry.update({ where, data: { payload: { ...routine.payload, exercises } }, select: fields })
   })
   res.json(saved)
 }))

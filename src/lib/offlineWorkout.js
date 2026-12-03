@@ -67,6 +67,14 @@ export function offlineData(server, owner, notice) {
       await transaction(['workouts'],'readwrite',tx=>tx.objectStore('workouts').put(saved,customKey(saved)))
       return saved
     }) },
+    async addRoutineExercise(row, exercise) {
+      return locked(async () => {
+        await drain()
+        const saved = await server.addRoutineExercise(row, exercise, owner)
+        await transaction(['workouts'], 'readwrite', tx => tx.objectStore('workouts').put(saved, customKey(saved)))
+        return saved
+      })
+    },
     async resetCustom(date,sessionId,count) { return locked(async()=>{
       await drain()
       const {removed}=await server.resetCustom(date,sessionId,count,owner)

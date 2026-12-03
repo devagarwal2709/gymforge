@@ -6,6 +6,12 @@ export function readCustomDraft(owner) {
   catch { return null }
 }
 
+export function appendWorkoutExercise(exercises, exercise) {
+  if (exercises.some(item => item.slug === exercise.slug)) return exercises
+  if (exercises.length >= 40) throw new Error('This workout already has 40 exercises.')
+  return [...exercises, exercise]
+}
+
 export function guestCustomEntries() {
   const rows = []
   for (let i=0; i<localStorage.length; i++) {
@@ -22,6 +28,13 @@ export const guestCustom = {
   async editCustom(row) {
     if(!localStorage.getItem(prefix+row.id)) throw new Error('This record was already removed.')
     return this.saveCustom(row)
+  },
+  async addRoutineExercise(row, exercise) {
+    const saved = JSON.parse(localStorage.getItem(prefix + row.id) ?? 'null')
+    if (saved?.kind !== 'routine') throw new Error('This routine was already removed.')
+    return this.saveCustom({
+      ...saved, payload: { ...saved.payload, exercises: appendWorkoutExercise(saved.payload.exercises, exercise) },
+    })
   },
   async resetCustom(date,sessionId,count) {
     const rows=guestCustomEntries().filter(row=>row.date===date && row.payload.sessionId===sessionId)

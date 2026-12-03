@@ -4,13 +4,17 @@ import Layout from '../components/Layout.jsx'
 import ViewStatus from '../components/ViewStatus.jsx'
 import ExerciseFrames from '../components/ExerciseFrames.jsx'
 import Video from '../components/Video.jsx'
+import Modal from '../components/Modal.jsx'
 import { EXERCISES, WORKOUT } from '../data.js'
 import { fetchExercise, titleCase } from '../lib/library.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import { useAccountData } from '../lib/accountData.jsx'
+import { useAuth } from '../lib/AuthProvider.jsx'
+import { readCustomDraft } from '../lib/customWorkoutData.js'
 import { trackingLabels, trackingMode } from '../lib/exerciseTracking.js'
 import { plannedExercises } from '../lib/workoutPlan.js'
 import { VIDEOS } from '../data/videos.js'
+import { returnDestination } from '../lib/routes.js'
 
 const LEVEL_TAG = { beginner: 'amber', intermediate: 'blue', expert: 'muted' }
 
@@ -18,12 +22,14 @@ export default function Exercise() {
   const { slug } = useParams()
   const { state } = useLocation()
   const { ready, favourites, saveFavourite } = useAccountData()
+  const { user, loading } = useAuth()
   const curated = EXERCISES[slug] ?? (slug === librarySlug('squat') ? EXERCISES.squat : null)
   const meta = WORKOUT.find(e => e.id === slug)
   const isCurated = !!(curated && meta)
   const [ex, setEx] = useState(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [saveNotice, setSaveNotice] = useState('')
   const saveLock = useRef(false)
@@ -87,10 +93,14 @@ export default function Exercise() {
         ? 'Learn how to perform ' + view.name + ' and see which muscles it works.' : 'Browse the exercise library to find another movement.'
     }
   }, [view?.name, error])
-  const fromWorkout = isCurated || state?.fromWorkout
+  const workoutReturn = returnDestination(state?.workoutReturn, '')
+  const workout = /^\/workout(?:\?|$)/.test(workoutReturn) ? workoutReturn : ''
+  const customWorkout = new URLSearchParams(workout.split('?')[1]).get('mode') === 'custom'
+  const fromWorkout = workout || isCurated || state?.fromWorkout
   const library = '/exercises' + (typeof state?.librarySearch === 'string' && state.librarySearch.startsWith('?') ? state.librarySearch : '')
-  const back = fromWorkout ? ['/workout', 'Workout'] : [library, 'Exercise library']
-  const backState = !fromWorkout && state?.libraryKey ? { restoreLibrary: state.libraryKey } : undefined
+  const back = fromWorkout ? [workout || '/workout', customWorkout ? 'Custom workout' : 'Workout'] : [library, 'Exercise library']
+  const backState = fromWorkout ? { focusExercise: state?.focusExercise }
+    : state?.libraryKey ? { restoreLibrary: state.libraryKey } : undefined
 
   if (!view) {
     return (
@@ -111,6 +121,9 @@ export default function Exercise() {
   const alternatives = view.alternatives?.length ? view.alternatives : curated?.alt ? [{ ...curated.alt, slug: 'Goblet_Squat' }] : []
   const similar = view.similar?.filter(item => !alternatives.some(alt => alt.slug === item.slug)) ?? []
   const steps = curated?.steps ?? view.plain?.map(text => ['', text])
+  const selected = { slug: actualSlug, name: view.name, mode: view.mode,
+    primary: ex?.primary ?? plannedExercises.get(actualSlug)?.primary }
+  const activeCustom = !loading && readCustomDraft(user?.id ?? 'guest')?.sessionId
 
   return (
     <Layout back={back[0]} backLabel={back[1]} backState={backState} pageClass="exercise-guide-page">
@@ -141,9 +154,7 @@ export default function Exercise() {
             <div><dt>Primary muscles</dt><dd>{view.primary.join(', ') || 'None listed'}</dd></div>
             {view.secondary.length > 0 && <div><dt>Secondary muscles</dt><dd>{view.secondary.join(', ')}</dd></div>}
           </dl>
-          <Link className="btn-primary" to="/workout?mode=custom" state={{
-            addExercise: { slug: actualSlug, name: view.name, mode: view.mode, primary: ex?.primary ?? plannedExercises.get(actualSlug)?.primary },
-          }}>Add to workout</Link>
+          <button type="button" className="btn-primary" onClick={() => setChoosing(true)}>Add to workout</button>
         </aside>
         <section className="guide-instructions" aria-labelledby="guide-technique-title">
           <h2 id="guide-technique-title">How to do it</h2>
@@ -171,6 +182,16 @@ export default function Exercise() {
           <Related title="Similar exercises" items={similar} state={state} />
         </div>}
       </div>
+      <Modal open={choosing} titleId="add-exercise-title" descriptionId="add-exercise-copy" onClose={() => setChoosing(false)}>
+        <h2 id="add-exercise-title">Add {view.name}</h2>
+        <p className="muted" id="add-exercise-copy">Choose where to use this exercise.</p>
+        <div className="stack">
+          {[['routine', 'Add to a routine'], ['one-off', activeCustom ? 'Add to current custom workout' : 'Start a one-off workout']].map(([kind, label]) =>
+            <Link key={kind} className={kind === 'routine' ? 'btn-primary' : 'btn-ghost'} to={customWorkout ? workout : '/workout?mode=custom'}
+              state={{ guideAdd: { kind, exercise: selected } }}>{label}</Link>)}
+          <button type="button" className="btn-ghost" onClick={() => setChoosing(false)}>Cancel</button>
+        </div>
+      </Modal>
     </Layout>
   )
 }

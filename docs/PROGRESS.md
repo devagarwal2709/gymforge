@@ -4,6 +4,13 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Workflow repair Batch 3 · Exercise discovery and custom routines
+
+- Exercise library results retain their search, filters and sort in the URL. Returning from a guide restores loaded pages, focus and scroll in the same tab, including after refreshing the guide. A changed favourites list is checked again before showing results.
+- Exercise guides offer a routine or one-off workout choice. Add an exercise to a named routine, keep it in the routine draft, or start a separate one-off and return to the earlier draft when it finishes. Confirm separately before adding to an active custom workout. Logged sets stay with the same session.
+- A guide opened from a workout links back to the same dated workout or custom builder with its search intact. Saved routines have distinct Use, Edit and Duplicate actions. Previewing a guide, choosing an option or using a saved routine to log a session does not save edits to the routine.
+- Local verification covered 157 unit tests, the production build and bundle budget, Chrome at 1440 and 390 pixels, and authenticated routine saves in disposable PostgreSQL. The routine append validates capacity, avoids duplicate exercises and keeps both additions when requests happen together. No dependencies, migrations or seeds are required.
+
 ## Workflow repair Batch 2 · Workout logging and plan adjustments
 
 - Completed scheduled sets show a Logged state and a separate Edit action. Removing a measured set asks for confirmation. Scheduled and custom workouts offer Undo last log after saving. The same tab retains unsubmitted fields on refresh. The save status distinguishes browser saves, queued writes and account sync.

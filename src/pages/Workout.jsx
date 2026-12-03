@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { currentWeekDays } from '../lib/makeup.js'
 import Count from '../components/Count.jsx'
 import CustomWorkout from './CustomWorkout.jsx'
@@ -24,6 +24,7 @@ import { clearSetFields, readSetFields, setDraftKey, writeSetFields } from '../l
 const loadFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
 
 function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, onQuickLog, draftKey, detailedOpen, saving, progress, date }) {
+  const { pathname, search } = useLocation()
   const all = data.sets.every(s => s.done)
   const records = progress ? personalRecords(data.sets, progress.previous) : []
   const target = progress?.suggestion
@@ -39,7 +40,8 @@ function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, onQuickLog, d
         <div className="grow"><h3 className="exercise-name">{ex.name}</h3>
           <p className="muted small">{ex.timed ? ex.muscles : `${ex.sets} sets × ${ex.repRange} reps · ${ex.restSeconds}s rest`}</p></div>
         {active && !all && !ex.timed && <span className="badge amber">Up next</span>}
-        <Link to={`/exercises/${encodeURIComponent(ex.guide ?? ex.id)}`} state={{ fromWorkout: true }} className="amber-link small">How to →</Link>
+        <Link to={`/exercises/${encodeURIComponent(ex.guide ?? ex.id)}`}
+          state={{ workoutReturn: pathname + search, focusExercise: ex.id }} className="amber-link small">How to →</Link>
       </div>
       {last && <p className="muted small workout-last"><strong>Last session</strong> · {last.reps} reps{last.weight != null ? ' at ' + loadFormat.format(last.weight) + ' kg' : ''}</p>}
       <div className="sets-row">
@@ -128,6 +130,7 @@ export default function Workout() {
 
 function WorkoutDay({ historical, date, preview, data, onDayChange, profile, favourites, refreshProfile, notice }) {
   const { user } = useAuth()
+  const { state } = useLocation()
   const [params, setParams] = useSearchParams()
   const [plateOpen, setPlateOpen] = useState(false)
   const [retryingSync, setRetryingSync] = useState(false)
@@ -196,6 +199,11 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     target?.focus()
     setFocusAfterLog(null)
   }, [focusAfterLog, saving])
+
+  const hasPrescription = Boolean(session?.prescription)
+  useEffect(() => {
+    if (hasPrescription && state?.focusExercise) document.getElementById('lift-' + state.focusExercise)?.focus()
+  }, [hasPrescription, state?.focusExercise])
 
   if (!session) {
     return (

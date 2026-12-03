@@ -4,12 +4,29 @@ import Layout from '../components/Layout.jsx'
 import ViewStatus from '../components/ViewStatus.jsx'
 import { fetchExercises, fetchExerciseMeta, titleCase } from '../lib/library.js'
 import { useAccountData } from '../lib/accountData.jsx'
+import { useAuth } from '../lib/AuthProvider.jsx'
 import { trackingLabels } from '../lib/exerciseTracking.js'
 
 const PAGE = 30
 const recentKey = 'gf-exercise-searches'
+const browseKey = 'gf-exercise-browse'
 const emptyFilters = { q: '', muscle: '', equipment: '', level: '', category: '', favOnly: false }
-let lastBrowse = null
+let recentBrowses
+
+function browseSnapshots() {
+  if (!recentBrowses) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(browseKey))
+      recentBrowses = Array.isArray(saved) ? saved.filter(item => Array.isArray(item?.items)) : []
+    } catch { recentBrowses = [] }
+  }
+  return recentBrowses
+}
+
+function rememberBrowse(snapshot) {
+  recentBrowses = [snapshot, ...browseSnapshots().filter(item => item.key !== snapshot.key)].slice(0, 3)
+  try { sessionStorage.setItem(browseKey, JSON.stringify(recentBrowses)) } catch {}
+}
 
 function Filter({ label, value, choices = [], change }) {
   return <label>{label}<select className="select" value={value} onChange={e => change(e.target.value)}>
@@ -37,6 +54,7 @@ function useDebounced(value, ms) {
 
 export default function Exercises() {
   const { data, ready, favourites, saveFavourite } = useAccountData()
+  const { user } = useAuth()
   const [params, setParams] = useSearchParams()
   const { search, state, key } = useLocation()
   const navigationType = useNavigationType()
@@ -51,8 +69,9 @@ export default function Exercises() {
   const favouritesButton = useRef(null)
   const searchField = useRef(null)
   const cardLinks = useRef(new Map())
-  const restore = useRef(lastBrowse?.search === search &&
-    (state?.restoreLibrary === lastBrowse.key || (navigationType === 'POP' && key === lastBrowse.key)) ? lastBrowse : null)
+  const [savedBrowse] = useState(() => browseSnapshots().find(item => item.search === search &&
+    (state?.restoreLibrary === item.key || (navigationType === 'POP' && key === item.key))))
+  const restore = useRef(savedBrowse)
   const [returnPosition, setReturnPosition] = useState(null)
   const [meta, setMeta] = useState(() => restore.current?.meta ?? null)
   const [retry, setRetry] = useState(0)
@@ -79,6 +98,7 @@ export default function Exercises() {
   }
   const set = (key, value) => updateFilters({ [key]: value })
   const { muscle, equipment, level, category, favOnly } = f
+  const browseOwner = favOnly ? user?.id ?? 'guest' : ''
   const activeFilters = Object.entries({ muscle, equipment, level, category }).filter(([, value]) => value)
   const advancedCount = Number(Boolean(level)) + Number(Boolean(category))
   const filteredFavourites = favOnly ? favourites : undefined
@@ -107,7 +127,7 @@ export default function Exercises() {
     setPageError('')
     const previous = restore.current
     restore.current = null
-    if (previous?.search === search && previous.savedKey === savedKey) {
+    if (previous?.search === search && previous.savedKey === savedKey && previous.owner === browseOwner) {
       setItems(previous.items); setTotal(previous.total); setLoading(false)
       setReturnPosition(previous)
       return
@@ -116,20 +136,26 @@ export default function Exercises() {
     setItems([])
     setTotal(0)
     loadPage(0)
-      .then(d => { if (!cancelled) { setItems(d.items); setTotal(d.total) } })
+      .then(d => {
+        if (cancelled) return
+        setItems(d.items)
+        setTotal(d.total)
+        if (previous) setReturnPosition(previous)
+      })
       .catch(e => { if (!cancelled) setError(e.message) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true; pageRequest.current++ }
-  }, [readyForQuery, loadPage, retry, savedKey, search, waitingForQuery])
+  }, [readyForQuery, loadPage, retry, savedKey, search, waitingForQuery, browseOwner])
 
   useEffect(() => {
     if (!returnPosition) return
     const link = cardLinks.current.get(returnPosition.slug)
     const restored = returnPosition.top != null && Boolean(link)
     if (restored) window.scrollBy({ top: link.getBoundingClientRect().top - returnPosition.top, behavior: 'instant' })
-    link?.focus({ preventScroll: restored })
+    if (link) link.focus({ preventScroll: restored })
+    else (f.favOnly ? favouritesButton : searchField).current?.focus()
     setReturnPosition(null)
-  }, [returnPosition])
+  }, [returnPosition, f.favOnly])
 
   async function more() {
     if (loading || waitingForQuery) return
@@ -237,7 +263,8 @@ export default function Exercises() {
               ref={node => { if (node) cardLinks.current.set(e.slug, node); else cardLinks.current.delete(e.slug) }}
               className="library-card-link" onClick={event => {
                 remember(f.q)
-                lastBrowse = { search, key, items, total, savedKey, meta, slug: e.slug, top: event.currentTarget.getBoundingClientRect().top }
+                rememberBrowse({ search, key, items, total, savedKey, meta, owner: browseOwner, slug: e.slug,
+                  top: event.currentTarget.getBoundingClientRect().top })
               }}>
               <h2 className="row-name">{e.name}</h2>
               <p>{[e.primary.map(titleCase).join(', '), titleCase(e.equipment)].filter(Boolean).join(' · ')}</p>

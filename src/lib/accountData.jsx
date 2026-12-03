@@ -249,6 +249,7 @@ const serverData = {
     return (await api('GET', '/custom-workouts?' + query, undefined, owner)).rows
   },
   editCustom: (row,owner) => api('PATCH','/custom-workouts/'+row.id,row,owner),
+  addRoutineExercise: (row, exercise, owner) => api('POST', '/custom-workouts/' + row.id + '/exercises', exercise, owner),
   resetCustom: (date,sessionId,count,owner) => api('POST','/custom-workouts/reset',{date,sessionId,count},owner),
   removeCustom: (row,owner) => api('DELETE','/custom-workouts/'+row.id,undefined,owner),
   saveCustom: (row, owner) => api('POST', '/custom-workouts', row, owner),
