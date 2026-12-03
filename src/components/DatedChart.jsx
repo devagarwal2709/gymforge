@@ -18,7 +18,8 @@ export default function DatedChart({ points, label, unit }) {
   const index = active != null ? Math.min(active, points.length - 1) : null
   const selected = index == null ? null : points[index]
   return <figure className="dated-chart">
-    <figcaption>{label} ({unit}) by date <span className="muted small">· {displayDate(first.date, 'short')}{span > 0 && '–' + displayDate(last.date, 'short')}</span></figcaption>
+    <figcaption>{label} ({unit}) by date <span className="muted small">· {displayDate(first.date, 'short')}{span > 0 && '–' + displayDate(last.date, 'short')}
+      {' · '}{points.length} {points.length === 1 ? 'entry' : 'entries'}</span></figcaption>
     <div tabIndex={0} className="dated-plot" role="group" aria-label={label + ' chart. Use the left and right arrow keys to review logged points.'}
       onFocus={() => setActive(current => current ?? 0)} onBlur={() => setActive(null)} onKeyDown={event => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return

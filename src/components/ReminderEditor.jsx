@@ -31,21 +31,26 @@ export default function ReminderEditor({review,act,busy}){
   const zones=[...new Set([review.settings.zone,Intl.DateTimeFormat().resolvedOptions().timeZone,'UTC',...(Intl.supportedValuesOf?.('timeZone') ?? [])])]
   return <details className="reminder-editor" open={params.has('reminders') || undefined}>
     <summary><span>Training reminders <span className="reminder-status" data-enabled={review.enabled && !paused}>{paused ? 'Paused' : review.enabled ? 'On' : 'Off'}</span></span></summary>
-    <p>Choose a default time in your time zone. Reminders appear in LiftStreak while it’s open.</p>
+    <p>Reminders appear while LiftStreak is open. You can also enable browser alerts on this device.</p>
     <p className="muted small">Saved time zone · {review.settings.zone}</p>
     <form onSubmit={e=>{
       e.preventDefault()
+      if (busy || (review.enabled && !dirty)) return
       const minutesByDay = Object.fromEntries(days.filter(day => overrides[day]).map(day => [day, minutes(overrides[day])]))
       if(days.length && time)act('enable',undefined,{settings:{minute:minutes(time),zone,weekdays:[...days].sort(),minutesByDay}})
-    }}><div className="checkin-fields"><label>Default reminder time<input type="time" required value={time} onChange={e=>setTime(e.target.value)}/></label>
-    <label>Time zone<select value={zone} onChange={e=>setZone(e.target.value)}>{zones.map(z=><option key={z}>{z}</option>)}</select></label></div>
-    <fieldset><legend>Reminder days</legend><div className="weekday-buttons">{DAYS.map((d,i)=><button type="button" className="btn-ghost" key={d} aria-pressed={days.includes(i)} onClick={()=>setDays(current=>current.includes(i)?current.filter(n=>n!==i):[...current,i])}>{d}</button>)}</div></fieldset>
+    }}><div className="checkin-fields"><label>Default reminder time<input type="time" required disabled={busy} value={time} onChange={e=>setTime(e.target.value)}/></label>
+    <label>Time zone<select disabled={busy} value={zone} onChange={e=>setZone(e.target.value)}>{zones.map(z=><option key={z}>{z}</option>)}</select></label></div>
+    <fieldset disabled={busy}><legend>Reminder days</legend><div className="weekday-buttons">{DAYS.map((d,i)=><button type="button" className="btn-ghost" key={d} aria-pressed={days.includes(i)} onClick={()=>setDays(current=>current.includes(i)?current.filter(n=>n!==i):[...current,i])}>{d}</button>)}</div></fieldset>
     {!!days.length && <details><summary>Set different times by day</summary>
-      <div className="checkin-fields">{[...days].sort().map(day => <label key={day}>{DAYS[day]}<input type="time" value={overrides[day] ?? ''}
-        onChange={e => setOverrides(current => ({ ...current, [day]: e.target.value }))}/></label>)}</div>
-      <p className="muted small">Leave a day blank to use the default.</p>
+      <p className="muted small">A day’s own time takes priority. Blank days use the default time.</p>
+      <div className="checkin-fields">{[...days].sort().map(day => <div key={day}>
+        <label>{DAYS[day]}<input type="time" disabled={busy} value={overrides[day] ?? ''}
+          onChange={e => setOverrides(current => ({ ...current, [day]: e.target.value }))}/></label>
+        {overrides[day] && <button className="amber-link small" type="button" disabled={busy}
+          aria-label={'Use default time for ' + DAYS[day]} onClick={() => setOverrides(current => ({ ...current, [day]: '' }))}>Use default time</button>}
+      </div>)}</div>
     </details>}
-    <p className="muted small">{busy ? 'Saving reminder preferences…' : dirty ? 'You have unsaved reminder changes.' :
+    <p className="muted small" role="status">{busy ? 'Saving reminder preferences…' : dirty ? 'You have unsaved reminder changes.' :
       review.enabled ? 'Reminder preferences saved.' : 'Reminders are off.'}</p>
     <div className="btn-row"><button className="btn-primary" disabled={busy || !days.length || !time || (review.enabled && !dirty)}>{review.enabled?'Save reminder':'Turn reminders on'}</button>
     {review.enabled && <button className="btn-ghost" type="button" disabled={busy}

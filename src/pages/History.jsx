@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { displayDate } from '../lib/displayDate.js'
+import { displayDate, validDateKey } from '../lib/displayDate.js'
 import { customSessions } from '../lib/customSessions.js'
 import { setText } from '../lib/exerciseTracking.js'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import ViewStatus from '../components/ViewStatus.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
@@ -29,7 +29,16 @@ function Bars({ rows, unit }) {
   </li>)}</ul>
 }
 
-function Results({ days, trends, weeks, refresh, selectedDate, selectedSession, focusDate, today, revision, view }) {
+function historyParams(params, changes) {
+  const next = new URLSearchParams(params)
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) next.set(key, value)
+    else next.delete(key)
+  }
+  return next
+}
+
+function Results({ days, trends, weeks, refresh, selectedDate, selectedSession, focusDate, today, revision, view, params, updateParams }) {
   const {data, profile}=useAccountData()
   const [error,setError]=useState('')
   const [resetting,setResetting]=useState(false)
@@ -40,8 +49,8 @@ function Results({ days, trends, weeks, refresh, selectedDate, selectedSession, 
     try { await data.resetCustom(day.date,day.id,count);refresh() }
     catch(err){setError(err.message)}finally{setResetting(false)}
   }
-  const [choice, setChoice] = useState('')
-  const [metric, setMetric] = useState('weight')
+  const choice = params.get('exercise')
+  const metric = params.get('metric') ?? 'weight'
   const [records, setRecords] = useState(null)
   const slug = trends.has(choice) ? choice : trends.keys().next().value
   useEffect(() => {
@@ -73,20 +82,21 @@ function Results({ days, trends, weeks, refresh, selectedDate, selectedSession, 
     {view !== 'calendar' && <p>{workouts} {workouts===1?'workout':'workouts'} · {workingSets} working {workingSets===1?'set':'sets'} in this period</p>}
     {view === 'exercise' && !trends.size && <ViewStatus title="No exercise results in this period">Log a working set to see progress here.</ViewStatus>}
     {view === 'exercise' && !!trends.size && <section className="card"><h2>Exercise progress</h2>
-      <div className="history-filters"><label>Exercise<select value={slug} onChange={e => setChoice(e.target.value)}>
+      <div className="history-filters"><label>Exercise<select value={slug} onChange={e => updateParams({ exercise: e.target.value })}>
         {Array.from(trends, ([id, lift]) => <option key={id} value={id}>{lift.name}</option>)}</select></label>
-        <label>Show<select value={selected ?? ''} onChange={e => setMetric(e.target.value)}>
+        <label>Show<select value={selected ?? ''} onChange={e => updateParams({ metric: e.target.value })}>
           {metrics.map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></label></div>
       {rows.length ? <>
         <p className="progress-best"><strong>Best this period · {best.value} {unit}</strong><span className="muted small">{best.name}</span></p>
         {records?.slug === slug && Number.isFinite(records.bests?.[selected]) &&
           <p className="muted small">All-time best across workouts · {records.bests[selected]} {unit}</p>}
+        <div className="history-chart-grid">
         <DatedChart key={slug + selected} points={rows} unit={unit} label={trends.get(slug).name} />
-        <details><summary>Exact results by date</summary><table className="progress-table">
+        <details className="history-exact-results" open><summary>Exact results by date</summary><table className="progress-table">
           <caption className="count-accessible">Exercise results by date</caption>
           <thead><tr><th scope="col">Date</th><th scope="col">Result ({unit})</th></tr></thead>
-          <tbody>{[...rows].reverse().map(row => <tr key={row.name}><th scope="row">{row.name}</th><td>{row.value}</td></tr>)}</tbody>
-        </table></details>
+          <tbody>{[...rows].reverse().map(row => <tr key={row.date}><th scope="row">{row.name}</th><td>{row.value}</td></tr>)}</tbody>
+        </table></details></div>
       </> : <p>No recorded values for this measure.</p>}
     </section>}
     {view === 'exercise' && !!weeks.size && <section className="card"><h2>Weekly muscle volume</h2><p className="muted small">Completed working sets per primary muscle. Weeks start on Monday.</p>
@@ -144,17 +154,20 @@ export default function History() {
   const { data, ready, profile, favourites } = useAccountData()
   const [today] = useLocalDate()
   const [entryDate,setEntryDate]=useState(today)
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const updateParams = changes => setParams(current => historyParams(current, changes))
   const view = views.some(([id]) => id === params.get('view')) ? params.get('view') : 'log'
-  const selectedDate = params.get('date')
+  const requestedDate = params.get('date')
+  const selectedDate = validDateKey(requestedDate) ? requestedDate : null
   const selectedSession = params.get('session')
-  const [page, setPage] = useState(() => {
-    const offset = dayNumber(historyRange(today, 0).from) - dayNumber(selectedDate ?? today)
-    return Number.isFinite(offset) && offset > 0 ? Math.ceil(offset / 28) : 0
-  })
+  const explicitPage = params.get('page') ?? ''
+  const offset = dayNumber(historyRange(today, 0).from) - dayNumber(selectedDate ?? today)
+  const page = /^\d{1,4}$/.test(explicitPage) ? Number(explicitPage) : Math.min(9999, Math.max(0, Math.ceil(offset / 28)))
   const [retry, setRetry] = useState(0)
-  const [type, setType] = useState('all')
-  const [focusDate, setFocusDate] = useState('')
+  const requestedType = params.get('type')
+  const type = (view === 'log' || view === 'exercise') && ['scheduled', 'custom'].includes(requestedType) ? requestedType : 'all'
+  const [exportNotice, setExportNotice] = useState(null)
   const { from, to } = historyRange(today, page)
   const [result, setResult] = useState(null)
   useEffect(() => {
@@ -195,30 +208,39 @@ export default function History() {
     const workout = scheduledWorkout(plan, date)
     if (workout) upcoming.set(date, workout)
   }
-  const openDay = focusDate >= from && focusDate <= calendarEnd ? focusDate : ''
+  const openDay = view === 'calendar' && selectedDate >= from && selectedDate <= calendarEnd ? selectedDate : ''
   const nextSession = upcoming.get(openDay)
   const visibleChanges = current?.changes?.filter(change => view !== 'calendar' || !openDay ||
     change.source === openDay || change.changes.some(item => item.date === openDay))
   return <Layout back="/" backLabel="Today" pageClass="history-page"><header className="page-header progress-heading"><h1>Training progress</h1></header>
     <nav className="nutrition-views" aria-label="Progress views">{views.map(([id, text]) =>
-      <Link key={id} to={id === 'log' ? '/history' : '/history?view=' + id} aria-current={view === id ? 'page' : undefined}
-        onClick={() => setFocusDate('')}>{text}</Link>)}</nav>
+      <Link key={id} to={'/history?' + historyParams(params, { view: id })} aria-current={view === id ? 'page' : undefined}>{text}</Link>)}</nav>
     {view === 'log' && <><WeeklyGoal today={today} revision={retry} />
     <details className="card"><summary>Log a forgotten workout</summary>
       <label>Workout date<input type="date" max={today} value={entryDate} onChange={e=>setEntryDate(e.target.value)}/></label>
       {entryDate && entryDate<=today && <div className="btn-row"><Link className="btn-ghost" to={'/workout?date='+entryDate}>Open scheduled workout</Link>
         <Link className="btn-ghost" to={'/workout?mode=custom&date='+entryDate}>Open custom workout</Link></div>}
     </details></>}
-    <div className="history-pager"><button className="btn-ghost" onClick={() => { setFocusDate(''); setPage(page + 1) }}>Earlier</button>
-      <strong>{label(from)} – {label(to)}</strong><button disabled={!page} className="btn-ghost" onClick={() => { setFocusDate(''); setPage(page - 1) }}>Later</button></div>
-    <div className="history-filters progress-filters">{(view === 'log' || view === 'exercise') && <label>Workouts shown<select value={type} onChange={e => { setFocusDate(''); setType(e.target.value) }}>
+    <div className="history-pager"><button className="btn-ghost" disabled={page >= 9999} onClick={() => updateParams({ page: page + 1, date: null, session: null })}>Earlier</button>
+      <strong>{label(from)} – {label(to)}</strong><button disabled={!page} className="btn-ghost" onClick={() => updateParams({ page: page - 1, date: null, session: null })}>Later</button></div>
+    <div className="history-filters progress-filters">{(view === 'log' || view === 'exercise') && <label>Workouts shown<select value={type} onChange={e => updateParams({ type: e.target.value })}>
       <option value="all">All workouts</option><option value="scheduled">Scheduled only</option><option value="custom">Custom only</option>
     </select></label>}
-      <button type="button" className="btn-ghost" disabled={!history || !bodyResult || (!history.days.length && !body.length)}
-        onClick={() => downloadProgressCsv(history.days, body, from, to)}>Export this period (CSV)</button>
+      <button type="button" className="btn-ghost" disabled={!history || !bodyResult || bodyResult.error || (!history.days.length && !body.length)}
+        onClick={() => {
+          try {
+            downloadProgressCsv(history.days, body, from, to)
+            setExportNotice({ from, to, type, text: 'CSV download started.' })
+          } catch { setExportNotice({ from, to, type, text: 'Couldn’t start the CSV download. Try again.' }) }
+        }}>Export this period (CSV)</button>
+      <small className="muted">{bodyResult?.error ? 'Reload body measurements before exporting.' :
+        'Includes ' + (type === 'all' ? 'all workouts' : type + ' workouts') + ' and body measurements for this period.'}</small>
+      {bodyResult?.error && <button type="button" className="amber-link" onClick={() => setRetry(n => n + 1)}>Retry measurements</button>}
+      {exportNotice?.from === from && exportNotice.to === to && exportNotice.type === type && <p role="status">{exportNotice.text}</p>}
     </div>
     {view === 'calendar' && history && <ProgressCalendar from={from} to={calendarEnd} days={calendarDays} upcoming={upcoming} selected={openDay}
-      onSelect={setFocusDate} today={today} start={profile?.planStartDate} schedules={current.schedules} changes={current.changes} currentPlan={Boolean(plan)} />}
+      onSelect={date => updateParams({ date, session: null, page })}
+      today={today} start={profile?.planStartDate} schedules={current.schedules} changes={current.changes} currentPlan={Boolean(plan)} />}
     {view === 'calendar' && nextSession && <section className="card stack">
       <h2>{label(openDay)} · {nextSession.name}</h2>
       <p className="muted">{nextSession.exercises.length} scheduled exercises</p>
@@ -235,9 +257,14 @@ export default function History() {
       <ViewStatus kind="error" title="Couldn’t load workout history" retry={() => { setResult(null); setRetry(n => n + 1) }}>{current.error}</ViewStatus>
       : (view !== 'calendar' || (openDay && calendarDays.some(day => day.date === openDay))) &&
         <Results {...history} days={view === 'calendar' ? calendarDays : history.days} view={view} today={today} revision={retry} focusDate={openDay}
-          selectedDate={openDay ? null : selectedDate} selectedSession={selectedSession} refresh={()=>setRetry(n=>n+1)} />)}
+          selectedDate={openDay ? null : selectedDate} selectedSession={selectedSession} refresh={()=>setRetry(n=>n+1)}
+          params={params} updateParams={updateParams} />)}
     {view === 'body' && <>{bodyResult?.error ? <ViewStatus kind="error" title="Couldn’t load bodyweight history" retry={() => setRetry(n => n + 1)}>Workout progress is still available.</ViewStatus> :
-      bodyResult ? <MeasurementTrend rows={body} pounds={profile?.unit === 'lbs'} weightOnly /> : <ViewStatus kind="loading" title="Loading measurements…" />}
+      bodyResult ? <MeasurementTrend rows={body} pounds={profile?.unit === 'lbs'} metric={params.get('measurement')}
+        onMetric={measurement => updateParams({ measurement })}
+        edit={date => navigate('/body-progress?' + historyParams(new URLSearchParams(), { date, measurement: params.get('measurement') }),
+          { state: { historyReturn: '/history?' + params } })} />
+        : <ViewStatus kind="loading" title="Loading measurements…" />}
     <Link className="btn-ghost sm" to="/body-progress">Log a body measurement</Link></>}
   </Layout>
 }

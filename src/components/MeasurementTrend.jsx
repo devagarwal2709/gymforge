@@ -7,17 +7,17 @@ import DatedChart from './DatedChart.jsx'
 export const asShown=(value,key,pounds)=>key==='weightKg' && pounds && value!=null ? Number((value*2.20462262185).toFixed(2)) : value
 export const unitFor=(key,pounds)=>key==='weightKg' && pounds ? 'lb' : measures[key].unit
 
-export default function MeasurementTrend({ rows, edit, pounds, today, weightOnly = false }) {
-  const [metric, setMetric] = useState('weightKg')
+export default function MeasurementTrend({ rows, edit, pounds, today, metric: preference, onMetric }) {
   const [range, setRange] = useState('all')
+  const metric = Object.hasOwn(measures, preference) ? preference : 'weightKg'
   const { label } = measures[metric]
   const unit=unitFor(metric,pounds)
   const from = today && range !== 'all' ? shiftDate(today, 1 - Number(range)) : ''
   const points = rows.filter(row => row[metric] != null && row.date >= from).sort((a, b) => a.date.localeCompare(b.date))
     .map(row => ({ date: row.date, value: asShown(row[metric], metric, pounds) }))
   return <section className="card meal-fields measurement-trend"><h2>{metric==='weightKg'?'Weight by date':'Measurement trends'}</h2>
-    <div className="history-filters measurement-filters">{!weightOnly && <label>Measurement<select value={metric} onChange={e => setMetric(e.target.value)}>
-      {Object.entries(measures).map(([key, m]) => <option key={key} value={key}>{m.label}</option>)}</select></label>}
+    <div className="history-filters measurement-filters"><label>Measurement<select value={metric} onChange={e => onMetric(e.target.value)}>
+      {Object.entries(measures).map(([key, m]) => <option key={key} value={key}>{m.label}</option>)}</select></label>
       {today && <label>Time range<select value={range} onChange={event => setRange(event.target.value)}>
         <option value="all">All entries</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
       </select></label>}

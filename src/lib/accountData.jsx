@@ -440,6 +440,8 @@ function AccountData({ children, loading, user }) {
         setNotice('This account already has saved data or an import decision. Your browser copy is still here.')
       } else if (result.skippedFavourites) {
         setNotice(`${result.skippedFavourites} saved exercises are missing from the library. Your browser copy is still here.`)
+      } else if (action === 'import') {
+        setNotice('Browser data copied to your account. Open History to review your workouts.')
       }
       await reload()
       if (action === 'import') setRevision(value => value + 1)
@@ -453,7 +455,7 @@ function AccountData({ children, loading, user }) {
   return (
     <AccountDataContext.Provider value={{
       data, ready: snapshot !== null, profile: snapshot?.profile, favourites: snapshot?.favourites,
-      error, reload, refreshProfile, changeTarget, resetNutrition, saveProfile, saveFavourite, notice, pendingImport: Boolean(snapshot?.pendingImport),
+      error, reload, refreshProfile, changeTarget, resetNutrition, saveProfile, saveFavourite, notice, pendingImport: snapshot?.pendingImport,
       decideImport, importBusy, importError,
     }}>
       <Fragment key={revision}>{children}</Fragment>

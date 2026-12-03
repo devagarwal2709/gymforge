@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { displayDate } from '../lib/displayDate.js'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { displayDate, validDateKey } from '../lib/displayDate.js'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import ViewStatus from '../components/ViewStatus.jsx'
@@ -31,7 +31,7 @@ function CoachReply({ text }) {
   return <>
     <p>{lines.filter(line => line !== source).join('\n')}</p>
     <div className="coach-source">
-      <span className="muted small">Source in reply</span><p>{source.slice('Source: '.length)}</p>
+      <span className="muted small">Source named in reply</span><p>{source.slice('Source: '.length)}</p>
       <Link to={source.startsWith('Source: current schedule') ? '/plan'
         : date ? '/history?date=' + date : '/history?view=calendar'} className="amber-link small">
         {source.startsWith('Source: current schedule') ? 'Open plan' : date ? 'Open workout history for ' + displayDate(date) : 'Open training calendar'} →
@@ -64,12 +64,23 @@ async function readReply(body, receive) {
 export default function Coach() {
   const { user, loading } = useAuth()
   const { search } = useLocation()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const kind = params.get('context')
   const date = params.get('date')
   const slug = params.get('exercise')
-  const context = Object.hasOwn(contextualQuestions, kind) && /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') &&
-    (kind === 'change' || slug && slug.length <= 200) ? { kind, date, ...(slug ? { slug } : {}) } : null
+  const context = useMemo(() => {
+    if (!validDateKey(date)) return null
+    if (kind === 'change') return { kind, date }
+    return (kind === 'why' || kind === 'next') && /^[a-z0-9_-]{1,200}$/i.test(slug ?? '') ? { kind, date, slug } : null
+  }, [kind, date, slug])
+  const clearContext = () => {
+    if (!context) return
+    setParams(current => {
+      const next = new URLSearchParams(current)
+      for (const key of ['context', 'date', 'exercise']) next.delete(key)
+      return next
+    }, { replace: true })
+  }
   return (
     <Layout pageClass="coach-page">
       <header className="coach-heading">
@@ -78,7 +89,7 @@ export default function Coach() {
         <p className="muted">Ask about your plan, see what you’ve logged, or find an exercise.</p>
       </header>
       {loading ? <ViewStatus kind="loading" title="Loading your account…" /> : user
-        ? <CoachChat key={user.id + search} preset={context} />
+        ? <CoachChat key={user.id} context={context} clearContext={clearContext} />
         : <div className="card coach-gate">
             <h2>Bring your training history</h2>
             <p>Log in to ask about your saved plan and workouts.</p>
@@ -88,7 +99,7 @@ export default function Coach() {
   )
 }
 
-function CoachChat({ preset }) {
+function CoachChat({ context, clearContext }) {
   const { reload } = useAccountData()
   const [deciding, setDeciding] = useState(false)
   async function decide(id, approve) {
@@ -111,8 +122,7 @@ function CoachChat({ preset }) {
   const [chatId, setChatId] = useState(null)
   const [messages, setMessages] = useState([])
   const [matches, setMatches] = useState([])
-  const [draft, setDraft] = useState(() => preset ? contextualQuestions[preset.kind] : '')
-  const [context, setContext] = useState(preset)
+  const [draft, setDraft] = useState(() => context ? contextualQuestions[context.kind] : '')
   const [error, setError] = useState('')
   const [failedChat, setFailedChat] = useState(null)
   const [retrySend, setRetrySend] = useState(null)
@@ -122,6 +132,12 @@ function CoachChat({ preset }) {
   const thread = useRef(null)
   const input = useRef(null)
   const opening = useRef(0)
+  useEffect(() => {
+    if (context) {
+      setDraft(contextualQuestions[context.kind])
+      setRetrySend(null)
+    }
+  }, [context])
 
   useEffect(() => {
     let active = true
@@ -150,7 +166,7 @@ function CoachChat({ preset }) {
     setMessages([])
     setMatches([])
     setDraft('')
-    setContext(null)
+    clearContext()
     setError('')
     setFailedChat(null)
     setRetrySend(null)
@@ -170,7 +186,7 @@ function CoachChat({ preset }) {
       setMessages(chat.messages)
       setMatches([])
       setDraft('')
-      setContext(null)
+      clearContext()
     } catch {
       if (request === opening.current) setFailedChat(id)
     } finally {
@@ -199,7 +215,7 @@ function CoachChat({ preset }) {
         if (event.type === 'started') {
           startedChat = event.conversationId
           setDraft('')
-          setContext(null)
+          if (selectedContext) clearContext()
           setMatches([])
           setChatId(event.conversationId)
           setMessages(current => [...current, event.message])
@@ -270,13 +286,16 @@ function CoachChat({ preset }) {
                       <div><dt>Current plan</dt><dd>{message.proposal.from} min</dd></div>
                       <div><dt>Suggested plan</dt><dd>{message.proposal.to} min</dd></div>
                     </dl>
-                    <p className="small">Apply this to change the time budget for future workouts.</p>
+                    <p className="small">{Math.abs(message.proposal.to - message.proposal.from)} minutes {message.proposal.to < message.proposal.from ? 'less' : 'more'} per future scheduled workout.</p>
                     <div className="coach-actions">
                       <button className="btn-primary" disabled={deciding || busy} onClick={() => decide(message.id, true)}>Apply change</button>
                       <button className="btn-ghost" disabled={deciding || busy} onClick={() => decide(message.id, false)}>Keep current plan</button>
                     </div>
                   </div>
-                : <p role="status">{{ approved: 'Change approved.', declined: 'Kept your current plan.', expired: 'Your plan changed since this suggestion. Ask for a new one.' }[message.proposal.status]}</p>)}
+                : <p role="status">{{
+                    approved: <>Workout duration updated to {message.proposal.to} min. <Link className="amber-link" to="/plan">View updated plan</Link></>,
+                    declined: 'Kept your current plan.', expired: 'Your plan changed since this suggestion. Ask for a new one.',
+                  }[message.proposal.status]}</p>)}
             </article>
           ))}
           {matches.length > 0 && <div className="coach-results">
@@ -286,14 +305,19 @@ function CoachChat({ preset }) {
         </div>
         <form className="coach-compose" onSubmit={event => { event.preventDefault(); send(draft, context) }}>
           {context && <div className="coach-context-preview">
-            <span>{context.kind === 'change' ? 'Schedule change' : context.slug.replaceAll('_', ' ')} · {displayDate(context.date)}</span>
-            <button type="button" className="amber-link small" onClick={() => setContext(null)}>Clear context</button>
+            <Link className="amber-link small" to={'/history?' + new URLSearchParams({ date: context.date,
+              ...(context.kind === 'change' ? { view: 'calendar' } : {}) })}>
+              {context.kind === 'change' ? 'Schedule change' : context.slug.replaceAll('_', ' ')} · {displayDate(context.date)}
+            </Link>
+            <button type="button" className="amber-link small" disabled={busy} onClick={() => {
+              clearContext(); setRetrySend(null); input.current?.focus()
+            }}>Clear context</button>
           </div>}
           {failedChat && <ViewStatus kind="error" title="Reload the saved chat" retry={() => openChat(failedChat)} />}
           {error && <p className="error" role="alert">{error}{retrySend && <> <button type="button" className="amber-link"
             onClick={() => send(retrySend.question, retrySend.context)}>Retry question</button></>}</p>}
           <label className="mono-label" htmlFor="coach-question">Your question</label>
-          <textarea ref={input} id="coach-question" rows={2} maxLength={LIMIT} value={draft}
+          <textarea ref={input} id="coach-question" rows={2} maxLength={LIMIT} value={draft} disabled={busy}
             placeholder="Ask about your training…" onChange={event => { setDraft(event.target.value); setRetrySend(null) }} />
           <div className="coach-actions">
             <span className="muted small">{draft.length}/{LIMIT}</span>

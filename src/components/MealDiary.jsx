@@ -9,7 +9,7 @@ import { useAuth } from '../lib/AuthProvider.jsx'
 import { useLocalDate } from '../lib/useLocalDate.js'
 import { catalogueFood, macros, maxMealGrams, mealTotals, mealTypes, portionGrams } from '../lib/meals.js'
 import { shiftDate } from '../lib/bodyProgress.js'
-import { displayDate } from '../lib/displayDate.js'
+import { displayDate, validDateKey } from '../lib/displayDate.js'
 import ViewStatus from './ViewStatus.jsx'
 
 const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
@@ -322,8 +322,7 @@ export default function MealDiary({ targets, canSetTargets }) {
     try { sessionStorage.setItem(draftKey, JSON.stringify(drafts)) } catch {}
   }, [draftKey, drafts])
   const requested = params.get('date') ?? ''
-  const date = requested <= today && /^\d{4}-\d{2}-\d{2}$/.test(requested) &&
-    Number.isFinite(Date.parse(requested)) && new Date(requested).toISOString().slice(0, 10) === requested ? requested : today
+  const date = requested <= today && validDateKey(requested) ? requested : today
   const draft = drafts[date] ?? {}
   const updateDraft = patch => setDrafts(current => ({ ...current, [date]: { ...current[date], ...patch } }))
   function switchDate(nextDate, action = 'keep') {

@@ -23,6 +23,11 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
   const { user, loading, logout } = useAuth()
   const { data, error, reload, notice, pendingImport, decideImport, importBusy, importError } = useAccountData()
   const [confirming, setConfirming] = useState(false)
+  const importCounts = pendingImport && [
+    [pendingImport.sessions.length, 'scheduled workout'], [pendingImport.custom.length, 'custom workout record'],
+    [pendingImport.diary?.entries.length, 'food log item'], [pendingImport.metrics.length, 'body measurement'],
+    [pendingImport.favourites.length, 'favourite'],
+  ].filter(([count]) => count)
 
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef(null)
@@ -115,10 +120,12 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
         </div>
       </Modal>
 
-      <Modal open={pendingImport} titleId="local-import-title" descriptionId="local-import-description">
+      <Modal open={Boolean(pendingImport && user?.privacyConsentAt !== null)} titleId="local-import-title" descriptionId="local-import-description">
         <h3 className="lg" id="local-import-title">Copy your browser data to this account?</h3>
         <p id="local-import-description" className="muted small">Bring your saved profile, workouts, meals, measurements, favourites and training preferences into this empty account. You can then access them on other devices.</p>
-        <p className="muted small">Your browser copy stays here either way. If you skip, LiftStreak remembers your choice for this account.</p>
+        {importCounts?.length > 0 && <p className="muted small">Ready to copy · {importCounts.map(([count, label]) =>
+          count + ' ' + label + (count === 1 ? '' : 's')).join(' · ')}</p>}
+        <p className="muted small">Import is available while the account is empty. Your browser copy stays here either way. LiftStreak remembers your choice for this account.</p>
         {importError && <p className="error" role="alert">{importError}</p>}
         <div className="btn-row">
           <button className="btn-primary grow" disabled={importBusy} onClick={() => decideImport('import')}>Import my data</button>

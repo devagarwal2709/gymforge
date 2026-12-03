@@ -1572,3 +1572,12 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
     position:sticky; top:86px; z-index:1; padding-block:var(--space-2); background:var(--surface);
   }
 }
+/* Workflow repair Batch 5: history results and preferences */
+.history-chart-grid { display:grid; align-items:start; gap:var(--space-4); }
+.history-chart-grid > * { min-width:0; }
+.privacy-page { display:grid; gap:var(--space-3); }
+.privacy-page .card button { justify-self:start; }
+@media (min-width:960px) {
+  .history-chart-grid { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); }
+  .history-chart-grid .history-exact-results { border-top:0; }
+}

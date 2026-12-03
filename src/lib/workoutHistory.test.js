@@ -2,10 +2,16 @@ import { expect, it } from 'vitest'
 import { calendarStatus, historyRange, summarizeHistory } from './workoutHistory.js'
 import { progressCsv } from './progressCsv.js'
 import { aliasMatches } from './exerciseTracking.js'
+import { validDateKey } from './displayDate.js'
 
 it('pages across a year boundary without overlap', () => {
   expect(historyRange('2026-01-01', 0)).toEqual({ from: '2025-12-08', to: '2026-01-01' })
   expect(historyRange('2026-01-01', 1).to).toBe('2025-12-07')
+})
+
+it('accepts a calendar date and rejects rolled-over or partial route dates', () => {
+  expect(validDateKey('2024-02-29')).toBe(true)
+  for (const value of [null, '2026-02-29', '2026-2-01', '2026-01-01T12:00:00Z']) expect(validDateKey(value)).toBe(false)
 })
 
 it('marks missed days only against the schedule in effect and respects saved changes', () => {

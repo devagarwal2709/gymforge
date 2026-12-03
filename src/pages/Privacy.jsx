@@ -1,41 +1,58 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
+import Modal from '../components/Modal.jsx'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { api } from '../lib/api.js'
 import { clearOffline } from '../lib/offlineWorkout.js'
 import { returnDestination } from '../lib/routes.js'
 
 export default function Privacy() {
-  const { user, logout, acceptPrivacy } = useAuth()
+  const { user, forgetSession, acceptPrivacy } = useAuth()
   const navigate = useNavigate()
+  const { state } = useLocation()
   const [params] = useSearchParams()
   const [password,setPassword] = useState('')
   const [message,setMessage] = useState('')
+  const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
+  const [deleting,setDeleting] = useState(false)
+  const [exporting,setExporting] = useState(false)
   const [accepting,setAccepting] = useState(false)
   async function consent() {
     setAccepting(true)
-    setMessage('')
+    setError('')
     try {
       await acceptPrivacy()
       navigate(returnDestination(params.get('returnTo')), { replace: true })
-    } catch (err) { setMessage(err.message) }
+    } catch (err) { setError(err.message) }
     finally { setAccepting(false) }
   }
   async function remove(event) {
     event.preventDefault()
-    if (!window.confirm('Permanently delete your LiftStreak account and saved data?')) return
+    if (busy) return
     setBusy(true)
+    setError('')
     try {
       await api('DELETE','/privacy',{password})
-      await clearOffline(user.id)
-      await logout()
-      setMessage('Account deleted.')
-    } catch (err) { setMessage(err.message) }
+      let notice = 'Account deleted.'
+      try {
+        await clearOffline(user.id)
+        const ownerPrefix = JSON.stringify([user.id]).slice(0, -1) + ','
+        for (const key of Object.keys(sessionStorage)) {
+          if (['gf-routine-draft-', 'gf-food-drafts-'].some(prefix => key === prefix + user.id) ||
+            ['gf-set-draft-', 'gf-rest-timer-', 'gf-exercise-timer-'].some(prefix => key.startsWith(prefix + ownerPrefix))) {
+            sessionStorage.removeItem(key)
+          }
+        }
+      } catch { notice = 'Account deleted. This browser couldn’t clear its offline account data.' }
+      navigate('/privacy', { replace: true, state: { deletionNotice: notice } })
+      forgetSession()
+    } catch (err) { setError(err.message) }
     finally { setPassword(''); setBusy(false) }
   }
   async function download() {
+    setExporting(true); setError(''); setMessage('')
     try {
       const account = await api('GET','/privacy/export')
       const url = URL.createObjectURL(new Blob([JSON.stringify(account,null,2)],{type:'application/json'}))
@@ -45,18 +62,41 @@ export default function Privacy() {
       link.click()
       setMessage('Your account download has started.')
       setTimeout(() => URL.revokeObjectURL(url),1000)
-    } catch (err) { setMessage(err.message) }
+    } catch (err) { setError(err.message) }
+    finally { setExporting(false) }
   }
-  return <Layout><h1>Privacy and account</h1>
+  return <Layout pageClass="privacy-page"><h1>Privacy and account</h1>
     <p>LiftStreak stores your email for login and password recovery. Your profile, body measurements, meals, workouts and Coach chats support your plans and progress. Guest records stay in this browser.</p>
     <p>Vercel hosts the app, Neon stores account records and Brevo delivers reset emails. When AI is enabled, Coach sends your question and relevant training or nutrition records to the configured AI provider.</p>
     <p>Workout sets saved offline stay on this device until they sync. Use your own browser for private training. Account deletion removes live records. Encrypted backup copies expire under the backup retention schedule.</p>
     {user?.privacyConsentAt === null && <button className="btn-primary" disabled={accepting} onClick={consent}>
       {accepting ? 'Saving your preference…' : 'I agree to this use of my data'}
     </button>}
-    {user && <section><h2>Your account data</h2><button className="btn-ghost" onClick={download}>Download my data</button>
-      <form onSubmit={remove}><label htmlFor="delete-password">Current password</label>
-        <input className="search-input" id="delete-password" type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/>
-        <button className="btn-ghost is-destructive" disabled={busy}>Delete my account</button></form></section>}
-    <p role="status">{message}</p></Layout>
+    {user && <section className="card stack"><h2>Your account data</h2>
+      <p>The JSON download includes your account profile, plans, logs, measurements, favourites, reminders and Coach chats.</p>
+      <p className="muted small">Sync offline sets first to include them in your download.</p>
+      <button className="btn-ghost" disabled={exporting} onClick={download}>{exporting ? 'Preparing download…' : 'Download my data'}</button>
+      <button className="btn-ghost is-destructive" type="button" disabled={exporting} onClick={() => {
+        setError(''); setDeleting(true)
+      }}>Delete my account</button>
+    </section>}
+    <Modal open={deleting} titleId="account-delete-title" descriptionId="account-delete-copy" onClose={busy ? undefined : () => {
+      setPassword(''); setDeleting(false); setError('')
+    }}>
+      <h2 id="account-delete-title">Permanently delete your account?</h2>
+      <p id="account-delete-copy">This removes your online account and saved records. Guest records stay in this browser. Enter your current password to confirm.</p>
+      <form className="stack" onSubmit={remove}>
+        <label>Current password<input className="search-input" type="password" autoComplete="current-password"
+          required maxLength={128} disabled={busy} value={password} onChange={event => setPassword(event.target.value)} /></label>
+        {error && <p role="alert" className="error">{error}</p>}
+        <div className="btn-row">
+          <button className="btn-primary is-destructive" disabled={busy}>{busy ? 'Deleting…' : 'Delete account permanently'}</button>
+          <button className="btn-ghost" type="button" data-initial-focus disabled={busy} onClick={() => {
+            setPassword(''); setDeleting(false); setError('')
+          }}>Cancel</button>
+        </div>
+      </form>
+    </Modal>
+    {!deleting && error && <p role="alert" className="error">{error}</p>}
+    <p role="status">{message || (!user && state?.deletionNotice)}</p></Layout>
 }

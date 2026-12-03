@@ -4,6 +4,13 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Workflow repair Batch 5 · History, Coach and account settings
+
+- History keeps the view, period, selected date and metric in its links. Desktop exercise charts sit beside exact results. The CSV action describes the included records and reports when the download starts. Body measurements open the same dated editor from History and Body Progress.
+- Coach shows the attached exercise or schedule date and lets users remove it while keeping their question. Duration proposals show the current value, suggested value and difference. Approval still requires a separate click, and approved proposals link back to Plan.
+- Reminder settings explain when alerts appear, label unsaved changes and let each day return to the default time. Import shows browser record counts after consent. The import still requires an empty account and keeps browser records. Privacy explains what the export contains and asks for the current password in the final deletion dialog.
+- Verified 160 tests, the production build and bundle budget, Chrome keyboard and layout flows from 320 to 1920 pixels, 24 automated accessibility scans, and account operations in disposable local PostgreSQL. No dependencies, migrations or seeds are required.
+
 ## Workflow repair Batch 4 · Food diary and meal plans
 
 - The diary shows the date and destination meal beside the portion editor. A date change with a portion in progress offers Keep, Move or Discard. Draft portions are stored by date in the current tab, and the selected diary date and meal-plan weekday survive switching views.

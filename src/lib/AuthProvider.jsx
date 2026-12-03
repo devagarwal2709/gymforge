@@ -37,11 +37,16 @@ export function AuthProvider({ children }) {
     setError('')
     setUser(d.user)
   }
+  const forgetSession = () => {
+    try {
+      sessionStorage.removeItem('gf-offline-owner')
+      sessionStorage.removeItem('gf-offline-workout-profile')
+    } catch {}
+    setUser(null)
+  }
   const logout = async () => {
     await api('POST', '/auth/logout')
-    sessionStorage.removeItem('gf-offline-owner')
-    sessionStorage.removeItem('gf-offline-workout-profile')
-    setUser(null)
+    forgetSession()
   }
 
   const acceptPrivacy = async () => {
@@ -49,5 +54,5 @@ export function AuthProvider({ children }) {
     setUser(current => current ? { ...current, privacyConsentAt: new Date().toISOString() } : current)
   }
 
-  return <AuthContext.Provider value={{ user, loading, error, login, register, logout, acceptPrivacy }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, loading, error, login, register, logout, forgetSession, acceptPrivacy }}>{children}</AuthContext.Provider>
 }

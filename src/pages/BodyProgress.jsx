@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import ViewStatus from '../components/ViewStatus.jsx'
 import Modal from '../components/Modal.jsx'
-import { displayDate } from '../lib/displayDate.js'
+import { displayDate, validDateKey } from '../lib/displayDate.js'
 import { useAccountData } from '../lib/accountData.jsx'
 import { useLocalDate } from '../lib/useLocalDate.js'
 import { measures, shiftDate } from '../lib/bodyProgress.js'
+import { returnDestination } from '../lib/routes.js'
 
 import MeasurementTrend, { asShown, unitFor } from '../components/MeasurementTrend.jsx'
 
@@ -26,9 +28,19 @@ function Entry({ date, row, busy, save, pounds }) {
   </form>
 }
 
-function Tracker({ today }) {
+function Tracker({ today, returnState }) {
   const { data, profile, changeTarget } = useAccountData()
-  const [date, setDate] = useState(today)
+  const [params, setParams] = useSearchParams()
+  const requestedDate = params.get('date')
+  const date = validDateKey(requestedDate) && requestedDate <= today ? requestedDate : today
+  function setField(key, value) {
+    setParams(current => {
+      const next = new URLSearchParams(current)
+      next.set(key, value)
+      return next
+    }, { replace: true, state: returnState })
+  }
+  const setDate = value => setField('date', value)
   const [result, setResult] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -42,18 +54,29 @@ function Tracker({ today }) {
   }, [data, today, retry])
   async function update(fn, message) {
     setBusy(true); setError(''); setNotice('')
-    try { await fn(); setResult(await data.progress(today)); setNotice(message); return true }
+    try {
+      await fn()
+      setNotice(message)
+      try { setResult(await data.progress(today)) } catch (err) { setError(err.message) }
+      return true
+    }
     catch (err) { setError(err.message); return false }
     finally { setBusy(false) }
   }
   const estimate = result?.estimate
   const row = result?.rows.find(r => r.date === date)
+  const loaded = Boolean(result)
+  useEffect(() => {
+    if (loaded && validDateKey(requestedDate)) document.getElementById('entry-date')?.focus()
+  }, [loaded, requestedDate])
   return <>
     <div className="page-header progress-heading"><h1>Body progress</h1><p className="muted">Record measurements and review your changes over time.</p></div>
-    {error && <ViewStatus kind="error" title={result ? 'Couldn’t update progress' : 'Couldn’t load measurements'}
+    {error && <ViewStatus kind="error" title={notice ? 'Couldn’t refresh measurements' : result ? 'Couldn’t update progress' : 'Couldn’t load measurements'}
       retry={() => { setError(''); setRetry(n => n + 1) }}>{error}</ViewStatus>}
     {!result ? !error && <ViewStatus kind="loading" title="Loading measurements…" /> : <div className="body-progress-layout">
-      <MeasurementTrend today={today} pounds={profile?.unit==='lbs'} rows={result.rows} edit={selected=>{setDate(selected);setNotice('');document.getElementById('entry-date')?.focus()}} />
+      <MeasurementTrend today={today} pounds={profile?.unit==='lbs'} rows={result.rows}
+        metric={params.get('measurement')} onMetric={measurement => setField('measurement', measurement)}
+        edit={selected=>{setDate(selected);setNotice('');document.getElementById('entry-date')?.focus()}} />
       <div className="body-progress-controls meal-diary">
       <section className="card meal-fields"><h2>{row?'Edit daily entry':'Daily entry'}</h2>
         <p className="muted small">{date === today ? 'Today · ' : 'Past entry · '}{displayDate(date)}</p>
@@ -91,7 +114,9 @@ function Tracker({ today }) {
 
 export default function BodyProgress() {
   const { ready } = useAccountData()
+  const { state } = useLocation()
   const [today] = useLocalDate()
-  return <Layout back="/history?view=body" backLabel="Body measurements" pageClass="body-progress-page">{ready ? <Tracker key={today} today={today} /> :
+  const history = returnDestination(state?.historyReturn, '/history?view=body')
+  return <Layout back={/^\/history(?:\?|$)/.test(history) ? history : '/history?view=body'} backLabel="Body measurements" pageClass="body-progress-page">{ready ? <Tracker key={today} today={today} returnState={state} /> :
     <><h1>Body progress</h1><ViewStatus kind="loading" title="Loading profile…" /></>}</Layout>
 }
