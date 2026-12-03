@@ -4,6 +4,12 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Visual implementation Batch 5 · Today startup and release QA
+
+- Reused the initial account response for the matching signed-in owner. Today shows a saved workout while its weekly history and plan details load. Slow startup offers the public homepage immediately and a retry after eight seconds. Weekly history has its own retry.
+- Verified fresh and returning guests, signed-in startup with a single account read, delayed history, sign-in failure and recovery, and a direct exercise link in local Chrome. Across Today, Library, anatomy and logging, 17 automated accessibility scans passed. Also exercised offline reload, sync and duplicate-write recovery. Build, lint and 162 unit tests passed. Terser is a development dependency for release minification. Compressed frontend size is 180,543 bytes, within the 180 KiB limit.
+- A six-page desktop and mobile visual comparison is in the workspace output folder. Baselines are from the previous walkthrough. The three original target screenshots remain unavailable for exact comparison. Live deployment is pending the owner’s push.
+
 ## Visual implementation Batch 4 · Workout logger
 
 - Scheduled and custom exercises now show a movement preview beside the set table on desktop, with stacked controls on phones. Both flows use the same illustration catalogue, exercise navigation and circular rest indicator. Warm-ups retain their own logging action. Custom timed and distance entries preserve their original units.

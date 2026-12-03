@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
 
 const AuthContext = createContext(null)
@@ -9,11 +9,12 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const initialAccount = useRef(null)
 
   // On every page load, ask the server who we are (the cookie answers it)
   useEffect(() => {
     api('GET', '/me')
-      .then(d => { sessionStorage.setItem('gf-offline-owner', d.user.id); setUser(d.user) })
+      .then(d => { sessionStorage.setItem('gf-offline-owner', d.user.id); initialAccount.current = d; setUser(d.user) })
       .catch(err => {
         const id = sessionStorage.getItem('gf-offline-owner')
         if (err instanceof TypeError && id) setUser({ id })
@@ -28,16 +29,19 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const d = await api('POST', '/auth/login', { email, password })
     sessionStorage.setItem('gf-offline-owner', d.user.id)
+    initialAccount.current = null
     setError('')
     setUser(d.user)
   }
   const register = async (email, password, consent) => {
     const d = await api('POST', '/auth/register', { email, password, consent })
     sessionStorage.setItem('gf-offline-owner', d.user.id)
+    initialAccount.current = null
     setError('')
     setUser(d.user)
   }
   const forgetSession = () => {
+    initialAccount.current = null
     try {
       sessionStorage.removeItem('gf-offline-owner')
       sessionStorage.removeItem('gf-offline-workout-profile')
@@ -54,5 +58,5 @@ export function AuthProvider({ children }) {
     setUser(current => current ? { ...current, privacyConsentAt: new Date().toISOString() } : current)
   }
 
-  return <AuthContext.Provider value={{ user, loading, error, login, register, logout, forgetSession, acceptPrivacy }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, initialAccount, loading, error, login, register, logout, forgetSession, acceptPrivacy }}>{children}</AuthContext.Provider>
 }

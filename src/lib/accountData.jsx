@@ -342,6 +342,7 @@ function guestProfile() {
 }
 
 function AccountData({ children, loading, user }) {
+  const { initialAccount } = useAuth()
 
   const [snapshot, setSnapshot] = useState(() => loading || user ? null : {
     profile: guestProfile(), favourites: getFavourites(), pendingImport: null,
@@ -367,10 +368,11 @@ function AccountData({ children, loading, user }) {
   const [importError, setImportError] = useState('')
   const [revision, setRevision] = useState(0)
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (cachedAccount = null) => {
     setError('')
     try {
-      const [me, favourites] = await Promise.all([api('GET', '/me'), api('GET', '/exercises/favourites')])
+      const account = user && cachedAccount?.user?.id === user.id ? cachedAccount : api('GET', '/me')
+      const [me, favourites] = await Promise.all([account, api('GET', '/exercises/favourites')])
       let pendingImport = null
       if (me.canImport) {
         try { pendingImport = getBrowserImport() } catch { setNotice('Browser data could not be read for import.') }
@@ -392,8 +394,12 @@ function AccountData({ children, loading, user }) {
   }, [user])
 
   useEffect(() => {
-    if (user) reload()
-  }, [user, reload])
+    if (user) {
+      const account = initialAccount.current
+      initialAccount.current = null
+      reload(account)
+    }
+  }, [user, reload, initialAccount])
 
   async function saveProfile(profile) {
     const saved = await data.saveProfile(profile)

@@ -55,7 +55,7 @@ function todayAction({ session, plan, today, customDraft, hasWorkoutRecords, has
   return null
 }
 
-function Today({ action, showHistory, trained, hasNutrition, plan, today, history, retryHistory, start }) {
+function Today({ action, showHistory, trained, hasNutrition, plan, today, history, retryHistory, historyPending, start }) {
   const links = [
     [customWorkout, 'Log a custom workout'],
     ['/nutrition?view=diary', 'Log food'],
@@ -79,7 +79,7 @@ function Today({ action, showHistory, trained, hasNutrition, plan, today, histor
       <div className="between"><h2 id="today-week-title">This week</h2>
         {action.to !== '/plan' && <Link className="nav-link" to="/plan">View plan <span aria-hidden="true">→</span></Link>}
       </div>
-      {retryHistory
+      {historyPending ? <ViewStatus kind="loading" title="Loading weekly activity…" /> : retryHistory
         ? <ViewStatus kind="error" title="Weekly activity couldn’t load" retry={retryHistory} />
         : <TrainingWeek days={currentWeekDays(plan, today)} today={today} history={history} start={start} />}
     </section>}
@@ -94,40 +94,73 @@ function Today({ action, showHistory, trained, hasNutrition, plan, today, histor
   </section>
 }
 
+function StartupStatus() {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 8000)
+    return () => clearTimeout(timer)
+  }, [])
+  return <ViewStatus kind={slow ? 'error' : 'loading'}
+    title={slow ? 'Today is taking longer than usual' : 'Loading Today…'}
+    retry={slow ? () => window.location.reload() : undefined}>
+    Checking your saved activity. <Link to="/home" className="amber-link">Open the public homepage</Link>
+  </ViewStatus>
+}
+
 export default function Home() {
   const { ready, error, data, profile, favourites } = useAccountData()
   const { user, error: authError } = useAuth()
   const [today] = useLocalDate()
   const [snapshot, setSnapshot] = useState(null)
+  const [weekly, setWeekly] = useState(null)
+  const [weekAttempt, setWeekAttempt] = useState(0)
   const [attempt, setAttempt] = useState(0)
   const customDraft = readCustomDraft(user?.id ?? 'guest')
   const trained = hasTrainingProfile(profile)
   useEffect(() => {
     if (!ready || authError) return
     let active = true
-    const workout = trained ? data.loadWorkout(today, profile, favourites).then(async session => {
-      const plan = session?.plan ?? (session?.saved ? await data.getPlan(profile, favourites).catch(() => null) : null)
-      return { session, plan }
-    }) : null
-    const activity = trained ? data.history(mondayOf(today), today)
-      : user ? data.listCustom('set', shiftDate(today, -28), today) : Promise.resolve().then(getBrowserImport)
-    Promise.allSettled([workout, activity]).then(([workoutResult, activityResult]) => {
-      if (!active) return
-      const { session, plan } = workoutResult.value ?? {}
-      const records = activityResult.value
-      const browser = !trained && !user ? records : null
-      setSnapshot({ date: today, data, attempt, session, plan, history: trained ? records : null,
-        credited: trained && records?.find(row => row.date === today && row.customSessionId),
-        hasWorkoutRecords: !trained && (user ? Boolean(records?.length) :
-          Boolean(browser?.sessions.some(session => session.sets.some(set => set.done)) || browser?.custom.some(row => row.kind === 'set'))),
-        hasBrowserActivity: Boolean(browser),
-        historyUnavailable: trained && activityResult.status === 'rejected',
-        failed: workoutResult.status === 'rejected' || (!trained && activityResult.status === 'rejected') })
-    })
+    async function loadToday() {
+      if (trained) {
+        const session = await data.loadWorkout(today, profile, favourites)
+        const plan = session?.plan
+        return { session, plan }
+      }
+      if (user) {
+        const records = await data.listCustom('set', shiftDate(today, -28), today)
+        return { hasWorkoutRecords: Boolean(records?.length) }
+      }
+      const browser = getBrowserImport()
+      return { hasBrowserActivity: Boolean(browser), hasWorkoutRecords: Boolean(
+        browser?.sessions.some(session => session.sets.some(set => set.done)) || browser?.custom.some(row => row.kind === 'set')) }
+    }
+    function publish(values) {
+      if (active) setSnapshot({ date: today, data, attempt, ...values })
+    }
+    loadToday().then(async result => {
+      publish(result)
+      if (active && result.session?.saved && !result.plan) {
+        const plan = await data.getPlan(profile, favourites).catch(() => null)
+        if (plan) publish({ ...result, plan })
+      }
+    }).catch(() => publish({ failed: true }))
     return () => { active = false }
   }, [ready, authError, attempt, trained, data, profile, favourites, today, user])
+  useEffect(() => {
+    if (!ready || authError || !trained) return
+    let active = true
+    const publish = values => {
+      if (active) setWeekly({ today, data, weekAttempt, ...values })
+    }
+    const timer = setTimeout(() => publish({ error: true }), 8000)
+    data.history(mondayOf(today), today).then(records => publish({ records }))
+      .catch(() => publish({ error: true })).finally(() => clearTimeout(timer))
+    return () => { active = false; clearTimeout(timer) }
+  }, [ready, authError, trained, today, data, weekAttempt])
+  const week = weekly?.today === today && weekly?.data === data && weekly.weekAttempt === weekAttempt ? weekly : null
+  const credited = week?.records?.find(row => row.date === today && row.customSessionId)
   const current = snapshot?.date === today && snapshot?.data === data && snapshot?.attempt === attempt ? snapshot : null
-  const action = current && (todayAction({ ...current, today, customDraft }) || (user && !trained
+  const action = current && (todayAction({ ...current, today, customDraft, credited }) || (user && !trained
       ? { title: 'Make a start', label: 'Build a workout plan', to: '/onboarding', detail: 'Build a routine, log a workout you already do, or set up nutrition on its own.' }
       : null))
   const retryToday = () => setAttempt(value => value + 1)
@@ -139,15 +172,15 @@ export default function Home() {
   } else if (error && !ready) {
     content = <Link to="/home" className="amber-link">Open the public homepage</Link>
   } else if (!ready || !current) {
-    content = <ViewStatus kind="loading" title="Loading Today…">Checking your saved activity.</ViewStatus>
+    content = <StartupStatus />
   } else if (current.failed && !customDraft?.sessionId) {
     content = <ViewStatus kind="error" title="Today couldn’t load" retry={retryToday}>
       Try again to check your saved activity, or open the <Link to="/home" className="amber-link">public homepage</Link>.
     </ViewStatus>
   } else if (action) {
     content = <Today action={action} trained={trained} hasNutrition={Boolean(profile?.nutrition)}
-      plan={current.plan} today={today} history={current.history} start={profile?.planStartDate}
-      retryHistory={current.historyUnavailable ? retryToday : undefined}
+      plan={current.plan} today={today} history={week?.records} historyPending={trained && !week} start={profile?.planStartDate}
+      retryHistory={week?.error ? () => setWeekAttempt(value => value + 1) : undefined}
       showHistory={Boolean(trained || user || current.hasWorkoutRecords || customDraft?.sessionId)} />
   } else {
     content = <Landing />
