@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { currentWeekDays } from '../lib/makeup.js'
-import Count from '../components/Count.jsx'
 import CustomWorkout from './CustomWorkout.jsx'
 import Layout from '../components/Layout.jsx'
 import Modal from '../components/Modal.jsx'
@@ -23,7 +22,7 @@ import { clearSetFields, readSetFields, setDraftKey, writeSetFields } from '../l
 
 const loadFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
 
-function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, onQuickLog, draftKey, detailedOpen, saving, progress, date }) {
+function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, onQuickLog, draftKey, detailedOpen, saving, progress, date, lastLog }) {
   const { pathname, search } = useLocation()
   const all = data.sets.every(s => s.done)
   const records = progress ? personalRecords(data.sets, progress.previous) : []
@@ -60,7 +59,8 @@ function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, onQuickLog, d
               <span className="count-accessible"> · {ex.name}</span>
           </>
           return <div className="workout-set" key={i}>
-            {s.done ? <div className="set-box done-set">{content}<small className="set-logged">Logged</small></div>
+            {s.done ? <div className="set-box done-set" data-just-logged={lastLog?.id === ex.id && lastLog.idx === i || undefined}>
+              {content}<small className="set-logged">Logged</small></div>
               : <button type="button" className={'set-box' + (next ? ' active-set' : '')}
                 disabled={saving} onClick={() => onTap(ex.id, i)}>{content}</button>}
             {s.done && !ex.timed && <button type="button" className="amber-link small workout-set-edit"
@@ -475,7 +475,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
         </div>
         {(saving || retryingSync || savedHere || session.syncPending) && <div className="muted small workout-sync">
           <span role="status">
-          {!saving && !retryingSync && setFeedback && <span>{setFeedback} </span>}
+          {!saving && !retryingSync && setFeedback && <span className="set-feedback" key={setFeedback}>{setFeedback} </span>}
           {saving || retryingSync ? 'Saving or syncing…' : session.syncPending ? 'Saved on this device · Sync pending' : user ? 'Synced to your account' : 'Saved on this device'}
           </span>
           {lastLog && <button type="button" className="amber-link" disabled={saving || retryingSync}
@@ -509,7 +509,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
       <div className="session-layout">
       <aside className="session-index" aria-label="Session overview">
         <h2>Your session</h2>
-        <div className="session-tally"><strong><Count value={loggedSets} /><small> / {totalSets}</small></strong><span>sets logged</span></div>
+        <div className="session-tally"><strong>{loggedSets}<small> / {totalSets}</small></strong><span>sets logged</span></div>
         <progress aria-label="Main sets logged" value={loggedSets} max={totalSets} />
         <label className="session-mobile-exercise">Jump to exercise
           <select value="" onChange={event => jumpToLift(event.target.value)}>
@@ -537,7 +537,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
       <h2 className="mono-label">Warm up</h2>
       {exercises.some(ex => ex.timed) ? <div className="exercise-list">
         {exercises.filter(ex => ex.timed).map(ex =>
-          <Card key={ex.id} ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} onEdit={undoLog} saving={saving} />
+          <Card key={ex.id} ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} onEdit={undoLog} saving={saving} lastLog={lastLog} />
         )}
       </div> : <p className="muted para">Start with a few minutes of easy movement and practise each exercise lightly before your working sets.</p>}
 
@@ -549,7 +549,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
           const canSwapToday = kept < ex.sets && (!kept || exercises.length < 8)
           return <div key={ex.id} className="contents">
             <Card ex={ex} data={entries[ex.id]} date={date} active={firstUndone === ex.id} onTap={tap} onEdit={editSet} saving={saving}
-              detailedOpen={pending?.id === ex.id}
+              detailedOpen={pending?.id === ex.id} lastLog={lastLog}
               draftKey={index => draftFor(ex.id, index)}
               onQuickLog={nextLift?.id === ex.id && !historical ? (id, i, patch) => logWorkingSet(id, i, patch, false, true) : null}
               progress={prescription.recovery ? null : progress?.[ex.id]} onRepeat={prescription.recovery ? null : logWorkingSet}

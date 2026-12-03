@@ -82,7 +82,7 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
                 </Link>}
           </div>
         </div>
-        <div className="reading-progress" aria-hidden="true" />
+        {(pageClass === 'home-page' || pageClass === 'exercise-guide-page') && <div className="reading-progress" aria-hidden="true" />}
       </nav>
       {!['/','/home','/plan','/privacy','/login','/register','/forgot-password','/reset-password','/onboarding'].includes(pathname) && <TrainingNotice/>}
       <main id="main-content" ref={content} tabIndex={-1} className={`page ${pageClass}`}>

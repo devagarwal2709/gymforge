@@ -388,12 +388,11 @@ a:hover .link-arrow { transform: translate(2px, -2px); }
 .track { height: 6px; border-radius: 6px; }
 .fill { height: 100%; border-radius: inherit; transition: width var(--motion-progress) var(--ease-out); }
 .progress-card { background: linear-gradient(110deg, #2a2319, var(--surface)); }
-.set-box.done-set .set-reps, .done-check { animation: forge-enter var(--motion-quick) var(--ease-out) both; }
 .timer-bar { visibility: hidden; transition: transform var(--motion-enter) var(--ease-out), visibility var(--motion-enter); }
 .timer-bar.visible { visibility: visible; }
 .page:has(.timer-bar.visible) { padding-bottom: 112px; }
 .timer-track { height: 3px; background: var(--border); }
-.timer-track > div { height: 100%; background: var(--amber); transition: width 1s linear; }
+.timer-track > div { height: 100%; background: var(--amber); transform-origin: left; transition: transform 1s linear; }
 .timer-bar .nav-inner { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
 
 .modal {
@@ -536,10 +535,7 @@ body:has(.modal[open]) { overflow: hidden; }
 .session-tally strong { font: 800 44px/1 'Barlow Condensed', sans-serif; color: var(--amber); }
 .session-tally small { font-size: 21px; color: var(--text-2); }
 .session-tally span, .lift-jumps small { color: #aaaead; font-size: 12px; }
-.session-index progress { width: 100%; height: 6px; appearance: none; border: 0; border-radius: 10px; background: var(--border); overflow: hidden; }
-.session-index progress::-webkit-progress-bar { background: var(--border); }
-.session-index progress::-webkit-progress-value { background: var(--amber); transition: width var(--motion-progress) var(--ease-out); }
-.session-index progress::-moz-progress-bar { background: var(--amber); }
+.session-index progress { width: 100%; height: 6px; }
 .lift-jumps { display: grid; margin-top: 14px; }
 .lift-jumps button { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding: 10px 4px; border-top: 1px solid var(--border); font-size: 13px; }
 .lift-jumps small { white-space: nowrap; }
@@ -597,7 +593,7 @@ body:has(.modal[open]) { overflow: hidden; }
 .coach-prompts button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; text-align: left; }
 .coach-prompts button:hover, .coach-prompts button:focus-visible { background: var(--amber-dim); border-color: var(--amber); }
 .coach-prompts button span:last-child { color: var(--amber); }
-.coach-message { align-self: start; max-width: 90%; border-radius: 10px; border: 1px solid var(--border); padding: 10px 14px; background: var(--bg); overflow-wrap: anywhere; animation: forge-enter var(--motion-quick) var(--ease-out) both; }
+.coach-message { align-self: start; max-width: 90%; border-radius: 10px; border: 1px solid var(--border); padding: 10px 14px; background: var(--bg); overflow-wrap: anywhere; }
 .coach-user { align-self: end; background: var(--amber-dim); }
 .coach-message strong { font-size: 12px; }
 .coach-message p { margin-top: 3px; white-space: pre-wrap; color: var(--text); }
@@ -805,8 +801,11 @@ body:has(.modal[open]) { overflow: hidden; }
 .timer-value { font-variant-numeric:tabular-nums; white-space:nowrap; }
 @keyframes motion-track { from { transform:scaleX(0); } to { transform:scaleX(1); } }
 @media (prefers-reduced-motion:no-preference) {
-  .site-links.menu-open, .account-menu[open] .account-panel, .notice[role="status"] { animation:forge-enter var(--motion-enter) var(--ease-out) both; }
-  .form-cue[open] > p, .nutrition-tip[open] > p { animation:forge-enter var(--motion-quick) var(--ease-out) both; }
+  .site-links.menu-open, .account-menu[open] .account-panel, .setup-step h2, .setup-step ~ :is(.question,.setup-preview),
+  :is(.plan-reasons,.plan-session-list,.session-options,.form-cue,.meal-transition,.meal-quick,.daily-nutrients,.nutrition-tip,.reminder-editor)[open] > :not(summary) {
+    animation:forge-enter var(--motion-enter) var(--ease-out);
+  }
+  .notice[role="status"]:not(:empty), .set-feedback, [data-just-logged] { animation:forge-enter var(--motion-quick) var(--ease-out); }
   @supports (animation-timeline:scroll()) {
     .reading-progress { position:absolute; bottom:0; left:0; width:100%; height:2px; pointer-events:none; background:var(--amber); transform-origin:left; animation:motion-track linear both; animation-timeline:scroll(root); }
   }
@@ -1283,6 +1282,7 @@ label.meal-check { display:flex; align-items:center; gap:10px; padding-block:6px
 /* Batch I: active logging, rest and workout recap */
 .session-index { background:var(--surface); }
 .session-log .exercise-card.active { border-color:var(--amber); }
+.session-log .exercise-card { transition:border-color var(--motion-quick); }
 .session-log .exercise-top .badge { align-self:start; }
 .session-log .form-cue summary { padding-block:var(--space-2); color:var(--text-2); }
 .quick-set {
@@ -1407,9 +1407,14 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
   margin-bottom:var(--space-6); border:1px solid var(--border); border-radius:var(--radius); background:var(--surface);
 }
 .nutrition-views a {
-  display:flex; align-items:center; min-height:var(--control-height); padding:var(--space-2) var(--space-4);
+  position:relative; display:flex; align-items:center; min-height:var(--control-height); padding:var(--space-2) var(--space-4);
   border-radius:var(--control-radius); color:var(--text-2); font-weight:600;
 }
+.nutrition-views a::after {
+  content:''; position:absolute; inset:auto 8px 3px; height:2px; border-radius:2px; background:currentColor;
+  transform:scaleX(0); transition:transform var(--motion-enter) var(--ease-out);
+}
+.nutrition-views a[aria-current]::after { transform:scaleX(1); }
 .nutrition-views a[aria-current], .meal-week-days button[aria-pressed="true"] {
   color:var(--amber); background:var(--amber-dim); border-color:var(--amber);
 }
@@ -1426,8 +1431,8 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
 .nutrition-macros progress { width:100%; height:.5rem; margin-top:var(--space-2); accent-color:var(--amber); }
 .diary-workspace, .diary-meals { display:grid; align-items:start; gap:var(--space-3); min-width:0; }
 .diary-meals h4,.meal-extra summary { font-size:1rem; }
-.diary-quick-add > [role="status"]:empty { display:none; }
 .diary-quick-add .meal-results button { min-height:var(--control-height); }
+.diary-quick-add > .notice { color:var(--success-text); margin:0; }
 .portion-preview dl {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2);
   margin-top:var(--space-2);
@@ -1499,6 +1504,7 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
 .measurement-trend .measurement-filters { margin:0; }
 .dated-chart { margin-block:var(--space-2); }
 .dated-plot { border:1px solid var(--border); border-radius:var(--radius); background:var(--field-bg); }
+.dated-plot circle:not([fill="transparent"]) { transition:r var(--motion-quick) var(--ease-out); }
 .dated-chart figcaption { margin-bottom:var(--space-2); font-weight:600; }
 .dated-chart .measurement-chart { display:block; }
 .dated-point { margin-top:var(--space-2); min-height:2.6em; }
@@ -1539,15 +1545,16 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
 
 /* Batch N: release feedback and progress */
 .timer-bar[data-complete] .mono-label { color:var(--success-text); }
-.nutrition-macros progress { appearance:none; border:0; background:var(--border); border-radius:99px; overflow:hidden; }
-.nutrition-macros progress::-webkit-progress-bar { background:var(--border); }
-.nutrition-macros progress::-webkit-progress-value { background:var(--amber); transition:width var(--motion-progress) var(--ease-out); }
-.nutrition-macros progress::-moz-progress-bar { background:var(--amber); }
+.weekly-goal progress { height:6px; }
+:is(.nutrition-macros,.session-index,.weekly-goal) progress { appearance:none; border:0; background:var(--border); border-radius:99px; overflow:hidden; }
+:is(.nutrition-macros,.session-index,.weekly-goal) progress::-webkit-progress-bar { background:var(--border); }
+:is(.nutrition-macros,.session-index,.weekly-goal) progress::-webkit-progress-value { background:var(--amber); transition:width var(--motion-progress) var(--ease-out); }
+:is(.nutrition-macros,.session-index,.weekly-goal) progress::-moz-progress-bar { background:var(--amber); }
 @media (prefers-reduced-motion:reduce) {
-  :is(.nutrition-macros, .session-index) progress::-webkit-progress-value { transition:none; }
+  :is(.nutrition-macros,.session-index,.weekly-goal) progress::-webkit-progress-value { transition:none; }
 }
 @media (forced-colors:active) {
-  .nutrition-macros progress { appearance:auto; }
+  :is(.nutrition-macros,.session-index,.weekly-goal) progress { appearance:auto; }
 }
 /* Workflow repair Batch 2: workout logging */
 .session-mobile-exercise { display:none; }

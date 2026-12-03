@@ -4,6 +4,12 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Workflow repair Batch 8 · Motion and shared UI polish
+
+- Nutrition and History use a moving underline for the selected view and keep their links, focus and browser Back behavior. Training setup briefly reveals each step, focuses its heading and retains answers on Back and Continue. Plan, workout, food and reminder disclosures keep their native controls and reveal their contents on opening.
+- Newly saved workout sets and food diary confirmations get brief feedback. Rest progress uses the existing timer deadline and a CSS transform. Workout counters show exact values immediately, and session, weekly goal and nutrition progress bars keep their native values and labels. Reading progress stays on Home and exercise guides. Coach chat history appears immediately.
+- Reused the existing motion timings and CSS reduced-motion support. Verified 162 tests, syntax, the production build and bundle budget, keyboard focus, 320/768/1440 px layouts and reduced motion in Chrome. The workout and food diary browser regressions passed, including 19 diary accessibility scans. No packages, migrations or seeds are required.
+
 ## Workflow repair Batch 7 · Exercise demonstrations and form guides
 
 - Barbell bench press, barbell squat, conventional deadlift, pull-ups and forearm plank now have original illustrated stages with written cues. Users can choose a stage, play it through once, pause or slow the sequence. Plank uses a setup and a timed-hold cue. Each guide includes a common mistake and either a linked alternative or a simpler variation.

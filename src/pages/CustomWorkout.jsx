@@ -320,7 +320,7 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
       timerKey={JSON.stringify([owner, draft.sessionId, ex.slug])}
       fieldsKey={setDraftKey(owner, draft.sessionId, ex.slug)}
       saved={logged.filter(row => row.payload.exercise.slug === ex.slug)}
-      lastSession={previous.get(ex.slug + ':' + ex.mode)?.set}
+      lastSession={previous.get(ex.slug + ':' + ex.mode)?.set} lastLogId={lastLog?.id}
       sessionBusy={busy}
       onPending={change => setPendingSets(count => count + change)}
       onLog={row => {
@@ -560,7 +560,7 @@ function GuideExerciseChoice({ choice, active, editingRoutine, routines, busy, e
   </section>
 }
 
-function SetLogger({ exercise, session, data, saved, lastSession, onLog, onEdit, onRemove, onPending, timerKey, fieldsKey, sessionBusy, guideReturn }) {
+function SetLogger({ exercise, session, data, saved, lastSession, onLog, onEdit, onRemove, onPending, timerKey, fieldsKey, sessionBusy, guideReturn, lastLogId }) {
   const holdKey = 'gf-exercise-timer-' + timerKey
   const [start, setStart] = useState(() => {
     try { return Number(sessionStorage.getItem(holdKey)) || null } catch { return null }
@@ -653,7 +653,7 @@ function SetLogger({ exercise, session, data, saved, lastSession, onLog, onEdit,
       onClick={() => save(last)}>Repeat last set · {setText(last)}</button>}
     <p className="count-accessible" role="status">{saved.length} {saved.length === 1 ? 'set' : 'sets'} saved for {exercise.name}</p>
     <ul className="custom-set-records">{[...saved].sort((a,b)=>a.payload.loggedAt-b.payload.loggedAt).map((row,i)=>
-      <li key={row.id}><span><strong>Set {i + 1}</strong> · {setText(row.payload)}</span>
+      <li key={row.id} data-just-logged={row.id === lastLogId || undefined}><span><strong>Set {i + 1}</strong> · {setText(row.payload)}</span>
         <button type="button" className="amber-link small" aria-label={`Edit ${exercise.name}, set ${i + 1}`} disabled={busy || start !== null}
           onClick={() => { setError(''); setEditing({ row, index: i + 1, values: row.payload }) }}>Edit</button></li>)}</ul>
     {!editing && error && <p className="error" role="alert">{error}</p>}

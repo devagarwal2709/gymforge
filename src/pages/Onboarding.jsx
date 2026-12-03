@@ -178,7 +178,7 @@ function OnboardingForm({ saved, saveProfile, nutrition, restart, draftKey, favo
       <form ref={formElement} onSubmit={submit}>
           {!nutrition && <div className="setup-step">
             <p className="eyebrow">Step {step + 1} of {TRAINING_STEPS.length}</p>
-            <h2 ref={stepHeading} tabIndex={-1}>{TRAINING_STEPS[step].title}</h2>
+            <h2 key={step} ref={stepHeading} tabIndex={-1}>{TRAINING_STEPS[step].title}</h2>
             <ol className="setup-progress" aria-label="Training setup steps">
               {TRAINING_STEPS.map(({ label }, index) => <li key={label} aria-current={index === step ? 'step' : undefined}
                 className={index < step ? 'setup-step-complete' : undefined}>

@@ -40,7 +40,7 @@ export function RestBar({ rest }) {
   if (!timer) return null
   const status = !left ? 'Rest complete' : timer.pausedSeconds ? 'Rest paused' : 'Rest timer'
   return <section aria-label="Rest timer" className="timer-bar visible" data-complete={left === 0 || undefined}>
-    <div className="timer-track" aria-hidden="true"><div style={{ width: Math.min(100, left / timer.duration * 100) + '%' }} /></div>
+    <div className="timer-track" aria-hidden="true"><div style={{ transform: `scaleX(${Math.min(1, left / timer.duration)})` }} /></div>
     <div className="nav-inner">
       <div>
         <div className="mono-label tight" role="status">{status}</div>

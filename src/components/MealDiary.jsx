@@ -259,7 +259,7 @@ function Day({ date, today, targets, canSetTargets, draft, updateDraft, busy, se
           <button className="btn-ghost sm" type="button" key={p.id} disabled={busy} onClick={() => add(p.items)}>Log {p.name}</button>)}</div>
       </details>}
       {error && <p role="alert" className="error">{error}</p>}
-      <p role="status">{notice}</p>
+      <p className={notice ? 'notice' : 'count-accessible'} role="status">{notice}</p>
     </section>
     <section className="diary-meals" aria-labelledby="diary-meals-title">
     <h3 id="diary-meals-title">{date === today ? 'Today’s meals' : 'Logged meals'}</h3>
