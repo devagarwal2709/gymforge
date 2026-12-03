@@ -1624,3 +1624,26 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
 .muscle-choices button { display:grid; gap:2px; justify-items:start; white-space:normal; text-align:start; }
 .muscle-map .btn-row { display:grid; grid-template-columns:1fr 1fr; }
 .muscle-map button[aria-pressed="true"] { border-color:var(--amber); background:var(--amber-dim); }
+
+/* Exercise guide anatomy */
+@media (min-width:820px) { .guide-layout:has(.muscle-map) > .guide-facts { grid-row:1; position:static; } }
+.guide-layout > .muscle-map { grid-column:1 / -1; padding:clamp(14px,3vw,32px); }
+.anatomy-layout { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(0,1fr); gap:24px; margin-top:16px; }
+.anatomy-canvas,.training-effect { background:var(--bg); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+.anatomy-pair { display:flex; justify-content:center; }
+.anatomy-figure { flex:1; min-width:0; margin:0; text-align:center; }
+.anatomy-figure svg { display:block; width:100%; height:clamp(320px,36vw,480px); max-height:none; fill:#93989b; stroke:none; }
+.anatomy-figure svg [data-role="primary"] { fill:#ff796c; stroke:#ff796c; }
+.anatomy-figure svg [data-role="assisting"] { fill:#ad6260; stroke:#ffd0c8; stroke-width:3; stroke-dasharray:6 4; }
+.anatomy-figure svg [data-selected] { stroke:#fff; stroke-width:3; }
+.anatomy-details { display:grid; align-content:start; gap:16px; }
+.training-effect { display:grid; gap:8px; }
+.anatomy-key { display:flex; justify-content:center; flex-wrap:wrap; gap:8px 20px; margin-top:16px; font-size:.875rem; }
+.anatomy-key span::before { content:""; display:inline-block; width:12px; height:12px; margin-right:6px; background:#ff796c; border-radius:3px; }
+.anatomy-key span + span::before { background:#ad6260; border:1px dashed #ffd0c8; }
+.anatomy-view-switch { display:none; }
+@media (max-width:700px) {
+  .anatomy-layout { grid-template-columns:minmax(0,1fr); }
+  .anatomy-view-switch { display:flex; justify-content:center; gap:8px; }
+  .anatomy-figure[data-mobile="false"] { display:none; }
+}

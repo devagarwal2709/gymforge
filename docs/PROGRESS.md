@@ -4,6 +4,11 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Visual implementation Batch 3 · Muscle map
+
+- Replaced the pilot outline with front and back SVG muscle paths adapted from react-native-body-highlighter 3.2.0. Its MIT notice ships in public/anatomy-LICENSE.txt. The same five exercise-specific mappings drive the figure, selectable muscle list and training-effect details.
+- Desktop uses paired figures and mobile offers a front/back switch. The original three target screenshots are still needed for exact visual comparison.
+
 ## Visual implementation Batch 2 · Exercise Library
 
 - Moved sorting and filters beside the search bar and added a scrollable row of muscle filters. The library shows four cards per row on wide screens and reflows to three, two or one as space decreases.
