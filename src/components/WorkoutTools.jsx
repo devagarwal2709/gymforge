@@ -40,13 +40,17 @@ export function RestBar({ rest }) {
   if (!timer) return null
   const status = !left ? 'Rest complete' : timer.pausedSeconds ? 'Rest paused' : 'Rest timer'
   return <section aria-label="Rest timer" className="timer-bar visible" data-complete={left === 0 || undefined}>
-    <div className="timer-track" aria-hidden="true"><div style={{ transform: `scaleX(${Math.min(1, left / timer.duration)})` }} /></div>
+
     <div className="nav-inner">
-      <div>
-        <div className="mono-label tight" role="status">{status}</div>
+      <div className="rest-clock">
+        <svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" />
+          <circle className="remaining" cx="24" cy="24" r="20" pathLength="100"
+            strokeDasharray={`${Math.min(100, 100 * left / timer.duration)} 100`} /></svg>
+        <div><div className="mono-label tight" role="status">{status}</div>
         <div role="timer" className={'timer-value' + (left <= 10 && left > 0 ? ' urgent' : '')}>
           {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
         </div>
+      </div>
       </div>
       <div className="timer-next muted small">Up next<strong>{timer.next}</strong></div>
       <div className="rest-actions">
@@ -89,4 +93,11 @@ export function WorkoutRecap({ id, name, completed, total, exercises, partial, r
 export function RecapHistoryLink({ date, id }) {
   const params = new URLSearchParams({ date, ...(id ? { session: id } : {}) })
   return <Link className="btn-primary" to={'/history?' + params}>View in History</Link>
+}
+
+export function ExerciseNavigation({ index, exercises, jump }) {
+  return <div className="logger-nav" role="group" aria-label="Move between exercises">
+    <button type="button" className="btn-ghost sm" disabled={index === 0} onClick={() => jump(exercises[index - 1])}>← Previous exercise</button>
+    <button type="button" className="btn-ghost sm" disabled={index + 1 === exercises.length} onClick={() => jump(exercises[index + 1])}>Next exercise →</button>
+  </div>
 }

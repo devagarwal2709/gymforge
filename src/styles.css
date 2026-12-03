@@ -1647,3 +1647,25 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
   .anatomy-view-switch { display:flex; justify-content:center; gap:8px; }
   .anatomy-figure[data-mobile="false"] { display:none; }
 }
+
+/* Workout logger */
+.logger-entry { display:grid; grid-template-columns:minmax(110px,1fr) minmax(0,2fr); gap:16px; align-items:start; }
+.logger-entry.warmup-entry { grid-template-columns:1fr; }
+.logger-entry .exercise-preview { border:1px solid var(--border); border-radius:var(--radius); aspect-ratio:4/3; }
+.set-table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+.set-table th,.set-table td { padding:5px 8px; border-bottom:1px solid var(--border); text-align:left; overflow-wrap:anywhere; }
+.set-table thead th { color:var(--text-2); font-size:.8rem; }
+.set-table .active-set { background:var(--amber-dim); }
+.set-table .active-set th { box-shadow:inset 3px 0 var(--amber); }
+.set-table button { min-height:44px; min-width:44px; }
+.set-table small { display:block; }
+.logged-label { color:var(--success-text); margin-right:8px; white-space:nowrap; }
+.logger-nav { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-top:12px; }
+.rest-clock { display:flex; align-items:center; gap:8px; }
+.rest-clock svg { width:40px; height:40px; fill:none; stroke:var(--border); stroke-width:4; transform:rotate(-90deg); }
+.rest-clock .remaining { stroke:var(--amber); }
+@media(max-width:680px) {
+  .logger-entry { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .logger-entry .exercise-preview { height:96px; aspect-ratio:auto; }
+  .set-table th,.set-table td { padding-inline:4px; }
+}

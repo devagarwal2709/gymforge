@@ -4,6 +4,11 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Visual implementation Batch 4 · Workout logger
+
+- Scheduled and custom exercises now show a movement preview beside the set table on desktop, with stacked controls on phones. Both flows use the same illustration catalogue, exercise navigation and circular rest indicator. Warm-ups retain their own logging action. Custom timed and distance entries preserve their original units.
+- Checked the production build, 162 unit tests, and local Chrome with a controlled API. Browser checks covered five accessibility scans, editing entry points, previous/next exercise focus, rest controls, offline reload and retry after a lost response. The before/after screenshots use the existing walkthrough and the new local build. Exact reference-image comparison awaits the original target screens.
+
 ## Visual implementation Batch 3 · Muscle map
 
 - Replaced the pilot outline with front and back SVG muscle paths adapted from react-native-body-highlighter 3.2.0. Its MIT notice ships in public/anatomy-LICENSE.txt. The same five exercise-specific mappings drive the figure, selectable muscle list and training-effect details.

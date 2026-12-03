@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import ExercisePreview from '../components/ExercisePreview.jsx'
 import Layout from '../components/Layout.jsx'
 import Modal from '../components/Modal.jsx'
 import { useAuth } from '../lib/AuthProvider.jsx'
@@ -11,7 +12,7 @@ import { appendWorkoutExercise, customDraftKey, readCustomDraft } from '../lib/c
 import { hasTrainingProfile, scheduledWorkout } from '../lib/workoutPlan.js'
 import { shiftDate } from '../lib/bodyProgress.js'
 import { useRestTimer } from '../lib/useRestTimer.js'
-import { PlateCalculator, RecapHistoryLink, RestBar, WorkoutRecap, workoutVolume } from '../components/WorkoutTools.jsx'
+import { ExerciseNavigation, PlateCalculator, RecapHistoryLink, RestBar, WorkoutRecap, workoutVolume } from '../components/WorkoutTools.jsx'
 import { beginnerRoutines, previousExerciseResults } from '../lib/routinePresets.js'
 import { clearSetFields, readSetFields, setDraftKey, writeSetFields } from '../lib/workoutDrafts.js'
 
@@ -315,7 +316,8 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
       </button>)}</div>
     </aside>
     <div className="custom-exercise-list">
-    {draft.exercises.map(ex => <SetLogger key={ex.slug} exercise={ex} session={draft} data={data}
+    {draft.exercises.map((ex, index) => <SetLogger key={ex.slug} exercise={ex} session={draft} data={data}
+      navigation={<ExerciseNavigation index={index} exercises={draft.exercises} jump={exercise => jumpToExercise(exercise.slug)} />}
       guideReturn={guideReturn}
       timerKey={JSON.stringify([owner, draft.sessionId, ex.slug])}
       fieldsKey={setDraftKey(owner, draft.sessionId, ex.slug)}
@@ -560,7 +562,7 @@ function GuideExerciseChoice({ choice, active, editingRoutine, routines, busy, e
   </section>
 }
 
-function SetLogger({ exercise, session, data, saved, lastSession, onLog, onEdit, onRemove, onPending, timerKey, fieldsKey, sessionBusy, guideReturn, lastLogId }) {
+function SetLogger({ navigation, exercise, session, data, saved, lastSession, onLog, onEdit, onRemove, onPending, timerKey, fieldsKey, sessionBusy, guideReturn, lastLogId }) {
   const holdKey = 'gf-exercise-timer-' + timerKey
   const [start, setStart] = useState(() => {
     try { return Number(sessionStorage.getItem(holdKey)) || null } catch { return null }
@@ -638,24 +640,38 @@ function SetLogger({ exercise, session, data, saved, lastSession, onLog, onEdit,
     <div className="between"><h3>{exercise.name}</h3><BuilderGuide exercise={exercise} context={guideReturn} /></div>
     <p className="muted small custom-tracking">{exercise.mode === 'time' ? 'Timed hold' : trackingLabels[exercise.mode]} · Set {saved.length + 1}</p>
     {lastSession && <p className="muted small">Last session · {setText(lastSession)}</p>}
-    <form className="custom-set-form" onSubmit={e => {
-      e.preventDefault()
-      save(Object.fromEntries(new FormData(e.currentTarget)))
-    }}>
-      <CustomSetFields mode={exercise.mode} values={values} onChange={changeValues} busy={busy} timing={start !== null} />
-      {timed && <button type="button" className="btn-ghost" disabled={busy} onClick={toggleTimer}>
-        {start === null ? 'Start timer' : <>Stop timer <span aria-hidden="true">· {Math.max(0, Math.floor((now - start) / 1000))} s</span></>}
-      </button>}
-      <button className="btn-primary" disabled={busy || start!==null}>{saving && !editing ? 'Saving…' :
-        exercise.mode === 'time' ? 'Log hold' : exercise.mode === 'distance' ? 'Log distance' : 'Log set'}</button>
-    </form>
+    <div className="logger-entry"><ExercisePreview slug={exercise.slug} />
+      <div className="custom-entry-fields">
+        <table className="set-table custom-set-records" aria-label={exercise.name + ' sets'}>
+          <thead><tr><th scope="col">Set</th><th scope="col">Result</th><th scope="col">Status</th></tr></thead>
+          <tbody>{[...saved].sort((a,b) => a.payload.loggedAt - b.payload.loggedAt).map((row,i) =>
+            <tr key={row.id} className="done-set" data-just-logged={row.id === lastLogId || undefined}>
+              <th scope="row">{i + 1}</th><td>{setText(row.payload)}</td>
+              <td><span className="logged-label">✓ Logged</span>
+                <button type="button" className="amber-link small" aria-label={`Edit ${exercise.name}, set ${i + 1}`}
+                  disabled={busy || start !== null} onClick={() => { setError(''); setEditing({ row, index: i + 1, values: row.payload }) }}>Edit</button>
+              </td>
+            </tr>)}
+            <tr className="active-set"><th scope="row">{saved.length + 1}</th><td>—</td><td>Up next</td></tr>
+          </tbody>
+        </table>
+        <form className="custom-set-form" onSubmit={e => {
+          e.preventDefault()
+          save(Object.fromEntries(new FormData(e.currentTarget)))
+        }}>
+          <CustomSetFields mode={exercise.mode} values={values} onChange={changeValues} busy={busy} timing={start !== null} />
+          {timed && <button type="button" className="btn-ghost" disabled={busy} onClick={toggleTimer}>
+            {start === null ? 'Start timer' : <>Stop timer <span aria-hidden="true">· {Math.max(0, Math.floor((now - start) / 1000))} s</span></>}
+          </button>}
+          <button className="btn-primary" disabled={busy || start!==null}>{saving && !editing ? 'Saving…' :
+            exercise.mode === 'time' ? 'Log hold' : exercise.mode === 'distance' ? 'Log distance' : 'Complete set'}</button>
+        </form>
+      </div>
+    </div>
     {last && <button type="button" className="btn-ghost" disabled={busy || start !== null}
       onClick={() => save(last)}>Repeat last set · {setText(last)}</button>}
     <p className="count-accessible" role="status">{saved.length} {saved.length === 1 ? 'set' : 'sets'} saved for {exercise.name}</p>
-    <ul className="custom-set-records">{[...saved].sort((a,b)=>a.payload.loggedAt-b.payload.loggedAt).map((row,i)=>
-      <li key={row.id} data-just-logged={row.id === lastLogId || undefined}><span><strong>Set {i + 1}</strong> · {setText(row.payload)}</span>
-        <button type="button" className="amber-link small" aria-label={`Edit ${exercise.name}, set ${i + 1}`} disabled={busy || start !== null}
-          onClick={() => { setError(''); setEditing({ row, index: i + 1, values: row.payload }) }}>Edit</button></li>)}</ul>
+    {navigation}
     {!editing && error && <p className="error" role="alert">{error}</p>}
     <Modal open={Boolean(editing)} titleId={titleId} onClose={busy ? undefined : closeEditor}>
       <h2 id={titleId}>{deleting ? 'Remove this set?' : exercise.name + ' · Set ' + (editing?.index ?? '')}</h2>

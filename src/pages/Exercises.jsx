@@ -66,7 +66,6 @@ export default function Exercises() {
   const q = useDebounced(f.q, 250)
   const [recent, setRecent] = useState(recentQueries)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [guides, setGuides] = useState({})
   const filterButton = useRef(null)
   const favouritesButton = useRef(null)
   const searchField = useRef(null)
@@ -119,15 +118,6 @@ export default function Exercises() {
     fetchExerciseMeta().then(result => { if (active) setMeta(result) }).catch(() => { if (active) setMetaError(true) })
     return () => { active = false }
   }, [retry])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    fetch('/exercise-demos/guides.json', { signal: controller.signal })
-      .then(response => response.ok ? response.json() : {})
-      .then(setGuides)
-      .catch(() => {})
-    return () => controller.abort()
-  }, [])
 
   // Every time the search or a filter changes, fetch page 1 again from the API
   useEffect(() => {
@@ -281,7 +271,7 @@ export default function Exercises() {
                 rememberBrowse({ search, key, items, total, savedKey, meta, owner: browseOwner, slug: e.slug,
                   top: event.currentTarget.getBoundingClientRect().top })
               }}>
-              <ExercisePreview diagram={guides[e.slug]?.diagram} />
+              <ExercisePreview slug={e.slug} />
               <div className="library-card-copy">
                 <h2 className="row-name">{e.name}</h2>
                 <p>{[e.primary.map(titleCase).join(', '), titleCase(e.equipment)].filter(Boolean).join(' · ')}</p>
