@@ -5,7 +5,8 @@ import { calendarStatus, monday } from '../lib/workoutHistory.js'
 
 const shortDate = date => displayDate(date, 'short')
 
-const symbols = { Completed: '✓', Planned: 'P', Missed: '!', Rest: 'R', Logged: 'L', Skipped: 'S', Adjusted: 'A', 'No record': '–' }
+const symbols = { Completed: '✓', 'In progress': 'I', 'Finished early': 'F', Planned: 'P', Missed: '!', Rest: 'R',
+  Logged: 'L', Skipped: 'S', Adjusted: 'A', 'No record': '–' }
 
 export default function ProgressCalendar({ from, to, days, upcoming, selected, onSelect, today, start, schedules = [], changes = [], currentPlan }) {
   const byDate = new Map()

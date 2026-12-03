@@ -14,6 +14,9 @@ it('keeps every set, combines same-day chart values, and credits a scheduled day
   expect(days).toHaveLength(2)
   expect(trends.get('Plank').points).toEqual([{date,weight:null,reps:null,seconds:45}])
   expect(combineDays([{date,completed:true}],sessions)).toEqual([{date,completed:true,skipped:false}])
+  expect(combineDays([{date,endedEarly:true,completed:false}],sessions)).toEqual([
+    {date,endedEarly:false,completed:true,skipped:false,customSessionId:'one'},
+  ])
 })
 it('keeps extra training out of the missed-day count and ignores credit without a set',()=>{
   const sessions = customSessions([set('a','one',20),credit('removed')])

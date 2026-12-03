@@ -9,7 +9,7 @@ import TrainingWeek from '../components/TrainingWeek.jsx'
 import { mondayOf } from '../lib/behaviour.js'
 import { planWeek, nutritionStatus } from '../lib/nutrition.js'
 import { useAccountData } from '../lib/accountData.jsx'
-import { dayIndex, equipmentLabel, hasTrainingProfile } from '../lib/workoutPlan.js'
+import { dayIndex, equipmentLabel, hasTrainingProfile, scheduledSessionStatus } from '../lib/workoutPlan.js'
 import { useLocalDate } from '../lib/useLocalDate.js'
 
 export default function Plan() {
@@ -48,12 +48,18 @@ export default function Plan() {
     }}>{planError}</ViewStatus> : <ViewStatus kind="loading" title="Building your plan…" />}</Layout>
   const n = p.nutrition
   const week = planWeek(p.planStartDate, today)
-  const todayDone = history?.some(s => s.date === today && s.completed)
-  const customToday = history?.find(s => s.date === today && s.customSessionId)
-  const todaySkipped = history?.some(session => session.date === today && session.skipped)
+  const todaysRecord = history?.find(session => session.date === today)
+  const status = scheduledSessionStatus(todaysRecord)
   const todayIdx = dayIndex(today)
   const displayedDays=currentWeekDays(plan,today)
   const sessions = displayedDays.filter(day => day.exercises.length)
+  const recap = status === 'Completed' || status === 'Finished early'
+  const workoutLink = todaysRecord?.customSessionId
+    ? '/history?' + new URLSearchParams({ date: today, session: todaysRecord.customSessionId })
+    : recap ? '/workout?view=recap' : '/workout'
+  const workoutLabel = status === 'Skipped' ? 'Review skipped workout' : recap ? 'View recap'
+    : status === 'In progress' ? 'Resume workout' : displayedDays[todayIdx]?.exercises.length
+      ? 'Start today’s workout' : 'View today’s schedule'
 
   return (
     <Layout pageClass="training-plan-page" back="/" backLabel="Today" right={<Link to="/settings" className="nav-link">Settings <span aria-hidden="true">→</span></Link>}>
@@ -62,8 +68,7 @@ export default function Plan() {
         <h1>{plan.name}</h1>
         <p className="muted">{equipmentLabel[plan.equipment]} · {plan.minutes} min available per workout</p>
         <div className="btn-row">
-          <Link to={customToday ? '/history?' + new URLSearchParams({ date: today, session: customToday.customSessionId }) : '/workout'} className="btn-primary">{todaySkipped ? 'Review skipped workout' : todayDone ? 'Review today’s workout' : displayedDays[todayIdx]?.exercises.length
-            ? 'Start today’s workout' : 'View today’s schedule'} <span className="link-arrow" aria-hidden="true">→</span></Link>
+          <Link to={workoutLink} className="btn-primary">{workoutLabel} <span className="link-arrow" aria-hidden="true">→</span></Link>
           <Link to={n ? '/nutrition?view=plan' : '/onboarding?setup=nutrition'} className="btn-ghost">{n ? 'View meal plan' : 'Set up my meals'}</Link>
         </div>
       </div>
@@ -90,7 +95,7 @@ export default function Plan() {
 
       <section className="plan-schedule" aria-labelledby="plan-schedule-title">
         <h2 className="section-heading" id="plan-schedule-title">Weekly schedule</h2>
-        <TrainingWeek days={displayedDays} today={today} history={historyError ? null : history} />
+        <TrainingWeek days={displayedDays} today={today} history={historyError ? null : history} start={p.planStartDate} />
         {sessions.length > 0 && <details className="plan-session-list">
           <summary>View session exercises</summary>
           <div className="plan-session-grid">

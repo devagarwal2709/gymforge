@@ -7,7 +7,7 @@ import TrainingWeek from '../components/TrainingWeek.jsx'
 import ViewStatus from '../components/ViewStatus.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
 import { useAuth } from '../lib/AuthProvider.jsx'
-import { dayIndex, hasTrainingProfile, scheduledWorkout, workoutComplete } from '../lib/workoutPlan.js'
+import { dayIndex, hasTrainingProfile, scheduledSessionStatus, scheduledWorkout, workoutComplete } from '../lib/workoutPlan.js'
 import { shiftDate } from '../lib/bodyProgress.js'
 import { mondayOf } from '../lib/behaviour.js'
 import { currentWeekDays } from '../lib/makeup.js'
@@ -22,17 +22,23 @@ function todayAction({ session, plan, today, customDraft, hasWorkoutRecords, has
   if (customDraft?.sessionId) return {
     title: customDraft.name || 'Custom workout', label: 'Resume workout', to: customWorkout, detail: 'Your custom session is in progress.',
   }
-  if (credited || session?.endedEarly || (!session?.skipped && workout && workoutComplete(workout, (id, set) => session.entries[id]?.sets[set - 1]?.done))) {
+  const logged = workout?.exercises.filter(exercise => !exercise.timed)
+    .reduce((count, exercise) => count + session.entries[exercise.id].sets.filter(set => set.done).length, 0) ?? 0
+  const status = scheduledSessionStatus({ ...session, completed: workout && workoutComplete(workout,
+    (id, set) => session.entries[id]?.sets[set - 1]?.done),
+    started: Boolean(session?.startedAt || workout?.exercises.some(exercise => session.entries[exercise.id].sets.some(set => set.done))) })
+  if (credited) {
     const recap = new URLSearchParams({ date: today })
-    if (credited) recap.set('session', credited.customSessionId)
-    else if (session?.id) recap.set('session', session.id)
-    return { title: credited ? 'Workout logged' : workout?.name ?? 'Workout logged', label: 'View recap',
+    recap.set('session', credited.customSessionId)
+    return { title: 'Workout logged', label: 'View recap',
       to: '/history?' + recap, detail: 'Your sets are saved in History.' }
   }
-  if (session?.skipped) return { title: 'Workout skipped', label: 'View weekly plan', to: '/plan', detail: 'Check your schedule for the next session.' }
+  if (status === 'Completed' || status === 'Finished early') return { title: workout?.name ?? 'Workout logged',
+    label: 'View recap', to: '/workout?view=recap',
+    detail: status === 'Finished early' ? 'Finished early. Your logged sets are in History.' : 'Workout complete.' }
+  if (status === 'Skipped') return { title: 'Workout skipped', label: 'View weekly plan', to: '/plan', detail: 'Check your schedule for the next session.' }
   if (workout) {
-    const logged = Object.values(session.entries).flatMap(entry => entry.sets).filter(set => set.done).length
-    return { title: workout.name, label: logged || session.startedAt ? 'Resume workout' : 'Start today’s workout', to: '/workout',
+    return { title: workout.name, label: status === 'In progress' ? 'Resume workout' : 'Start today’s workout', to: '/workout',
       detail: logged ? `${logged} ${logged === 1 ? 'set' : 'sets'} logged so far.` : `${workout.exercises.length} exercises${plan?.minutes ? ` · About ${plan.minutes} min` : ''}` }
   }
   if (plan) {
@@ -49,7 +55,7 @@ function todayAction({ session, plan, today, customDraft, hasWorkoutRecords, has
   return null
 }
 
-function Today({ action, showHistory, trained, hasNutrition, plan, today, history, retryHistory }) {
+function Today({ action, showHistory, trained, hasNutrition, plan, today, history, retryHistory, start }) {
   const links = [
     [customWorkout, 'Log a custom workout'],
     ['/nutrition?view=diary', 'Log food'],
@@ -75,7 +81,7 @@ function Today({ action, showHistory, trained, hasNutrition, plan, today, histor
       </div>
       {retryHistory
         ? <ViewStatus kind="error" title="Weekly activity couldn’t load" retry={retryHistory} />
-        : <TrainingWeek days={currentWeekDays(plan, today)} today={today} history={history} />}
+        : <TrainingWeek days={currentWeekDays(plan, today)} today={today} history={history} start={start} />}
     </section>}
     <nav className="today-links" aria-label="Quick actions">
       <h2>Quick actions</h2>
@@ -140,7 +146,7 @@ export default function Home() {
     </ViewStatus>
   } else if (action) {
     content = <Today action={action} trained={trained} hasNutrition={Boolean(profile?.nutrition)}
-      plan={current.plan} today={today} history={current.history}
+      plan={current.plan} today={today} history={current.history} start={profile?.planStartDate}
       retryHistory={current.historyUnavailable ? retryToday : undefined}
       showHistory={Boolean(trained || user || current.hasWorkoutRecords || customDraft?.sessionId)} />
   } else {

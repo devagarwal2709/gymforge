@@ -36,6 +36,7 @@ export function combineDays(scheduled, custom) {
     if (!day.completed) day.customSessionId = session.id
     day.completed = true
     day.skipped = false
+    if (day.endedEarly) day.endedEarly = false
     days.set(session.date,day)
   }
   return [...days.values()]

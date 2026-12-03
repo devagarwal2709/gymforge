@@ -27,7 +27,7 @@ export function useRestTimer(key, enabled = true) {
     if (!enabled) return null
     try {
       const saved = JSON.parse(sessionStorage.getItem(storageKey))
-      return saved?.pausedSeconds > 0 || saved?.endsAt > Date.now() ? saved : null
+      return saved?.pausedSeconds > 0 || Number.isFinite(saved?.endsAt) ? saved : null
     } catch { return null }
   })
   const left = timer?.pausedSeconds ?? (timer ? Math.max(0, Math.ceil((timer.endsAt - now) / 1000)) : 0)
@@ -60,8 +60,10 @@ export function useRestTimer(key, enabled = true) {
   }, [running])
 
   useEffect(() => {
-    if (timer && left === 0 && restAlertsEnabled()) ring()
-  }, [timer, left])
+    if (!enabled || !timer || left > 0 || timer.notified) return
+    setTimer(current => current === timer ? { ...current, notified: true } : current)
+    if (restAlertsEnabled()) ring()
+  }, [enabled, timer, left])
 
   return {
     timer, left,

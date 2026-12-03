@@ -1546,3 +1546,18 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
 @media (forced-colors:active) {
   .nutrition-macros progress { appearance:auto; }
 }
+/* Workflow repair Batch 2: workout logging */
+.session-mobile-exercise { display:none; }
+.custom-workout-page:has(.custom-session-heading) { max-width:1060px; }
+.sets-row .done-set:active { transform:none; }
+.set-logged { color:var(--success-text); }
+.progress-calendar-grid button[data-status="In progress"],
+.progress-calendar-grid button[data-status="Finished early"] { background:var(--amber-dim); }
+@media (max-width:760px) {
+  .session-index .lift-jumps { display:none; }
+  .session-index .session-tally { margin-block:var(--space-2); }
+  .custom-session-layout .session-index h2 { display:none; }
+  .custom-session-layout .session-mobile-exercise { margin-top:0; }
+  .session-mobile-exercise { display:grid; gap:var(--space-1); margin-top:var(--space-2); }
+  .session-mobile-exercise select { width:100%; min-height:44px; }
+}

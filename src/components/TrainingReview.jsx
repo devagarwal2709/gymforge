@@ -21,6 +21,7 @@ export default function TrainingReview({ today, plan, onPlanChange }) {
   const [error, setError] = useState('')
   const [notice,setNotice]=useState('')
   const [busy, setBusy] = useState(false)
+  const actionInFlight = useRef(false)
   const [retry, setRetry] = useState(0)
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -43,18 +44,21 @@ export default function TrainingReview({ today, plan, onPlanChange }) {
   const reminderDate=review?.settings && reminderClock(review.settings.zone,now).date
   useEffect(()=>{ if(reminderDate)setRetry(n=>n+1) },[reminderDate])
   async function act(action, date, details) {
+    if (actionInFlight.current) return
+    actionInFlight.current = true
     setBusy(true); setError('')
     try {
       setReview(await data.coachAction(today, zone, plan, action, date, details))
       setNotice({
-        apply: 'Workout change applied. You can undo it below.',
+        apply: 'Workout change applied.',
         undo: 'Workout change undone.',
         moveUpcoming: 'Workout moved.',
         disable: 'Reminders turned off.',
       }[action] ?? 'Changes saved.')
       if(['apply','undo','moveUpcoming'].includes(action))onPlanChange()
       if (action === 'recovery') navigate('/workout')
-    } catch (err) { setError(err.message) } finally { setBusy(false) }
+    } catch (err) { setError(err.message) }
+    finally { actionInFlight.current = false; setBusy(false) }
   }
   const loaded=Boolean(review)
   useEffect(()=>{

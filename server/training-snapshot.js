@@ -10,7 +10,7 @@ export async function trainingSnapshot(db, userId, today, zone) {
     accountWorkoutPlan(db, userId, { draft: true }),
     db.profile.findUnique({ where: { userId }, select: { planStartDate: true, createdAt: true,age:true,nutritionSafety:true,injuries:true } }),
     db.workoutSession.findMany({ where: { userId, date: { lte: shiftDate(mondayOf(today),6) } }, orderBy: { date: 'desc' },
-      select: { date: true, prescription: true, skippedAt: true, startedAt: true,
+      select: { date: true, prescription: true, skippedAt: true, startedAt: true, endedEarlyAt: true,
         sets: { select: { exerciseSlug: true, done: true, setNumber: true, weightKg: true, reps: true } } } }),
     db.behaviourEvent.findMany({ where: { userId, type: { in: ['freeze','schedule','makeup','makeup.archive','reminder.last'] } }, select: { type: true, payload: true } }),
     db.reminderSettings.findUnique({ where: { userId } }),
@@ -18,7 +18,8 @@ export async function trainingSnapshot(db, userId, today, zone) {
   const weekdays = trainingDays(plan)
   const freezes = events.filter(e => e.type === 'freeze').map(e => e.payload.date)
   const custom = await readCustomSessions(db,userId,{lte:shiftDate(mondayOf(today),6)})
-  const summary=sessions.map(s=>({...s,reason:s.prescription?.skipReason,skipped:!!s.skippedAt,completed:!s.skippedAt && isSessionComplete(s.sets,s.prescription)}))
+  const summary=sessions.map(s=>({...s,reason:s.prescription?.skipReason,skipped:!!s.skippedAt,
+    completed:!s.skippedAt && !s.endedEarlyAt && isSessionComplete(s.sets,s.prescription)}))
   const decisions=events.filter(e=>e.type==='makeup' || e.type==='makeup.archive' && e.payload.source<mondayOf(today)).map(e=>e.payload)
   const review=checkin({today,profile,plan,sessions:summary,custom,decisions,freezes,schedules:events.filter(e=>e.type==='schedule').map(e=>e.payload)})
   if(review.offer && reminderClock(zone).date===today){

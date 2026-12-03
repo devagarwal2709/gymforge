@@ -11,7 +11,7 @@ import { planWeek } from '../lib/nutrition.js'
 import { dateKey } from '../lib/storage.js'
 import { displayDate } from '../lib/displayDate.js'
 import { useAccountData } from '../lib/accountData.jsx'
-import { alternativeReason, dayIndex, plannedExercises, workoutAlternatives } from '../lib/workoutPlan.js'
+import { alternativeReason, dayIndex, plannedExercises, workoutAlternatives, workoutComplete } from '../lib/workoutPlan.js'
 import { personalRecords } from '../lib/workoutProgress.js'
 import { useLocalDate } from '../lib/useLocalDate.js'
 import { useAuth } from '../lib/AuthProvider.jsx'
@@ -49,18 +49,22 @@ function Card({ ex, data, active, onTap, onEdit, onSwap, onRepeat, onQuickLog, d
           const setReps = (s.reps ?? ex.repRange) + (ex.timed ? '' : ' reps')
           const setWeight = s.weight != null ? loadFormat.format(s.weight) + ' kg' : '—'
           const setEffort = s.rpe != null ? 'RPE ' + s.rpe : ''
-          return <div className="workout-set" key={i}>
-            <button className={'set-box' + (s.done ? ' done-set' : next ? ' active-set' : '')}
-              aria-pressed={s.done} disabled={saving} onClick={() => onTap(ex.id, i)}>
+          const content = <>
               <div className="set-num">{setLabel}</div>
               <div className="set-reps">{setReps}</div>
               <div className="set-weight">{setWeight}</div>
               {setEffort && <div className="set-weight">{setEffort}</div>}
               {records[i] && <span className="workout-pr">{records[i]}</span>}
               <span className="count-accessible"> · {ex.name}</span>
-            </button>
+          </>
+          return <div className="workout-set" key={i}>
+            {s.done ? <div className="set-box done-set">{content}<small className="set-logged">Logged</small></div>
+              : <button type="button" className={'set-box' + (next ? ' active-set' : '')}
+                disabled={saving} onClick={() => onTap(ex.id, i)}>{content}</button>}
             {s.done && !ex.timed && <button type="button" className="amber-link small workout-set-edit"
               aria-label={`Edit ${ex.name}, set ${i + 1}`} disabled={saving} onClick={() => onEdit(ex.id, i)}>Edit</button>}
+            {s.done && ex.timed && <button type="button" className="amber-link small workout-set-edit"
+              disabled={saving} onClick={() => onEdit(ex.id, i)}>Undo warm-up</button>}
           </div>
         })}
       </div>
@@ -129,6 +133,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
   const [retryingSync, setRetryingSync] = useState(false)
   const [savedHere, setSavedHere] = useState(false)
   const [setFeedback, setSetFeedback] = useState('')
+  const [lastLog, setLastLog] = useState(null)
   const rest = useRestTimer(JSON.stringify([user?.id ?? 'guest', date, 'planned']), !historical && preview === null)
   const stopRest = rest.stop
   const [session, setSession] = useState(null)
@@ -178,8 +183,8 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     setSession(current => current?.syncPending ? { ...current, syncPending: false } : current)
   }, [notice])
 
-  const completed = Boolean(session?.prescription && session.prescription.exercises
-    .filter(ex => !ex.timed).every(ex => session.entries[ex.id]?.sets.every(set => set.done)))
+  const completed = Boolean(session?.prescription && workoutComplete(session.prescription,
+    (id, number) => session.entries[id]?.sets[number - 1]?.done))
   const terminal = completed || Boolean(session?.skipped || session?.endedEarly)
   useEffect(() => {
     if (terminal) stopRest()
@@ -265,6 +270,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
 
   async function changeWorkout(action) {
     if (!await mutate(today => data.adjustWorkout(today, session, action, profile))) return
+    setLastLog(null)
     setAdjustment(null)
     stopRest()
     if (action.type === 'resume' && params.has('view')) {
@@ -297,9 +303,11 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     }
     const s = entries[id].sets[idx]
     const ex = exercises.find(e => e.id === id)
-    if (s.done || ex.timed) {
-      if (await update(id, idx, { done: !s.done, weight: null, reps: null, rpe: null })) {
-        setSetFeedback(ex.name + (s.done ? ', set ' + (idx + 1) + ' undone.' : ' complete.'))
+    if (s.done) return
+    if (ex.timed) {
+      if (await update(id, idx, { done: true, weight: null, reps: null, rpe: null })) {
+        setLastLog({ id, idx })
+        setSetFeedback(ex.name + ' complete.')
       }
       return
     }
@@ -324,8 +332,17 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
   async function removeSet() {
     if (!await mutate(today => data.deleteSet(today, session, pending.id, pending.idx))) return
     setSetFeedback(pendingName + ', set ' + (pending.idx + 1) + ' deleted.')
+    setLastLog(null)
     setPending(null)
     setAdjustment(null)
+  }
+
+  async function undoLog(id, idx) {
+    if (!entries[id]?.sets[idx]?.done) return
+    if (!await update(id, idx, { done: false, weight: null, reps: null, rpe: null })) return
+    setLastLog(null)
+    setSetFeedback(exercises.find(ex => ex.id === id).name + ' · Log undone.')
+    stopRest()
   }
 
   async function logWorkingSet(id, index, { weight, reps, rpe }, editing = false, quick = false) {
@@ -336,6 +353,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
     const saved = await update(id, index, { done: true, weight: weight ?? null, reps, rpe: rpe ?? null })
     if (!saved) return false
     const exercise = exercises.find(ex => ex.id === id)
+    setLastLog(editing ? null : { id, idx: index })
     setSetFeedback(exercise.name + ', set ' + (index + 1) + (editing ? ' updated.' : ' logged.'))
     if (!editing) {
       clearSetFields(draftFor(id, index))
@@ -417,6 +435,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
   async function resetWorkout() {
     if (!await mutate(day => data.resetWorkout(day, session, recorded))) return
     setSetFeedback('Workout reset.')
+    setLastLog(null)
     stopRest()
     for (const ex of main) entries[ex.id].sets.forEach((_, index) => clearSetFields(draftFor(ex.id, index)))
     setAdjustment(null)
@@ -440,14 +459,19 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
       <header className="workout-heading">
         <p className="eyebrow">{historical ? date : weekday} · Week {planWeek(profile?.planStartDate, date)}</p>
         <h1>{prescription.name}</h1>
-        <p className="muted">{main.length} exercises · {loggedSets} of {totalSets} working sets logged{prescription.recovery ? ' · Keep the effort easy' : prescription.shortened && ' · Shortened'}</p>
+        <p className="muted">{main.length} {main.length === 1 ? 'exercise' : 'exercises'} · {loggedSets} of {totalSets} working sets logged{prescription.recovery ? ' · Keep the effort easy' : prescription.shortened && ' · Shortened'}</p>
+        {loggedSets < totalSets && <p className="muted small">Log each set to save it. Unsubmitted entries stay in this tab, including after a refresh.</p>}
         <div className="gym-actions btn-row">
           {nextLift && <button type="button" className="btn-primary" onClick={() => jumpToLift(nextLift.id)}>Next exercise · {nextLift.name}</button>}
           <button type="button" className="btn-ghost" onClick={() => setPlateOpen(true)}>Plate calculator</button>
         </div>
-        {(saving || retryingSync || savedHere || session.syncPending) && <p className="muted small workout-sync" role="status">
+        {(saving || retryingSync || savedHere || session.syncPending) && <div className="muted small workout-sync">
+          <span role="status">
           {!saving && !retryingSync && setFeedback && <span>{setFeedback} </span>}
           {saving || retryingSync ? 'Saving or syncing…' : session.syncPending ? 'Saved on this device · Sync pending' : user ? 'Synced to your account' : 'Saved on this device'}
+          </span>
+          {lastLog && <button type="button" className="amber-link" disabled={saving || retryingSync}
+            onClick={() => undoLog(lastLog.id, lastLog.idx)}>Undo last log</button>}
           {session.syncPending && data.sync && <button type="button" className="amber-link" disabled={saving || retryingSync} onClick={async () => {
             setRetryingSync(true)
             setSaveError('')
@@ -457,7 +481,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
             } catch (error) { setSaveError(error.message) }
             finally { setRetryingSync(false) }
           }}>Try sync again</button>}
-        </p>}
+        </div>}
         {(doneCount < main.length || recorded > 0) && <details className="session-options" onKeyDown={event => {
           if (event.key !== 'Escape' || !event.currentTarget.open) return
           event.currentTarget.open = false
@@ -479,6 +503,12 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
         <h2>Your session</h2>
         <div className="session-tally"><strong><Count value={loggedSets} /><small> / {totalSets}</small></strong><span>sets logged</span></div>
         <progress aria-label="Main sets logged" value={loggedSets} max={totalSets} />
+        <label className="session-mobile-exercise">Jump to exercise
+          <select value="" onChange={event => jumpToLift(event.target.value)}>
+            <option value="" disabled>Choose an exercise</option>
+            {exercises.map(ex => <option key={ex.id} value={ex.id}>{ex.name} · {entries[ex.id].sets.filter(set => set.done).length}/{entries[ex.id].sets.length}</option>)}
+          </select>
+        </label>
         <div className="lift-jumps">
           {exercises.map(ex => {
             const sets = entries[ex.id].sets
@@ -499,7 +529,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
       <h2 className="mono-label">Warm up</h2>
       {exercises.some(ex => ex.timed) ? <div className="exercise-list">
         {exercises.filter(ex => ex.timed).map(ex =>
-          <Card key={ex.id} ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} saving={saving} />
+          <Card key={ex.id} ex={ex} data={entries[ex.id]} active={firstUndone === ex.id} onTap={tap} onEdit={undoLog} saving={saving} />
         )}
       </div> : <p className="muted para">Start with a few minutes of easy movement and practise each exercise lightly before your working sets.</p>}
 

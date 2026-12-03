@@ -17,7 +17,8 @@ export function checkin({today,profile,plan,sessions,custom,decisions,freezes,sc
   const offer=makeupOffer({today,start,profile,plan,sessions:[...history.values()],decisions,schedules,missedTwice:review.missedTwice})
   if(offer && (review.missedTwice || offer.options.every(o=>o.kind==='skip')))review.recovery=false
   const active=decisions.filter(d=>d.source>=mondayOf(today) && mondayOf(d.source)===mondayOf(today) && (d.source<=today || d.upcoming))
-    .map(d=>({...d,started:d.changes.some(c=>sessions.some(s=>s.date===c.date) || custom.some(s=>s.date===c.date))}))
+    .map(d=>({...d,started:d.changes.some(change=>history.has(change.date)) ||
+      Boolean(d.upcoming && history.has(d.source))}))
   return {...review,offer,active,upcoming:upcomingMoves(today, plan, new Set(history.keys()))}
 }
 

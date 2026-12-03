@@ -4,6 +4,13 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Workflow repair Batch 2 · Workout logging and plan adjustments
+
+- Completed scheduled sets show a Logged state and a separate Edit action. Removing a measured set asks for confirmation. Scheduled and custom workouts offer Undo last log after saving. The same tab retains unsubmitted fields on refresh. The save status distinguishes browser saves, queued writes and account sync.
+- Both workout modes have a desktop exercise queue and a compact mobile selector. The rest timer uses a clock deadline and keeps its completion visible across refreshes until dismissed or replaced. Retrying the same custom set reuses its record ID.
+- Today, Plan and History distinguish in-progress, completed, skipped and finished-early scheduled workouts. A finish-early recap remains resumable. Credited custom workouts count once toward the schedule. Missed-workout previews name the affected dates and sessions, avoid reserved days and omit workouts the user explicitly finished early. Undo restores the plan before work begins on the affected session.
+- Verified 155 unit tests, the production build and bundle budget, desktop and mobile Chrome flows, offline retry, and authenticated workout and schedule requests against disposable local PostgreSQL. No dependencies, migrations, or seeds are required to deploy.
+
 ## Workflow repair Batch 1 · Navigation, Home and Today
 
 - The logo continues to open the public homepage for everyone. Today waits for saved activity before choosing the first-visit homepage or the personal dashboard. It offers a retry if activity cannot be loaded. An available workout can still be resumed if weekly history is unavailable.

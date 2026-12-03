@@ -84,8 +84,9 @@ export function offlineData(server, owner, notice) {
         try { await server.saveCustom(row,owner) }
         catch (err) {
           if (!(err instanceof TypeError)) throw err
+          const alreadyQueued = (await pending()).some(item => item.custom?.id === row.id)
           await transaction(['queue','workouts'],'readwrite',tx => {
-            tx.objectStore('queue').add({ owner, custom:row })
+            if (!alreadyQueued) tx.objectStore('queue').add({ owner, custom:row })
             tx.objectStore('workouts').put(row,customKey(row))
           })
           notice('Saved on this device. Your custom workout will sync when you reconnect.')

@@ -49,8 +49,11 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
   const [deleteRoutineOpen, setDeleteRoutineOpen] = useState(false)
   const recapRef = useRef(null)
   const [pendingSets, setPendingSets] = useState(0)
-  const [queuedSets, setQueuedSets] = useState(0)
+  const [queuedSets, setQueuedSets] = useState(null)
   const [retryingSync, setRetryingSync] = useState(false)
+  const [lastLog, setLastLog] = useState(null)
+  const [loadedSession, setLoadedSession] = useState(null)
+  const [retrySets, setRetrySets] = useState(0)
   const chosenDate=draft.date || dateKey()
   const rest = useRestTimer(JSON.stringify([owner, 'custom']), Boolean(draft.sessionId) && chosenDate === dateKey())
   useEffect(() => { if (recap) recapRef.current?.querySelector('.workout-recap')?.focus() }, [recap])
@@ -71,11 +74,14 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
     if (draft.sessionId) {
       const today=chosenDate
       data.listCustom('set',today,today).then(rows=>{
-        if(active)setLogged(current=>[...new Map([...rows.filter(r=>r.payload.sessionId===draft.sessionId),...current].map(r=>[r.id,r])).values()])
+        if(active) {
+          setLogged(rows.filter(row => row.payload.sessionId === draft.sessionId))
+          setLoadedSession(draft.sessionId)
+        }
       }).catch(err=>{if(active)setError(err.message)})
     } else setLogged([])
     return ()=>{active=false}
-  },[data,draft.sessionId,chosenDate])
+  },[data,draft.sessionId,chosenDate,retrySets])
   useEffect(() => {
     if (!hasExercises) return
     let active = true
@@ -188,14 +194,40 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
       volume: workoutVolume(logged.map(row => row.payload)),
       records, next: last && 'Start with ' + setText(last.payload) + ' on ' + first.name + ' if it felt manageable.' })
     for (const ex of draft.exercises) clearSetFields(setDraftKey(owner, draft.sessionId, ex.slug))
+    setLastLog(null)
     setDraft(blank())
+  }
+
+  function jumpToExercise(slug) {
+    document.getElementById('custom-lift-' + slug)?.focus()
+  }
+
+  async function undoLastLog() {
+    if (!lastLog || busy || pendingSets) return
+    setBusy(true)
+    setError('')
+    try {
+      await data.removeCustom(lastLog)
+      setLogged(items => items.filter(item => item.id !== lastLog.id))
+      setLastLog(null)
+      setNotice('Last set log undone.')
+      rest.stop()
+    } catch (err) {
+      setError(lastLog.syncPending && err instanceof TypeError ? 'Connect to sync the queued set before undoing it.' : err.message)
+    } finally { setBusy(false) }
   }
 
   if (draft.sessionId) return <>
     <header className="custom-session-heading">
       <h2>{draft.name || 'Custom workout'}</h2>
-      <p className="muted">{draft.exercises.length} {draft.exercises.length === 1 ? 'exercise' : 'exercises'} · {logged.length} {logged.length === 1 ? 'set' : 'sets'} logged</p>
+      <p className="muted">{draft.exercises.length} {draft.exercises.length === 1 ? 'exercise' : 'exercises'}{loadedSession === draft.sessionId && ' · ' + logged.length + (logged.length === 1 ? ' set' : ' sets') + ' logged'}</p>
+      <p className="muted small">Log each set to save it. Unsubmitted entries and the open session stay in this tab, including after a refresh.</p>
     </header>
+    {loadedSession !== draft.sessionId ? <p className={error ? 'error' : 'notice'} role={error ? 'alert' : 'status'}>
+      {error || 'Checking saved sets…'} {error && <button type="button" className="amber-link" onClick={() => {
+        setError(''); setRetrySets(value => value + 1)
+      }}>Try again</button>}
+    </p> : <>
     {incomingRoutine && <p className="notice">Finish this workout or return to its exercise list before loading {incomingRoutine.name}.</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
     <div className="gym-actions btn-row">
@@ -203,23 +235,54 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
       <button className="btn-primary" type="button" onClick={() => {
         const last = logged.at(-1)?.payload.exercise.slug
         const index = draft.exercises.findIndex(ex => ex.slug === last)
-        document.getElementById('custom-lift-' + draft.exercises[(index + 1) % draft.exercises.length]?.slug)?.focus()
+        jumpToExercise(draft.exercises[(index + 1) % draft.exercises.length]?.slug)
       }}>Next exercise</button>
     </div>
+    <div className="session-layout custom-session-layout">
+    <aside className="session-index" aria-label="Custom exercise queue">
+      <h2>Your session</h2>
+      <label className="session-mobile-exercise">Jump to exercise
+        <select value="" onChange={event => jumpToExercise(event.target.value)}>
+          <option value="" disabled>Choose an exercise</option>
+          {draft.exercises.map(ex => <option key={ex.slug} value={ex.slug}>{ex.name}</option>)}
+        </select>
+      </label>
+      <div className="lift-jumps">{draft.exercises.map(ex => <button type="button" key={ex.slug} onClick={() => jumpToExercise(ex.slug)}>
+        <span>{ex.name}</span><small>{logged.filter(row => row.payload.exercise.slug === ex.slug).length} logged</small>
+      </button>)}</div>
+    </aside>
     <div className="custom-exercise-list">
     {draft.exercises.map((ex, i) => <SetLogger key={i + ex.slug} exercise={ex} session={draft} data={data}
       timerKey={JSON.stringify([owner, draft.sessionId, ex.slug])}
       fieldsKey={setDraftKey(owner, draft.sessionId, ex.slug)}
       saved={logged.filter(row => row.payload.exercise.slug === ex.slug)}
       lastSession={previous.get(ex.slug + ':' + ex.mode)?.set}
+      sessionBusy={busy}
       onPending={change => setPendingSets(count => count + change)}
-      onLog={row => { setLogged(items => [...items, row]); rest.start(90, ex.name) }}
-      onEdit={row => setLogged(items => items.map(item => item.id === row.id ? row : item))}
-      onRemove={id => setLogged(items => items.filter(item => item.id !== id))} />)}
+      onLog={row => {
+        setLogged(items => [...items.filter(item => item.id !== row.id), row])
+        setLastLog(row)
+        setNotice('')
+        if (row.syncPending) setQueuedSets(count => (count ?? 0) + 1)
+        rest.start(90, ex.name)
+      }}
+      onEdit={row => {
+        setLastLog(null)
+        setLogged(items => items.map(item => item.id === row.id ? row : item))
+      }}
+      onRemove={id => {
+        setLastLog(null)
+        setLogged(items => items.filter(item => item.id !== id))
+      }} />)}
     </div>
-    {logged.length > 0 && <p className="workout-sync muted small" role="status">
+    </div>
+    {(logged.length > 0 || pendingSets > 0) && <div className="workout-sync muted small">
+      <span role="status">
       {pendingSets || retryingSync ? 'Saving or syncing…' : owner === 'guest' ? 'Saved on this device' :
-        queuedSets ? 'Saved on this device · Sync pending' : 'Synced to your account'}
+        queuedSets ? 'Saved on this device · Sync pending' : data.pendingCustomSets && queuedSets === null ? 'Checking sync status…' : 'Synced to your account'}
+      </span>
+      {lastLog && <button type="button" className="amber-link" disabled={busy || pendingSets > 0 || retryingSync}
+        onClick={undoLastLog}>Undo last log</button>}
       {queuedSets > 0 && data.sync && <button className="amber-link" disabled={retryingSync} onClick={async () => {
         setRetryingSync(true)
         setError('')
@@ -229,11 +292,11 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
         } catch (err) { setError(err.message) }
         finally { setRetryingSync(false) }
       }}>Try sync again</button>}
-    </p>}
+    </div>}
     {logged.length > 0 && <details className="session-options"><summary>Session options</summary>
     <div className="btn-row">
     <button className="btn-ghost is-destructive" disabled={busy || pendingSets > 0} onClick={() => { setError(''); setResetOpen(true) }}>Reset this workout</button>
-    {scheduled && <button className="btn-ghost" disabled={busy || draft.credited} onClick={async()=>{
+    {scheduled && <button className="btn-ghost" disabled={busy || pendingSets > 0 || draft.credited} onClick={async()=>{
       setBusy(true)
       try {
         await data.saveCustom({kind:'credit',id:draft.sessionId,date:chosenDate,payload:{sessionId:draft.sessionId}})
@@ -246,6 +309,7 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
     <Link className="btn-ghost" to="/history">View History</Link></div>
     {!logged.length && <button className="btn-ghost" disabled={pendingSets > 0} onClick={() => {
       rest.stop()
+      setLastLog(null)
       setDraft({ ...draft, sessionId: null })
     }}>Back to exercise list</button>}
     <PlateCalculator open={plateOpen} close={() => setPlateOpen(false)} />
@@ -260,6 +324,7 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
             await data.resetCustom(chosenDate, draft.sessionId, logged.length)
             for (const ex of draft.exercises) clearSetFields(setDraftKey(owner, draft.sessionId, ex.slug))
             setLogged([])
+            setLastLog(null)
             rest.stop()
             setDraft({ ...draft, sessionId: null, credited: false })
             setResetOpen(false)
@@ -270,6 +335,7 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
       </div>
     </Modal>
     <RestBar rest={rest} />
+    </>}
   </>
   return <div className="stack">
     {incomingRoutine && <section className="card stack"><h2>Repeat {incomingRoutine.name}</h2>
@@ -387,14 +453,15 @@ function RoutinePreview({ routine }) {
   </div>
 }
 
-function SetLogger({ exercise, session, data, saved, lastSession, onLog, onEdit, onRemove, onPending, timerKey, fieldsKey }) {
+function SetLogger({ exercise, session, data, saved, lastSession, onLog, onEdit, onRemove, onPending, timerKey, fieldsKey, sessionBusy }) {
   const holdKey = 'gf-exercise-timer-' + timerKey
   const [start, setStart] = useState(() => {
     try { return Number(sessionStorage.getItem(holdKey)) || null } catch { return null }
   })
   const [now,setNow]=useState(Date.now)
   const [values, setValues] = useState(() => readSetFields(fieldsKey))
-  const [busy,setBusy]=useState(false)
+  const [saving,setSaving]=useState(false)
+  const busy = saving || sessionBusy
   const lock = useRef(false)
   const [error,setError]=useState('')
   const timed=['time','distance'].includes(exercise.mode)
@@ -409,12 +476,12 @@ function SetLogger({ exercise, session, data, saved, lastSession, onLog, onEdit,
   function changeValues(field, value) {
     const next = { ...values, [field]: value }
     setValues(next)
-    writeSetFields(fieldsKey, next)
+    writeSetFields(fieldsKey, { ...next, request: readSetFields(fieldsKey).request })
   }
   async function save(measurements, row = null, remove = false) {
-    if (lock.current || (!row && start !== null)) return
+    if (lock.current || sessionBusy || (!row && start !== null)) return
     lock.current = true
-    setBusy(true);setError('');onPending(1)
+    setSaving(true);setError('');onPending(1)
     try {
       if (remove) {
         await data.removeCustom(row)
@@ -425,8 +492,12 @@ function SetLogger({ exercise, session, data, saved, lastSession, onLog, onEdit,
         const metrics = Object.fromEntries(fields.map(field => [field, Number(measurements[field])]))
         if (row) onEdit(await data.editCustom({ ...row, payload: { ...row.payload, ...metrics } }))
         else {
-          const payload = { sessionId: session.sessionId, sessionName: session.name, exercise, loggedAt: Date.now(), ...metrics }
-          const saved = await data.saveCustom({ ...makeRow('set', payload), date: session.date || dateKey() })
+          const signature = JSON.stringify(metrics)
+          const draft = readSetFields(fieldsKey)
+          const request = draft.request?.signature === signature ? draft.request : { signature, id: uuid(), loggedAt: Date.now() }
+          writeSetFields(fieldsKey, { ...draft, request })
+          const payload = { sessionId: session.sessionId, sessionName: session.name, exercise, loggedAt: request.loggedAt, ...metrics }
+          const saved = await data.saveCustom({ id: request.id, kind: 'set', payload, date: session.date || dateKey() })
           setValues({})
           clearSetFields(fieldsKey)
           onLog(saved)
@@ -436,7 +507,7 @@ function SetLogger({ exercise, session, data, saved, lastSession, onLog, onEdit,
       setDeleting(false)
     }
     catch(err){setError(err.message)}
-    finally{lock.current=false;setBusy(false);onPending(-1)}
+    finally{lock.current=false;setSaving(false);onPending(-1)}
   }
   function toggleTimer() {
     if (start === null) {
@@ -467,7 +538,8 @@ function SetLogger({ exercise, session, data, saved, lastSession, onLog, onEdit,
       {timed && <button type="button" className="btn-ghost" disabled={busy} onClick={toggleTimer}>
         {start === null ? 'Start timer' : <>Stop timer <span aria-hidden="true">· {Math.max(0, Math.floor((now - start) / 1000))} s</span></>}
       </button>}
-      <button className="btn-primary" disabled={busy || start!==null}>{busy && !editing ? 'Saving…' : exercise.mode === 'time' ? 'Log hold' : 'Log set'}</button>
+      <button className="btn-primary" disabled={busy || start!==null}>{saving && !editing ? 'Saving…' :
+        exercise.mode === 'time' ? 'Log hold' : exercise.mode === 'distance' ? 'Log distance' : 'Log set'}</button>
     </form>
     {last && <button type="button" className="btn-ghost" disabled={busy || start !== null}
       onClick={() => save(last)}>Repeat last set · {setText(last)}</button>}

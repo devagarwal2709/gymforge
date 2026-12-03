@@ -94,3 +94,17 @@ it('removes only the protected date from attendance and restores the rest day on
   expect(applyWeekChoices(effective,state.profile,[]).makeupSources).toEqual({})
   expect(checkin({...state,decisions:[accepted]}).streak).toBe(1)
 })
+
+it('leaves a session the user finished early in History without offering it as missed', () => {
+  const state = inputs('3', '2026-12-01')
+  expect(makeupOffer({ ...state, sessions: [{ date: start, endedEarly: true, sets: [] }] })).toBeNull()
+})
+
+it('keeps dated adjustments away from a day reserved by another change', () => {
+  const state = inputs('4', '2026-12-02')
+  state.sessions = [{ date: start, completed: true, sets: [] }]
+  const move = makeupOffer(state).options.find(option => option.kind === 'move')
+  const date = move.changes[0].date
+  const plan = { ...state.plan, makeupSources: { [date]: 'Moved' } }
+  expect(makeupOffer({ ...state, plan }).options.flatMap(option => option.changes.map(change => change.date))).not.toContain(date)
+})

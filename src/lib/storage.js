@@ -44,7 +44,10 @@ function browserSessions() {
 export const getBrowserHistory = () => browserSessions().map(({ date, session }) => ({
   date,
   skipped: Boolean(session.skipped),
-  completed: !session.skipped && workoutComplete(session.prescription, (slug, number) =>
+  endedEarly: Boolean(session.endedEarly),
+  started: Boolean(session.startedAt) || (session.prescription ?? legacyWorkout).exercises.some(exercise =>
+    browserEntry(session, exercise.id)?.sets?.some(set => set?.done)),
+  completed: !session.skipped && !session.endedEarly && workoutComplete(session.prescription, (slug, number) =>
     browserEntry(session, slug)?.sets?.[number - 1]?.done === true),
 }))
 
@@ -69,7 +72,8 @@ export function getBrowserWorkoutSessions(before) {
         weightKg: Number.isFinite(set.weight) && set.weight >= 0 ? set.weight : null,
       }
     }).filter(Boolean))
-    return sets.length || prescription ? [{ date, prescription, sets, skipped: Boolean(session.skipped), endedEarly: Boolean(session.endedEarly) }] : []
+    return sets.length || prescription ? [{ date, prescription, sets, startedAt: session.startedAt,
+      skipped: Boolean(session.skipped), endedEarly: Boolean(session.endedEarly) }] : []
   })
 }
 

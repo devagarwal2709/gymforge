@@ -34,6 +34,18 @@ it('counts only logged working sets and preserves missing values on skipped lega
   expect(result.weeks.get('2025-12-29').get('quadriceps')).toBe(1)
 })
 
+it('keeps a finish-early record separate from a completed session', () => {
+  const date = '2026-11-30'
+  const prescription = { name: 'Quick training', exercises: [{ id: 'Barbell_Squat', sets: 1 }] }
+  const rows = [{ date, prescription, sets: [{ exerciseSlug: 'Barbell_Squat', setNumber: 1, done: true }] }]
+  const complete = summarizeHistory(rows).days[0]
+  const early = summarizeHistory([{ ...rows[0], endedEarly: true }]).days[0]
+  const active = summarizeHistory([{ ...rows[0], sets: [], startedAt: date }]).days[0]
+  expect(calendarStatus(date, { today: date, entries: [complete] })).toBe('Completed')
+  expect(calendarStatus(date, { today: date, entries: [early] })).toBe('Finished early')
+  expect(calendarStatus(date, { today: date, entries: [active] })).toBe('In progress')
+})
+
 it('exports measured workout and body fields and keeps custom names out of formula mode', () => {
   const csv = progressCsv([{ date: '2026-12-01', name: '=A1', custom: true, status: 'Custom workout',
     lifts: [{ name: 'Press, "strict"', sets: [{ setNumber: 1, reps: 8, weightKg: 30 }] }],

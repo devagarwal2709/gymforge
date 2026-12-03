@@ -176,6 +176,14 @@ export function workoutComplete(prescription, readSet) {
     Array.from({ length: exercise.sets }, (_, index) => readSet(exercise.id, index + 1)).every(Boolean))
 }
 
+export function scheduledSessionStatus(session) {
+  if (session?.skipped || session?.skippedAt) return 'Skipped'
+  if (session?.endedEarly || session?.endedEarlyAt) return 'Finished early'
+  if (session?.completed) return 'Completed'
+  if (session?.started) return 'In progress'
+  return null
+}
+
 export function catalogueTag(exercise) {
   const curated = plannedExercises.get(exercise.slug)
   if (curated) return curated.pattern

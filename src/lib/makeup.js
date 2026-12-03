@@ -90,7 +90,8 @@ export function makeupOffer({today,start,plan,profile,sessions,decisions=[],sche
   let source, missed
   for(let date=week;date<today;date=shiftDate(date,1)) {
     const saved=byDate.get(date)
-    if(date<start || (easyReturn && date<=easyReturn.source) || protectedDates.has(date) || saved?.completed || !plannedOn(date))continue
+    if(date<start || (easyReturn && date<=easyReturn.source) || protectedDates.has(date) ||
+      saved?.completed || saved?.endedEarly || saved?.endedEarlyAt || !plannedOn(date))continue
     const workout=saved?.prescription ?? scheduledWorkout(plan,date)
     const remaining=lifts(workout).map(ex=>({...ex,sets:Math.max(0,ex.sets-(saved?.sets ?? []).filter(s=>s.done && s.exerciseSlug===ex.id).length)})).filter(ex=>ex.sets)
     if(remaining.length && !workout?.makeupFrom){source=date;missed={...workout,exercises:remaining}}
@@ -98,7 +99,7 @@ export function makeupOffer({today,start,plan,profile,sessions,decisions=[],sche
   if(!source)return null
   const options=[]
   const offer={source,name:missed.name,options}
-  const occupied=date=>byDate.has(date) || plan.overrides?.[date]
+  const occupied=date=>byDate.has(date) || plan.overrides?.[date] || plan.makeupSources?.[date]
   const dates=Array.from({length:7-dayIndex(today)},(_,i)=>shiftDate(today,i))
   const proposed=new Map()
   const workoutAt=date=>proposed.get(date) ?? byDate.get(date)?.prescription ?? scheduledWorkout(plan,date)

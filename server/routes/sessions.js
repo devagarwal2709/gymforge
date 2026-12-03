@@ -65,10 +65,13 @@ router.get('/', wrap(async (req, res) => {
   if (summary) {
     const sessions = await prisma.workoutSession.findMany({
       where,
-      select: { date: true, skippedAt: true, prescription: true, sets: { select: { exerciseSlug: true, setNumber: true, done: true } } },
+      select: { date: true, skippedAt: true, endedEarlyAt: true, startedAt: true, prescription: true,
+        sets: { select: { exerciseSlug: true, setNumber: true, done: true } } },
     })
-    return res.json({ sessions: combineDays(sessions.map(({ date, sets, prescription, skippedAt }) => ({
-      date, skipped: Boolean(skippedAt), completed: !skippedAt && isSessionComplete(sets, prescription),
+    return res.json({ sessions: combineDays(sessions.map(({ date, sets, prescription, skippedAt, endedEarlyAt, startedAt }) => ({
+      date, skipped: Boolean(skippedAt), endedEarly: Boolean(endedEarlyAt),
+      started: Boolean(startedAt) || sets.some(set => set.done),
+      completed: !skippedAt && !endedEarlyAt && isSessionComplete(sets, prescription),
     })), await readCustomSessions(prisma,req.userId,where.date)) })
   }
   const sessions = await prisma.workoutSession.findMany({

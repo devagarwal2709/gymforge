@@ -1,4 +1,4 @@
-import { dayIndex, legacyWorkout, plannedExercises, workoutComplete } from './workoutPlan.js'
+import { dayIndex, legacyWorkout, plannedExercises, scheduledSessionStatus, workoutComplete } from './workoutPlan.js'
 import { dateKey } from './storage.js'
 
 function shiftDay(key, days) {
@@ -17,10 +17,11 @@ export function historyRange(today, page) {
 }
 
 export function calendarStatus(date, { today, start, schedule, change, planned, currentPlan, entries }) {
-  if (entries.some(entry => ['Complete', 'Counts toward schedule'].includes(entry.status))) return 'Completed'
+  if (entries.some(entry => ['Completed', 'Counts toward schedule'].includes(entry.status))) return 'Completed'
   if (entries.some(entry => entry.status === 'Skipped') || change?.kind === 'skip') return 'Skipped'
   if (change) return 'Adjusted'
-  if (entries.some(entry => !entry.custom && entry.lifts.length > 0)) return 'Logged'
+  if (entries.some(entry => entry.status === 'Finished early')) return 'Finished early'
+  if (entries.some(entry => entry.status === 'In progress')) return 'In progress'
   if (date >= today) {
     if (planned) return 'Planned'
     if (entries.some(entry => entry.lifts.length)) return 'Logged'
@@ -69,8 +70,8 @@ export function summarizeHistory(sessions) {
     }
     const complete = workoutComplete(plan, (id, n) => logged.some(set => set.exerciseSlug === id && set.setNumber === n))
     const partial = Boolean(session.endedEarly || session.endedEarlyAt)
-    const status = session.custom ? (session.completed ? 'Counts toward schedule' : 'Custom workout') : session.skipped || session.skippedAt ? 'Skipped' :
-      complete ? 'Complete' : partial ? 'Finished early' : logged.length ? 'Partial' : 'No sets logged'
+    const status = session.custom ? (session.completed ? 'Counts toward schedule' : 'Custom workout')
+      : scheduledSessionStatus({ ...session, completed: complete, started: Boolean(session.startedAt || logged.length) }) ?? 'No sets logged'
     const total = session.custom ? null : plan.exercises.filter(ex => !ex.timed).reduce((sum, ex) => sum + ex.sets, 0)
     days.unshift({ id:session.id || session.date,custom:session.custom,date: session.date, name: plan.name, status, lifts, total, partial })
   }

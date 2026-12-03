@@ -37,8 +37,10 @@ export default function MakeupChoices({review,busy,act}){
               <label>Reason (optional)<select value={reason} onChange={e => setReason(e.target.value)}>
                 <option value="other">Prefer to skip</option><option value="sick">Sick</option><option value="injured">Injured</option><option value="travelling">Travelling</option>
               </select></label>
-            </> : <><h4>What will change</h4><ul>{option.changes.map(change => <li key={change.date}>
-              <strong>{displayDate(change.date)}</strong><p>{change.details.join(' · ')}</p>
+            </> : <><h4>What will change</h4>
+              {option.kind === 'move' && <p>Move the remaining sets from {offer.name} on {displayDate(offer.source)}.</p>}
+              <ul>{option.changes.map(change => <li key={change.date}>
+              <strong>{displayDate(change.date)} · {change.workout?.name ?? offer.name}</strong><p>{change.details.join(' · ')}</p>
             </li>)}</ul></>}
             <button type="button" className="btn-primary" disabled={busy}
               onClick={() => act('apply', offer.source, { choice, reason: option.kind === 'skip' ? reason : 'other' })}>{confirmLabels[option.kind]}</button>
@@ -46,9 +48,10 @@ export default function MakeupChoices({review,busy,act}){
         </div>
       })}
     </section>}
-    {review.active.map(d=><div className="makeup-option" key={d.source}><strong>{displayDate(d.source)} · {labels[d.kind]}</strong>
-      {d.changes.map(c=><p key={c.date}>{displayDate(c.date)} · {c.details.join(' · ')}</p>)}
+    {review.active.map(d=><div className="makeup-option" key={d.source}><strong>{d.name} · {displayDate(d.source)} · {labels[d.kind]}</strong>
+      {d.changes.map(c=><p key={c.date}>{displayDate(c.date)} · {c.workout?.name ?? d.name} · {c.details.join(' · ')}</p>)}
       <CoachLink kind="change" date={d.source}>Why did my plan change?</CoachLink>
-      <button className="btn-ghost" disabled={busy || d.started} onClick={()=>act('undo',d.source)}>{d.started?'Workout already started':'Undo change'}</button></div>)}
+      <button type="button" className="btn-ghost" disabled={busy || d.started} onClick={()=>act('undo',d.source)}>
+        {d.started?'Workout already started':'Undo change'}</button></div>)}
   </>
 }

@@ -59,7 +59,7 @@ export function isSessionComplete(sets, prescription) {
 }
 
 export const sessionView = session => ({
-  ...session, completed: !session.skippedAt && isSessionComplete(session.sets, session.prescription),
+  ...session, completed: !session.skippedAt && !session.endedEarlyAt && isSessionComplete(session.sets, session.prescription),
 })
 
 export function setValues(set, exerciseId, timed) {
