@@ -4,6 +4,12 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Visual implementation Batch 2 · Exercise Library
+
+- Moved sorting and filters beside the search bar and added a scrollable row of muscle filters. The library shows four cards per row on wide screens and reflows to three, two or one as space decreases.
+- Cards reuse the five exercise-specific pilot illustrations by slug. Other cards show that a preview is unavailable. The full catalogue remains searchable, and upstream photos remain excluded while their reuse rights are unverified.
+- Browser checks used a controlled API to cover desktop and mobile layout, alias search, sort, muscle selection, keyboard filter dismissal, guest favourite persistence, signed-in favourites and return focus. Compared with the prior walkthrough. The three target screenshots were unavailable for exact visual comparison.
+
 ## Workflow repair Batch 9 · Release QA and walkthrough
 
 - Completed the final planned workflow repair batch. Chrome passed 144 layout checks across guest and signed-in routes from 320 to 1920 CSS pixels, including a 640-pixel reflow equivalent to 200% zoom on a 1280-pixel window. All 48 route accessibility scans passed. Keyboard checks covered setup, the mobile menu, and History charts. Also checked visible focus, accessibility-tree names, reduced motion and forced colours.
