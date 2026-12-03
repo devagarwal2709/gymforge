@@ -12,27 +12,12 @@ export const WORKOUT = [
   ex('rdl', 'Romanian Deadlift', 'Hamstrings · Glutes · Lower Back', "Push your hips back, not down. Feel the stretch in your hamstrings — that's the cue you've gone far enough. Keep the bar close to your legs."),
 ]
 
-// Full detail for the squat; the rest get muscles only until checkpoint 2 (full library).
+// Metadata for legacy workout links. Pilot form guides are keyed by library slug.
 export const EXERCISES = {
   squat: {
     eyebrow: 'Compound · Lower Body',
     tags: [['amber', 'Beginner friendly'], ['green', 'Full gym'], ['blue', 'Bilateral'], ['muted', 'Barbell · Rack']],
     primary: ['Quadriceps', 'Glutes', 'Hamstrings'], secondary: ['Core / Abs', 'Adductors', 'Calves'],
-    steps: [
-      ['Set the bar on the rack', ' at upper chest height. Step under it so the bar rests across your upper traps — not your neck. Grip slightly wider than shoulder width.'],
-      ['Unrack and step back', ' with two steps — one foot at a time. Feet shoulder-width apart, toes pointed out 15–30 degrees. This is your stance.'],
-      ['Brace before you move.', " Take a big breath into your belly, brace your core like you're about to take a punch, and squeeze your lats. This stiffens your torso and protects your spine."],
-      ['Descend', ' by pushing your hips back and bending your knees simultaneously. Keep your chest up. Push your knees out in the direction your toes point. Go until your hips are at or below parallel.'],
-      ['Drive back up', ' by pushing the floor away. Think "chest up, hips forward." Keep your knees tracking over your toes. Exhale as you pass the hard point.'],
-      ['Re-brace between reps.', " At the top, take a breath and re-brace before the next rep. Don't rush the turnaround — this is where most beginners lose tension."],
-    ],
-    cues: ['"Chest up"', '"Knees out"', '"Push the floor away"', '"Big breath, brace, then move"'],
-    mistakes: [
-      { title: 'Knees caving inward', desc: 'The most common beginner mistake. Your knees collapse toward each other on the way up, especially when the weight gets heavy.', fix: 'Actively push your knees out as you ascend. Think "spread the floor" with your feet.' },
-      { title: 'Good morning squat', desc: 'Your hips shoot up faster than your chest on the ascent. Usually caused by weak quads or going too heavy too soon.', fix: 'Think "chest up" on the way up. Reduce the weight until your torso angle stays consistent.' },
-      { title: 'Not bracing before the rep', desc: "Squatting without a proper brace leaves your spine unsupported under load. You might get away with it light — you won't when you progress.", fix: 'Make it a ritual. Breath → brace → descend. Every rep, every set.' },
-    ],
-    alt: { name: 'Goblet Squat', reason: 'Easier to learn the squat pattern. The weight in front acts as a counterbalance, making it natural to sit upright.' },
   },
   bench: { eyebrow: 'Compound · Upper Body', tags: [['amber', 'Beginner friendly'], ['green', 'Full gym'], ['muted', 'Barbell · Bench']], primary: ['Chest', 'Front Delts', 'Triceps'], secondary: ['Serratus', 'Core / Abs'] },
   row: { eyebrow: 'Compound · Upper Body', tags: [['amber', 'Beginner friendly'], ['green', 'Full gym'], ['muted', 'Barbell']], primary: ['Lats', 'Rhomboids'], secondary: ['Rear Delts', 'Biceps', 'Lower Back'] },

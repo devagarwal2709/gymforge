@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import Layout from '../components/Layout.jsx'
 import ViewStatus from '../components/ViewStatus.jsx'
 import ExerciseFrames from '../components/ExerciseFrames.jsx'
+import ExerciseStages from '../components/ExerciseStages.jsx'
 import Video from '../components/Video.jsx'
 import Modal from '../components/Modal.jsx'
 import MuscleMap from '../components/MuscleMap.jsx'
@@ -23,6 +24,8 @@ const LEVEL_TAG = { beginner: 'amber', intermediate: 'blue', expert: 'muted' }
 export default function Exercise() {
   const { slug } = useParams()
   const { state } = useLocation()
+  const actualSlug = librarySlug(slug)
+  const anatomy = Object.hasOwn(exerciseAnatomy, actualSlug) && exerciseAnatomy[actualSlug]
   const { ready, favourites, saveFavourite } = useAccountData()
   const { user, loading } = useAuth()
   const curated = EXERCISES[slug] ?? (slug === librarySlug('squat') ? EXERCISES.squat : null)
@@ -36,6 +39,17 @@ export default function Exercise() {
   const [saveNotice, setSaveNotice] = useState('')
   const saveLock = useRef(false)
   const [retry, setRetry] = useState(0)
+  const [forms, setForms] = useState(null)
+
+  useEffect(() => {
+    if (!anatomy || forms) return
+    const controller = new AbortController()
+    fetch('/exercise-demos/guides.json', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : Promise.reject())
+      .then(data => { if (!controller.signal.aborted) setForms(data) })
+      .catch(() => { if (!controller.signal.aborted) setForms({}) })
+    return () => controller.abort()
+  }, [anatomy, forms])
 
   // Library exercises come from the API. The hand-written guides need no request.
   useEffect(() => {
@@ -68,12 +82,11 @@ export default function Exercise() {
 
   // Build one "view" object, from either the hand-written guide or the API
   let view = null
-  const actualSlug = librarySlug(slug)
   if (isCurated) {
     const catalogued = plannedExercises.get(actualSlug)
     view = { curated: true, name: meta.name, eyebrow: curated.eyebrow, tags: curated.tags, primary: curated.primary, secondary: curated.secondary,
       equipment: catalogued?.equipment, mode: catalogued ? trackingMode({ ...catalogued, slug: actualSlug }) : slug === 'warmup' ? 'time' : 'weight' }
-  } else if (ex) {
+  } else if (ex?.slug === slug) {
     view = {
       name: ex.name,
       eyebrow: [titleCase(ex.category), titleCase(ex.mechanic)].filter(Boolean).join(' · '),
@@ -119,11 +132,12 @@ export default function Exercise() {
   }
 
   const videoSlug = VIDEOS[slug] ? slug : actualSlug
-  const anatomy = Object.hasOwn(exerciseAnatomy, actualSlug) && exerciseAnatomy[actualSlug]
-  const hasMedia = VIDEOS[videoSlug] || view.images?.length > 0
-  const alternatives = view.alternatives?.length ? view.alternatives : curated?.alt ? [{ ...curated.alt, slug: 'Goblet_Squat' }] : []
-  const similar = view.similar?.filter(item => !alternatives.some(alt => alt.slug === item.slug)) ?? []
-  const steps = curated?.steps ?? view.plain?.map(text => ['', text])
+  const form = anatomy && forms?.[actualSlug]
+  const hasMedia = anatomy || VIDEOS[videoSlug] || view.images?.length > 0
+  const alternatives = view.alternatives ?? []
+  const options = form?.alternative ? [form.alternative, ...alternatives.filter(item => item.slug !== form.alternative.slug)] : alternatives
+  const similar = view.similar?.filter(item => !options.some(alt => alt.slug === item.slug)) ?? []
+  const steps = form?.stages ?? view.plain?.map(text => ['', text])
   const selected = { slug: actualSlug, name: view.name, mode: view.mode,
     primary: ex?.primary ?? plannedExercises.get(actualSlug)?.primary }
   const activeCustom = !loading && readCustomDraft(user?.id ?? 'guest')?.sessionId
@@ -146,8 +160,11 @@ export default function Exercise() {
       <div className="guide-layout">
         {hasMedia && <section className="guide-media" aria-labelledby="guide-media-title">
           <h2 id="guide-media-title">Demonstration</h2>
-          <Video slug={videoSlug} />
-          {view.images?.length > 0 && <ExerciseFrames key={slug} images={view.images} name={view.name} />}
+          {form && <ExerciseStages key={actualSlug} form={form} />}
+          {form && <a className="amber-link" href={form.source[1]}>{form.source[0]} ↗</a>}
+          {anatomy && !form && <p className="muted" role="status">{forms ? 'The illustrated guide couldn’t load. See the written instructions below.' : 'Loading illustrated stages…'}</p>}
+          <Video key={videoSlug} slug={videoSlug} />
+          {!form && view.images?.length > 0 && <ExerciseFrames key={slug} images={view.images} name={view.name} />}
         </section>}
         <aside className="card guide-facts" aria-labelledby="guide-facts-title">
           <h2 id="guide-facts-title">At a glance</h2>
@@ -166,25 +183,19 @@ export default function Exercise() {
           <h2 id="guide-technique-title">How to do it</h2>
           {steps?.length ? <ol className="guide-steps">
             {steps.map(([label, text], index) => <li key={index} className="card step-item">
-              <span className="step-n" aria-hidden="true">{index + 1}</span><p>{label && <strong>{label}</strong>}{text}</p>
+              <span className="step-n" aria-hidden="true">{index + 1}</span><p>{label && <strong>{label}. </strong>}{text}</p>
             </li>)}
           </ol> : <div className="card">
             <p className="muted">Step-by-step instructions aren’t listed here.</p>
             {view.curated && <Link to={`/exercises/${encodeURIComponent(actualSlug)}`} state={{ ...state, fromWorkout }} className="amber-link">Open the library guide →</Link>}
           </div>}
-          {curated?.cues?.length > 0 && <section className="cues" aria-labelledby="guide-cues-title">
-            <h3 id="guide-cues-title">Coaching cues</h3>
-            <ul>{curated.cues.map(cue => <li key={cue}>{cue}</li>)}</ul>
-          </section>}
-          {curated?.mistakes?.length > 0 && <section aria-labelledby="guide-mistakes-title">
-            <h3 className="section-heading" id="guide-mistakes-title">Common mistakes</h3>
-            <div className="stack">{curated.mistakes.map(mistake => <div className="card" key={mistake.title}>
-              <h4 className="row-name">{mistake.title}</h4><p className="muted small">{mistake.desc}</p><p className="fix">{mistake.fix}</p>
-            </div>)}</div>
-          </section>}
+          {form && <details className="card">
+            <summary>Common mistake</summary>
+            <p>{form.mistake}</p>
+          </details>}
         </section>
-        {(alternatives.length > 0 || similar.length > 0) && <div className="guide-related">
-          <Related title="Exercise alternatives" items={alternatives} state={state} />
+        {(options.length > 0 || similar.length > 0) && <div className="guide-related">
+          <Related title="Exercise alternatives" items={options} state={state} />
           <Related title="Similar exercises" items={similar} state={state} />
         </div>}
       </div>

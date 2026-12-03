@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 210">
+  <style>
+    .gear,.body,.bar{fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .gear{stroke:#75817a;stroke-width:4}.body{stroke:#e5eae6;stroke-width:8}
+    .head{fill:#e5eae6}.bar,.plate{stroke:#c3f357;stroke-width:5}.plate{fill:#263020}
+  </style>
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0v24" fill="none" stroke="#333e34" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#202a22"/><stop offset="1" stop-color="#131817"/>
+    </linearGradient>
+    <g id="scene"><path fill="url(#shade)" d="M0 0h320v210H0z"/><path fill="url(#grid)" d="M0 0h320v210H0z"/><path class="gear" d="M68 137h137v8H68zM89 145v32m95-32v32"/><path class="body" d="M104 123l40 1 39 7 33 8 9 37h22"/><circle class="head" cx="86" cy="123" r="13"/></g>
+  </defs>
+  <view id="stage-1" viewBox="0 0 320 210"/>
+  <g transform="translate(0 0)"><use href="#scene"/><path class="body" d="M111 122l8-36 6-31"/><path class="bar" d="M96 55h58m-45-9v18m32-18v18"/></g>
+  <view id="stage-2" viewBox="0 210 320 210"/>
+  <g transform="translate(0 210)"><use href="#scene"/><path class="body" d="M111 122l33 24 1-35"/><path class="bar" d="M116 111h58m-45-9v18m32-18v18"/></g>
+  <view id="stage-3" viewBox="0 420 320 210"/>
+  <g transform="translate(0 420)"><use href="#scene"/><path class="body" d="M111 122l11-28 4-39"/><path class="bar" d="M97 55h58m-45-9v18m32-18v18"/></g>
+</svg>

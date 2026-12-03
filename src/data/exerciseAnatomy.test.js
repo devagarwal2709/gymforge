@@ -21,3 +21,22 @@ it('maps five real exercise slugs to separate target roles and supported diagram
     }
   }
 })
+
+it('ships a distinct illustrated sequence and valid alternative links for the pilot guides', () => {
+  const catalogue = JSON.parse(readFileSync(new URL('./exercises.json', import.meta.url), 'utf8'))
+  const demoRoot = new URL('../../public/exercise-demos/', import.meta.url)
+  const guides = JSON.parse(readFileSync(new URL('guides.json', demoRoot), 'utf8'))
+  expect(Object.keys(guides).sort()).toEqual(Object.keys(exerciseAnatomy).sort())
+  for (const [slug, guide] of Object.entries(guides)) {
+    const svg = readFileSync(new URL(guide.diagram + '.svg', demoRoot), 'utf8')
+    expect(guide.stages).toHaveLength(slug === 'Plank' ? 2 : 3)
+    guide.stages.forEach(([title, cue], index) => {
+      expect(title).toBeTruthy()
+      expect(cue).toBeTruthy()
+      expect(svg).toContain('id="stage-' + (index + 1) + '"')
+    })
+    if (guide.alternative) expect(catalogue.find(exercise => exercise.slug === guide.alternative.slug)?.name)
+      .toEqual(guide.alternative.name)
+  }
+  expect(guides.Plank.stages[1][0]).toBe('Hold and breathe')
+})

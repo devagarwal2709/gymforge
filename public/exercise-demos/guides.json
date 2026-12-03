@@ -1,0 +1,128 @@
+{
+  "Barbell_Bench_Press_-_Medium_Grip": {
+    "diagram": "bench",
+    "stages": [
+      [
+        "Set up",
+        "Plant your feet, set your upper back against the bench, and wrap your thumbs around the bar. Unrack with a spotter."
+      ],
+      [
+        "Lower",
+        "Breathe in and brace. Lower the bar toward your lower chest with your wrists over your elbows."
+      ],
+      [
+        "Press",
+        "Keep your hips on the bench and press up under control. Breathe out as you finish the rep."
+      ]
+    ],
+    "mistake": "Bouncing the bar off your chest. Slow down and use a load you can lower smoothly.",
+    "alternative": {
+      "slug": "Dumbbell_Bench_Press",
+      "name": "Dumbbell Bench Press",
+      "reason": "Practise pressing with a lighter load in each hand."
+    },
+    "source": [
+      "ACE chest press guide",
+      "https://www.acefitness.org/resources/everyone/exercise-library/5/chest-press/"
+    ]
+  },
+  "Barbell_Squat": {
+    "diagram": "squat",
+    "stages": [
+      [
+        "Set up",
+        "Use a rack with safeties. Rest the bar across your upper back and set your feet in a comfortable stance."
+      ],
+      [
+        "Descend",
+        "Breathe in and brace. Bend your hips and knees together, keeping your knees in line with your toes. Stop at a depth you can control."
+      ],
+      [
+        "Stand",
+        "Push through your whole foot to stand. Breathe out near the top, then reset before the next rep."
+      ]
+    ],
+    "mistake": "Heels lifting or knees collapsing inward. Reduce the load or depth until you can keep your feet steady.",
+    "alternative": {
+      "slug": "Goblet_Squat",
+      "name": "Goblet Squat",
+      "reason": "Practise the same squat pattern with a weight held in front."
+    },
+    "source": [
+      "CrossFit back squat video",
+      "https://www.youtube.com/watch?v=ultWZbUMPL8"
+    ]
+  },
+  "Barbell_Deadlift": {
+    "diagram": "deadlift",
+    "stages": [
+      [
+        "Grip and brace",
+        "Stand with the bar close to your shins. Hinge at your hips, bend your knees, grip the bar and brace before it moves."
+      ],
+      [
+        "Lift to standing",
+        "Push the floor away and stand tall. Keep the bar close and let your arms hang straight. Breathe out as you finish."
+      ],
+      [
+        "Lower and reset",
+        "Send your hips back first, then bend your knees as the bar clears them. Set the bar down under control and reset your brace."
+      ]
+    ],
+    "mistake": "Jerking the bar off the floor or leaning back at the top. Take up tension before lifting and finish standing upright.",
+    "alternative": {
+      "slug": "Trap_Bar_Deadlift",
+      "name": "Trap Bar Deadlift",
+      "reason": "The side handles offer a different grip and starting position."
+    },
+    "source": [
+      "CrossFit deadlift video",
+      "https://www.crossfit.com/essentials/the-deadlift-crossfit-foundational-movement"
+    ]
+  },
+  "Pullups": {
+    "diagram": "pull-up",
+    "stages": [
+      [
+        "Set your grip",
+        "Take an overhand grip with your thumbs around the bar. Start with straight arms and steady legs."
+      ],
+      [
+        "Pull up",
+        "Draw your elbows down and bring your chin above the bar if you can reach it without craning your neck. Breathe out as you pull."
+      ],
+      [
+        "Lower with control",
+        "Breathe in and lower to straight arms. Let your body settle before starting the next rep."
+      ]
+    ],
+    "mistake": "Swinging your legs to get past the bar. Try an assisted version if you can’t lift or lower steadily.",
+    "alternative": {
+      "slug": "Band_Assisted_Pull-Up",
+      "name": "Band Assisted Pull-Up",
+      "reason": "A band reduces the amount of bodyweight you need to lift."
+    },
+    "source": [
+      "CrossFit strict pull-up video",
+      "https://www.crossfit.com/essentials/the-strict-pull-up"
+    ]
+  },
+  "Plank": {
+    "diagram": "plank",
+    "stages": [
+      [
+        "Set up",
+        "Start on your forearms and knees, with your elbows under your shoulders. Look down to keep your neck neutral."
+      ],
+      [
+        "Hold and breathe",
+        "Extend your legs onto your toes. Keep your hips in line with your shoulders and ankles, and breathe steadily. End the hold by lowering your knees when you can no longer keep that position."
+      ]
+    ],
+    "mistake": "Letting your hips sag or holding your breath. End the hold sooner or keep your knees down.",
+    "source": [
+      "ACE front plank guide",
+      "https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"
+    ]
+  }
+}

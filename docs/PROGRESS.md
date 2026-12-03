@@ -4,6 +4,12 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Workflow repair Batch 7 · Exercise demonstrations and form guides
+
+- Barbell bench press, barbell squat, conventional deadlift, pull-ups and forearm plank now have original illustrated stages with written cues. Users can choose a stage, play it through once, pause or slow the sequence. Plank uses a setup and a timed-hold cue. Each guide includes a common mistake and either a linked alternative or a simpler variation.
+- The opening illustration is the poster. The written stages remain available if the illustration fails, and the library instructions cover a failed guide-data request. Publisher videos open by link. The self-hosted player waits for input and reports when a file is unavailable. The five diagrams are original LiftStreak assets. Coaching cues were checked against published references. Independent instructor review remains open. [ACE bench press](https://www.acefitness.org/resources/everyone/exercise-library/5/chest-press/) · [CrossFit squat](https://www.youtube.com/watch?v=ultWZbUMPL8) · [CrossFit deadlift](https://www.crossfit.com/essentials/the-deadlift-crossfit-foundational-movement) · [CrossFit pull-up](https://www.crossfit.com/essentials/the-strict-pull-up) · [ACE plank](https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/)
+- Verified 162 tests, the production build and bundle budget, Chrome at 320, 768 and 1440 pixels, keyboard controls, reduced motion, failed media and a targeted automated accessibility scan. Library restoration, routine drafts and active workout confirmation passed the existing browser regression. No packages, migrations or seeds are required.
+
 ## Workflow repair Batch 6 · Interactive muscle maps
 
 - Added an original front-and-back diagram for barbell bench press, barbell squat, conventional deadlift, pull-ups and plank. Front and Back buttons change the view. Solid and dashed highlights, plus written labels, distinguish primary and assisting muscles. Users can select a region with a mouse or keyboard to open the corresponding exercise filter.

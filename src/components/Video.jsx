@@ -1,15 +1,11 @@
+import { useState } from 'react'
 import { VIDEOS } from '../data/videos.js'
 
 export default function Video({ slug }) {
+  const [failed, setFailed] = useState(false)
   const url = VIDEOS[slug]
   if (!url) return null
-  const yt = url.match(/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/)
-  if (yt) {
-    return (
-      <div className="video">
-        <iframe src={`https://www.youtube-nocookie.com/embed/${yt[1]}`} title="Exercise video" loading="lazy" allowFullScreen />
-      </div>
-    )
-  }
-  return <video className="video-el" src={url} controls playsInline preload="metadata" />
+  if (/^https:\/\//.test(url)) return <a className="amber-link" href={url}>Watch exercise video ↗</a>
+  if (failed) return <p className="muted" role="status">The video couldn’t load. Follow the written steps below.</p>
+  return <video className="video-el" src={url} aria-label="Exercise video" controls playsInline preload="none" onError={() => setFailed(true)} />
 }
