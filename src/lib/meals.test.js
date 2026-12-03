@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { catalogueFood, mealTotals, micronutrients } from './meals.js'
+import { catalogueFood, mealTotals, micronutrients, portionGrams } from './meals.js'
 
 it('scales each food by grams and keeps unknown separate from measured zero', () => {
   const food = catalogueFood({ name: 'Test', source: 'USDA', sourceId: '10', nutrients: [
@@ -20,4 +20,23 @@ it('counts only reported micronutrients in their matching units', () => {
   expect(byName.Iron).toEqual({ total: 0, missing: 0 })
   expect(byName['Vitamin D']).toEqual({ total: 1, missing: 1 })
   expect(byName.Folate).toEqual({ total: 0, missing: 2 })
+})
+
+it('uses the same weight for household measures and rejects invalid quantities', () => {
+  expect(portionGrams('1.5', 120)).toBe(180)
+  expect(portionGrams('0.01')).toBe(0.01)
+  expect(portionGrams('10000')).toBe(10000)
+  for (const quantity of ['', 0, -1, Infinity, 'abc', 10001]) expect(portionGrams(quantity)).toBeNull()
+  expect(portionGrams(2, 0)).toBeNull()
+  expect(portionGrams(2, 5001)).toBeNull()
+})
+
+it('skips invalid entries without losing measured zeros or valid alternative nutrient codes', () => {
+  const totals = mealTotals([
+    { food: { values: { 1008: -5, 2048: 90, 1004: 0 } }, grams: portionGrams(2, 60) },
+    { food: { values: { 1008: 200 } }, grams: -10 },
+    { food: {}, grams: 80 },
+  ])
+  expect(totals[0]).toEqual({ total: 108, missing: 2 })
+  expect(totals[3]).toEqual({ total: 0, missing: 2 })
 })

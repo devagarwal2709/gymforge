@@ -59,6 +59,11 @@ export default function Nutrition() {
   const { ready, error, profile } = useAccountData()
   const [params] = useSearchParams()
   const planning = params.get('view') === 'plan'
+  function viewLink(view) {
+    const next = new URLSearchParams(params)
+    next.set('view', view)
+    return '/nutrition?' + next
+  }
   const [diaryVisited, setDiaryVisited] = useState(!planning)
   useEffect(() => { if (!planning) setDiaryVisited(true) }, [planning])
   if (!ready) return <Layout back="/" backLabel="Today">{!error && <p className="muted" role="status">Loading nutrition…</p>}</Layout>
@@ -71,8 +76,8 @@ export default function Nutrition() {
         <h1>Nutrition</h1>
       </header>
       <nav className="nutrition-views" aria-label="Nutrition views">
-        <Link to="/nutrition?view=diary" aria-current={!planning ? 'page' : undefined}>Food diary</Link>
-        <Link to="/nutrition?view=plan" aria-current={planning ? 'page' : undefined}>Meal plan</Link>
+        <Link to={viewLink('diary')} aria-current={!planning ? 'page' : undefined}>Food diary</Link>
+        <Link to={viewLink('plan')} aria-current={planning ? 'page' : undefined}>Meal plan</Link>
       </nav>
       {(!planning || diaryVisited) && <div hidden={planning} className="nutrition-content">
         <MealDiary targets={targets} canSetTargets={!restricted} />

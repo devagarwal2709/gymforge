@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api } from '../lib/api.js'
 
-export default function BarcodeFood({ pick }) {
+export default function BarcodeFood({ pick, disabled }) {
   const [code, setCode] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -17,9 +17,10 @@ export default function BarcodeFood({ pick }) {
   }
   return <details><summary>Look up a packet barcode</summary><form className="meal-fields" onSubmit={e => {
     e.preventDefault(); run(() => lookup(code.trim()))
-  }}><label>Barcode number<input value={code} inputMode="numeric" pattern="([0-9]{8}|[0-9]{12,14})" required onChange={e => setCode(e.target.value)} /></label>
-    <button className="btn-ghost" disabled={busy}>Find packet</button>
-    {'BarcodeDetector' in window && <label>Scan a barcode photo<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={e => {
+  }}><label>Barcode number<input value={code} inputMode="numeric" pattern="([0-9]{8}|[0-9]{12,14})" required disabled={disabled}
+    onChange={e => setCode(e.target.value)} /></label>
+    <button className="btn-ghost" disabled={busy || disabled}>Find packet</button>
+    {'BarcodeDetector' in window ? <label>Scan a barcode photo<input type="file" accept="image/*" capture="environment" disabled={busy || disabled} onChange={e => {
       const file = e.target.files[0]
       if (!file) return
       run(async () => {
@@ -36,7 +37,7 @@ export default function BarcodeFood({ pick }) {
           setCode(value); await lookup(value)
         } finally { image.close() }
       })
-    }} /></label>}
+    }} /></label> : <small className="muted">Photo scanning is unavailable in this browser. Type the barcode number above.</small>}
     <small>Packet data from <a href="https://world.openfoodfacts.org/data" target="_blank" rel="noreferrer">Open Food Facts (ODbL)</a>.</small>
     <p role="status">{message}</p></form></details>
 }

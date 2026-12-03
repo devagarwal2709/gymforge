@@ -3,14 +3,14 @@ import { z } from 'zod'
 import { prisma } from '../db.js'
 import { requireAuth } from '../auth/middleware.js'
 import { localDate, writeAccount } from '../account-data.js'
-import { mealTypes, recentFoodPortions } from '../../src/lib/meals.js'
+import { maxMealGrams, mealTypes, recentFoodPortions } from '../../src/lib/meals.js'
 import { shiftDate } from '../../src/lib/bodyProgress.js'
 
 const uuid = z.string().uuid()
 const name = z.string().trim().min(1).max(512)
 const food = z.object({ name, source: name, sourceId: name,
   values: z.record(z.string().regex(/^\d{1,6}$/), z.number().nonnegative()).refine(v => Object.keys(v).length <= 500) })
-const item = z.object({ food, grams: z.number().positive().max(10000) })
+const item = z.object({ food, grams: z.number().positive().max(maxMealGrams) })
 const entry = item.extend({ id: uuid })
 const slot = z.object({ date: localDate, type: z.enum(mealTypes) })
 const preset = z.object({ id: uuid, kind: z.enum(['food','meal']), name, items: z.array(item).min(1).max(100) })

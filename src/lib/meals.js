@@ -33,12 +33,23 @@ export function catalogueFood(row) {
     values: Object.fromEntries(row.nutrients.map(n => [n.code, n.amount])) }
 }
 
+export const maxMealGrams = 10000
+
+export function portionGrams(quantity, gramsPerUnit = 1) {
+  const amount = Number(quantity)
+  const grams = amount * gramsPerUnit
+  return Number.isFinite(grams) && amount > 0 && gramsPerUnit > 0 && grams > 0 && grams <= maxMealGrams ? grams : null
+}
+
 export function mealTotals(items, nutrients = macros) {
   return nutrients.map(({ codes }) => {
     let total = 0, missing = 0
     for (const { food, grams } of items) {
-      const code = codes.find(c => Number.isFinite(food.values[c]))
-      if (code) total += food.values[code] * grams / 100
+      const weight = portionGrams(grams)
+      const values = food?.values ?? {}
+      const code = codes.find(code => Number.isFinite(values[code]) && values[code] >= 0)
+      const next = code && weight !== null ? values[code] * (weight / 100) + total : NaN
+      if (Number.isFinite(next)) total = next
       else missing++
     }
     return { total, missing }

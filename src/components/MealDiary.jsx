@@ -2,24 +2,37 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import DailyNutrients from './DailyNutrients.jsx'
 import BarcodeFood from './BarcodeFood.jsx'
+import Modal from './Modal.jsx'
 import { api } from '../lib/api.js'
 import { useAccountData } from '../lib/accountData.jsx'
+import { useAuth } from '../lib/AuthProvider.jsx'
 import { useLocalDate } from '../lib/useLocalDate.js'
-import { catalogueFood, macros, mealTotals, mealTypes } from '../lib/meals.js'
+import { catalogueFood, macros, maxMealGrams, mealTotals, mealTypes, portionGrams } from '../lib/meals.js'
 import { shiftDate } from '../lib/bodyProgress.js'
 import { displayDate } from '../lib/displayDate.js'
 import ViewStatus from './ViewStatus.jsx'
 
 const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 const decimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
-const formatAmount = (value, unit) => (unit === 'kcal' ? whole : decimal).format(value) + ' ' + unit
+const mealSummaryNutrients = macros.slice(0, 2)
+function formatAmount(value, unit) {
+  const minimum = unit === 'kcal' ? 1 : 0.1
+  return (value > 0 && value < minimum ? '<' + decimal.format(minimum) : (unit === 'kcal' ? whole : decimal).format(value)) + ' ' + unit
+}
 
-function FoodPicker({ custom, recent, add, busy, meal, searchInput, save }) {
+function mealSummary(items) {
+  return mealTotals(items, mealSummaryNutrients).map(({ total, missing }, index) => {
+    const { label, unit } = mealSummaryNutrients[index]
+    if (missing === items.length) return label + ' unknown'
+    const amount = formatAmount(total, unit) + (index === 1 ? ' protein' : '')
+    return missing ? amount + ' known' : amount
+  }).join(' · ')
+}
+
+function FoodPicker({ custom, recent, add, busy, meal, date, draft, updateDraft, searchInput, save }) {
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState(null)
-  const [choice, setChoice] = useState(null)
-  const [portion, setPortion] = useState('0')
-  const [quantity, setQuantity] = useState('100')
+  const { choice, portion = '0', quantity = '100' } = draft
   const [retry, setRetry] = useState(0)
   const portionHeading = useRef(null)
   const term = query.trim()
@@ -36,31 +49,37 @@ function FoodPicker({ custom, recent, add, busy, meal, searchInput, save }) {
   }, [term, retry])
 
   function pick(food, portions = [], amount = 100) {
-    setChoice({ food, portions })
-    setPortion('0')
-    setQuantity(String(amount))
+    if (!busy) updateDraft({ choice: { food, portions }, portion: '0', quantity: String(amount) })
   }
   useEffect(() => {
     if (choice) portionHeading.current?.focus()
   }, [choice])
   const result = search?.term === term ? search : null
-  const grams = Number(quantity) * (choice?.portions[Number(portion) - 1]?.grams ?? 1)
-  const validPortion = grams > 0 && grams <= 10000
+  const grams = portionGrams(quantity, choice?.portions[Number(portion) - 1]?.grams ?? 1)
+  const validPortion = grams !== null
   const preview = choice && validPortion ? mealTotals([{ food: choice.food, grams }]) : null
   const savedFoods = custom.filter(preset => preset.name.toLowerCase().includes(term.toLowerCase()))
   return <div className="meal-fields">
-    <label>Find a food<input ref={searchInput} type="search" maxLength="80" placeholder="Try rajma, rice or apple" value={query} onChange={e => { setQuery(e.target.value); setChoice(null) }} /></label>
+    <label>Find a food<input ref={searchInput} type="search" maxLength="80" placeholder="Try rajma, rice or apple"
+      disabled={busy || Boolean(choice)} value={query} onChange={e => setQuery(e.target.value)} /></label>
     {choice && <form className="meal-portion meal-fields" onSubmit={async event => {
       event.preventDefault()
-      if (await add([{ food: choice.food, grams }])) { setChoice(null); setQuery(''); searchInput.current?.focus() }
+      if (validPortion && await add([{ food: choice.food, grams }])) {
+        updateDraft({ choice: null }); setQuery(''); requestAnimationFrame(() => searchInput.current?.focus())
+      }
     }}>
-      <h3 tabIndex={-1} ref={portionHeading}>{choice.food.name}</h3>
-      <p className="muted small">{meal} · {choice.food.source === 'GymForge India' ? 'LiftStreak India' : choice.food.source}</p>
+      <h3 tabIndex={-1} id="diary-portion-title" ref={portionHeading}>{choice.food.name}</h3>
+      <p className="muted small"><strong>{meal} · {displayDate(date)}</strong><br />
+        {choice.food.source === 'GymForge India' ? 'LiftStreak India' : choice.food.source}</p>
       <div className="meal-pair">
-        <label>Measure<select value={portion} onChange={e => { setPortion(e.target.value); setQuantity(e.target.value === '0' ? '100' : '1') }}>
+        <label>Measure<select value={portion} disabled={busy}
+          onChange={e => updateDraft({ portion: e.target.value, quantity: e.target.value === '0' ? '100' : '1' })}>
           <option value="0">Grams</option>{choice.portions.map((p, i) => <option key={p.label + i} value={i + 1}>{p.label} ({p.grams} g)</option>)}</select></label>
-        <label>Quantity<input type="number" inputMode="decimal" min="0.01" step="any" required value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
+        <label>Quantity<input type="number" inputMode="decimal" min="0" step="any" required
+          disabled={busy} value={quantity} aria-describedby={!validPortion ? 'portion-range' : undefined}
+          onChange={e => updateDraft({ quantity: e.target.value })} /></label>
       </div>
+      {!validPortion && <p className="muted small" id="portion-range">Enter a quantity above zero and up to {whole.format(maxMealGrams)} g in total.</p>}
       {preview && <div className="portion-preview">
         <p className="muted small">Estimated nutrition for {formatAmount(grams, 'g')}</p>
         <dl>{preview.map(({ total, missing }, i) => <div key={macros[i].label}><dt>{macros[i].label}</dt>
@@ -68,7 +87,9 @@ function FoodPicker({ custom, recent, add, busy, meal, searchInput, save }) {
       </div>}
       <div className="btn-row">
         <button className="btn-primary" disabled={busy || !validPortion}>{busy ? 'Adding…' : 'Add to ' + meal.toLowerCase()}</button>
-        <button className="btn-ghost" type="button" disabled={busy} onClick={() => { setChoice(null); searchInput.current?.focus() }}>Choose another food</button>
+        <button className="btn-ghost" type="button" disabled={busy} onClick={() => {
+          updateDraft({ choice: null }); requestAnimationFrame(() => searchInput.current?.focus())
+        }}>Choose another food</button>
       </div>
     </form>}
     {!choice && !term && recent.length > 0 && <div className="meal-quick"><p className="muted small">Recent foods and portions</p>
@@ -86,7 +107,7 @@ function FoodPicker({ custom, recent, add, busy, meal, searchInput, save }) {
         {f.name}<small>{f.brand || f.category || (f.source === 'GymForge India' ? 'LiftStreak India' : f.source)}</small></button>)}
         {!result.foods.length && <p>{result.live === 'unavailable' ? 'Extended search is unavailable.' : 'No catalogue matches.'} You can add a custom food below.</p>}</div>)}
     <details className="meal-extra"><summary>Barcode or custom food</summary>
-      <BarcodeFood pick={pick} />
+      <BarcodeFood pick={pick} disabled={busy} />
       <CustomFood save={save} busy={busy} />
     </details>
   </div>
@@ -126,7 +147,8 @@ function DailyIntake({ entries, targets, date, today, canSetTargets }) {
     </header>
     <div className="daily-energy">
       <div><span className="muted small">Calories logged</span>
-        <p><strong>{entries.length > 0 && energy.missing === entries.length ? 'Unknown' : formatAmount(energy.total, 'kcal')}</strong></p>
+        <p><strong>{entries.length > 0 && energy.missing === entries.length ? 'Unknown' : formatAmount(energy.total, 'kcal')}</strong>
+          {!knownEnergy && energy.missing < entries.length && <span className="muted small"> · Partial total</span>}</p>
         {!knownEnergy && <p className="muted small">{energy.missing} {energy.missing === 1 ? 'item has' : 'items have'} no calorie data.</p>}
       </div>
       {targets && <div><p><strong>{formatAmount(targets.calories, 'kcal')}</strong> daily target</p>
@@ -150,14 +172,14 @@ function DailyIntake({ entries, targets, date, today, canSetTargets }) {
   </section>
 }
 
-function Day({ date, today, targets, canSetTargets }) {
+function Day({ date, today, targets, canSetTargets, draft, updateDraft, busy, setBusy }) {
   const { data } = useAccountData()
   const [diary, setDiary] = useState(null)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const [refreshFailed, setRefreshFailed] = useState(false)
-  const [type, setType] = useState('Breakfast')
-  const [busy, setBusy] = useState(false)
+  const type = draft.meal ?? 'Breakfast'
+  const setType = meal => updateDraft({ meal })
   const [notice, setNotice] = useState('')
   const [previous, setPrevious] = useState([])
   const [recent, setRecent] = useState([])
@@ -222,9 +244,11 @@ function Day({ date, today, targets, canSetTargets }) {
     }}>Refresh the diary</button> to see it here.</p>}
     <div className="diary-workspace">
     <section className="card meal-fields diary-quick-add" aria-labelledby="food-logging-title">
-      <div className="meal-destination"><h3 id="food-logging-title">Log food</h3><label>Log to<select value={type} disabled={busy} onChange={e => setType(e.target.value)}>
+      <div className="meal-destination"><div><h3 id="food-logging-title">Log food</h3><p className="muted small">{displayDate(date)}</p></div>
+        <label>Log to<select value={type} disabled={busy} onChange={e => setType(e.target.value)}>
         {mealTypes.map(m => <option key={m}>{m}</option>)}</select></label></div>
-      <FoodPicker custom={diary.presets.filter(p => p.kind === 'food')} recent={recent} add={add} busy={busy} meal={type} searchInput={searchInput} save={save} />
+      <FoodPicker custom={diary.presets.filter(p => p.kind === 'food')} recent={recent} add={add}
+        busy={busy} meal={type} date={date} draft={draft} updateDraft={updateDraft} searchInput={searchInput} save={save} />
       {previous.length > 0 && previous.length <= 100 && <button type="button" className="btn-ghost" disabled={busy} onClick={() => {
         if (diary.entries.some(item => item.type === 'Breakfast') && !window.confirm('Add the previous breakfast to the existing breakfast on this date?')) return
         addTo(previous, date, 'Breakfast', 'Breakfast copied from ' + displayDate(shiftDate(date, -1)) + '.')
@@ -244,9 +268,12 @@ function Day({ date, today, targets, canSetTargets }) {
       return <section className="card meal-fields" key={m}>
         <div className="meal-card-heading"><h4>{m}</h4>
           <button type="button" className="btn-ghost sm" disabled={busy} aria-label={'Add food to ' + m.toLowerCase()} onClick={() => {
-            setType(m); searchInput.current?.focus()
+            setType(m)
+            const target = draft.choice ? document.getElementById('diary-portion-title') : searchInput.current
+            target?.focus()
           }}>+ Add food</button></div>
       {!items.length && <p className="muted small">No foods logged.</p>}
+      {items.length > 0 && <p className="muted small">{mealSummary(items)}</p>}
       {items.map(e => <div className="meal-line" key={e.id}><span>{e.food.name} · {formatAmount(e.grams, 'g')}
           {e.food.source === 'Open Food Facts' && /^\d{8,14}$/.test(e.food.sourceId) && <> · <a href={'https://world.openfoodfacts.org/product/' + e.food.sourceId} target="_blank" rel="noreferrer">Open Food Facts</a></>}</span>
         <button className="amber-link" disabled={busy} aria-label={'Remove ' + e.food.name} onClick={() => mutate('remove' + e.id, () => data.removeMealItem(date, m, e.id), 'Food removed.')}>Remove</button></div>)}
@@ -280,17 +307,64 @@ function Day({ date, today, targets, canSetTargets }) {
 }
 
 export default function MealDiary({ targets, canSetTargets }) {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  const { user } = useAuth()
   const diary = useRef(null)
   const [today] = useLocalDate()
-  const [chosen, setChosen] = useState('')
-  const date = chosen || today
+  const [busy, setBusy] = useState(false)
+  const [switchTo, setSwitchTo] = useState('')
+  const draftKey = 'gf-food-drafts-' + (user?.id ?? 'guest')
+  const [drafts, setDrafts] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem(draftKey)) ?? {} }
+    catch { return {} }
+  })
+  useEffect(() => {
+    try { sessionStorage.setItem(draftKey, JSON.stringify(drafts)) } catch {}
+  }, [draftKey, drafts])
+  const requested = params.get('date') ?? ''
+  const date = requested <= today && /^\d{4}-\d{2}-\d{2}$/.test(requested) &&
+    Number.isFinite(Date.parse(requested)) && new Date(requested).toISOString().slice(0, 10) === requested ? requested : today
+  const draft = drafts[date] ?? {}
+  const updateDraft = patch => setDrafts(current => ({ ...current, [date]: { ...current[date], ...patch } }))
+  function switchDate(nextDate, action = 'keep') {
+    if (busy || !nextDate || nextDate === date || nextDate > today) return
+    if (action !== 'keep') setDrafts(current => {
+      const next = { ...current, [date]: { meal: draft.meal } }
+      if (action === 'move' && !current[nextDate]?.choice) next[nextDate] = draft
+      return next
+    })
+    setParams(current => {
+      const next = new URLSearchParams(current)
+      if (nextDate === today) next.delete('date')
+      else next.set('date', nextDate)
+      return next
+    }, { replace: true })
+    setSwitchTo('')
+  }
   const jumpToDiary = params.get('view') === 'diary'
   useEffect(() => {
     if (jumpToDiary) diary.current?.focus()
   }, [jumpToDiary])
   return <section className="meal-diary" ref={diary} tabIndex={-1} aria-labelledby="meal-diary-title">
-    <div className="meal-card-heading"><h2 id="meal-diary-title">Food diary</h2><label>Diary date<input type="date" value={date} max={today}
-      onChange={e => { if (e.target.value <= today) setChosen(e.target.value === today ? '' : e.target.value) }} /></label></div>
-    <Day key={date} date={date} today={today} targets={targets} canSetTargets={canSetTargets} /></section>
+    <div className="meal-card-heading"><h2 id="meal-diary-title">Food diary</h2><label>Diary date<input type="date" value={date} max={today} disabled={busy}
+      onChange={e => {
+        const next = e.target.value
+        if (!next || next === date || next > today) return
+        if (draft.choice) setSwitchTo(next)
+        else switchDate(next)
+      }} /></label></div>
+    <Day key={date} date={date} today={today} targets={targets} canSetTargets={canSetTargets}
+      draft={draft} updateDraft={updateDraft} busy={busy} setBusy={setBusy} />
+    <Modal open={Boolean(switchTo)} titleId="diary-switch-title" descriptionId="diary-switch-copy" onClose={() => setSwitchTo('')}>
+      <h2 id="diary-switch-title">Change diary date?</h2>
+      <p id="diary-switch-copy">Your portion for <strong>{draft.choice?.food.name}</strong> is a draft on {displayDate(date)}.
+        {switchTo && <> You’re opening {displayDate(switchTo)}.</>} {drafts[switchTo]?.choice && ' That date already has a portion draft.'}</p>
+      <div className="stack">
+        <button className="btn-primary" type="button" onClick={() => switchDate(switchTo)}>Keep draft on original date</button>
+        {!drafts[switchTo]?.choice && <button className="btn-ghost" type="button" onClick={() => switchDate(switchTo, 'move')}>Move draft to new date</button>}
+        <button className="btn-ghost is-destructive" type="button" onClick={() => switchDate(switchTo, 'discard')}>Discard draft and change date</button>
+        <button className="btn-ghost" type="button" onClick={() => setSwitchTo('')}>Cancel</button>
+      </div>
+    </Modal>
+  </section>
 }

@@ -1566,3 +1566,9 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
 .builder-search-result button { text-align:left; white-space:normal; }
 .guide-workout-choice label { display:grid; gap:var(--space-1); }
 .guide-workout-choice h2 { scroll-margin-top:100px; }
+/* Workflow repair Batch 4: food entry destination stays visible */
+@media (min-width:960px) {
+  .diary-quick-add .meal-destination {
+    position:sticky; top:86px; z-index:1; padding-block:var(--space-2); background:var(--surface);
+  }
+}

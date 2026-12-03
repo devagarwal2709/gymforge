@@ -4,6 +4,13 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Workflow repair Batch 4 · Food diary and meal plans
+
+- The diary shows the date and destination meal beside the portion editor. A date change with a portion in progress offers Keep, Move or Discard. Draft portions are stored by date in the current tab, and the selected diary date and meal-plan weekday survive switching views.
+- Portion, meal and daily totals share the same gram conversion and nutrient calculations. A measured zero stays zero. Missing or invalid values show as unknown or partial. The diary and API use the same maximum portion size.
+- The meal plan names and compares both recipes in a swap, with estimated calories and protein scaled to the selected servings. Mixed-diet choices apply to the selected day. Shopping-only estimates, edits and checkmarks stay separate from recipes and are retained for each servings setting.
+- Verified 159 tests, the production build and bundle budget, Chrome reflow from 320 to 1920 pixels, 19 automated accessibility scans, and authenticated diary and plan requests in disposable PostgreSQL. No dependencies, migrations or seeds are required.
+
 ## Workflow repair Batch 3 · Exercise discovery and custom routines
 
 - Exercise library results retain their search, filters and sort in the URL. Returning from a guide restores loaded pages, focus and scroll in the same tab, including after refreshing the guide. A changed favourites list is checked again before showing results.
