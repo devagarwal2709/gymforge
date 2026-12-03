@@ -4,6 +4,13 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Workflow repair Batch 9 · Release QA and walkthrough
+
+- Completed the final planned workflow repair batch. Chrome passed 144 layout checks across guest and signed-in routes from 320 to 1920 CSS pixels, including a 640-pixel reflow equivalent to 200% zoom on a 1280-pixel window. All 48 route accessibility scans passed. Keyboard checks covered setup, the mobile menu, and History charts. Also checked visible focus, accessibility-tree names, reduced motion and forced colours.
+- Rechecked initial Today loading, returning guests, account and consent return paths, library retry, search restoration, exercise-to-workout navigation, set Undo, diary math and persistence. Offline tests covered a queued set surviving refresh, retry sending it once, and an interrupted custom set response reusing the same record ID. Browser checks covered skipping import and retaining guest favourites. Disposable PostgreSQL confirmed import applies once and protects existing account data.
+- Rebuilt the release walkthrough with 88 labelled screenshots and clickable indexes. It covers the opening Today states, exercise stages and muscle maps, mobile navigation, and what offline sync looks like. The PDF is separate from the app repository.
+- All 162 tests passed, along with syntax, the production build and the 180 KiB compressed bundle check. No app changes, dependencies, migrations, or seeds were needed for this batch. Production deployment, physical-device testing and a manual screen-reader session remain outside these local checks.
+
 ## Workflow repair Batch 8 · Motion and shared UI polish
 
 - Nutrition and History use a moving underline for the selected view and keep their links, focus and browser Back behavior. Training setup briefly reveals each step, focuses its heading and retains answers on Back and Continue. Plan, workout, food and reminder disclosures keep their native controls and reveal their contents on opening.
