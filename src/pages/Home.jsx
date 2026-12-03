@@ -4,6 +4,7 @@ import { DAYS, SPLITS } from '../data.js'
 import Layout from '../components/Layout.jsx'
 import TrainingCarousel from '../components/TrainingCarousel.jsx'
 import TrainingWeek from '../components/TrainingWeek.jsx'
+import ViewStatus from '../components/ViewStatus.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { dayIndex, hasTrainingProfile, scheduledWorkout, workoutComplete } from '../lib/workoutPlan.js'
@@ -31,7 +32,7 @@ function todayAction({ session, plan, today, customDraft, hasWorkoutRecords, has
   if (session?.skipped) return { title: 'Workout skipped', label: 'View weekly plan', to: '/plan', detail: 'Check your schedule for the next session.' }
   if (workout) {
     const logged = Object.values(session.entries).flatMap(entry => entry.sets).filter(set => set.done).length
-    return { title: workout.name, label: logged ? 'Resume workout' : 'Start today’s workout', to: '/workout',
+    return { title: workout.name, label: logged || session.startedAt ? 'Resume workout' : 'Start today’s workout', to: '/workout',
       detail: logged ? `${logged} ${logged === 1 ? 'set' : 'sets'} logged so far.` : `${workout.exercises.length} exercises${plan?.minutes ? ` · About ${plan.minutes} min` : ''}` }
   }
   if (plan) {
@@ -48,15 +49,19 @@ function todayAction({ session, plan, today, customDraft, hasWorkoutRecords, has
   return null
 }
 
-function Today({ action, showHistory, trained, hasNutrition, plan, today, history }) {
+function Today({ action, showHistory, trained, hasNutrition, plan, today, history, retryHistory }) {
   const links = [
-    [trained ? '/plan' : '/onboarding', trained ? 'View weekly plan' : 'Build a workout plan'],
     [customWorkout, 'Log a custom workout'],
     ['/nutrition?view=diary', 'Log food'],
+    ...(showHistory ? [['/history', 'Training history']] : []),
+    [trained ? '/plan' : '/onboarding', trained ? 'View weekly plan' : 'Build a workout plan'],
     [hasNutrition ? '/nutrition?view=plan' : '/onboarding?setup=nutrition', hasNutrition ? 'View meal plan' : 'Set up nutrition'],
-    ...(showHistory ? [['/body-progress', 'Log bodyweight'], ['/history', 'Training history']] : []),
+    ...(showHistory ? [['/body-progress', 'Log bodyweight']] : []),
     ['/exercises', 'Browse exercises'],
-  ]
+  ].filter(([to]) => to !== action.to && !(to === '/history' && action.to.startsWith('/history?')) &&
+    !(plan && to === '/plan'))
+  const quickLinks = links.slice(0, 3)
+  const moreLinks = links.slice(3)
   return <section className="today-dashboard" aria-labelledby="today-title">
     <div className="today-feature">
       <p className="eyebrow">Today</p>
@@ -68,26 +73,31 @@ function Today({ action, showHistory, trained, hasNutrition, plan, today, histor
       <div className="between"><h2 id="today-week-title">This week</h2>
         {action.to !== '/plan' && <Link className="nav-link" to="/plan">View plan <span aria-hidden="true">→</span></Link>}
       </div>
-      <TrainingWeek days={currentWeekDays(plan, today)} today={today} history={history} />
+      {retryHistory
+        ? <ViewStatus kind="error" title="Weekly activity couldn’t load" retry={retryHistory} />
+        : <TrainingWeek days={currentWeekDays(plan, today)} today={today} history={history} />}
     </section>}
     <nav className="today-links" aria-label="Quick actions">
       <h2>Quick actions</h2>
-      {links.filter(([to]) => to !== action.to && !(to === '/history' && action.to.startsWith('/history?')))
-        .filter(([to]) => !(plan && to === '/plan'))
-        .map(([to, label]) => <Link key={to} to={to}>{label} <span aria-hidden="true">→</span></Link>)}
+      {quickLinks.map(([to, label]) => <Link key={to} to={to}>{label} <span aria-hidden="true">→</span></Link>)}
+      {moreLinks.length > 0 && <details className="today-more">
+        <summary>More actions</summary>
+        <div>{moreLinks.map(([to, label]) => <Link key={to} to={to}>{label} <span aria-hidden="true">→</span></Link>)}</div>
+      </details>}
     </nav>
   </section>
 }
 
 export default function Home() {
   const { ready, error, data, profile, favourites } = useAccountData()
-  const { user } = useAuth()
+  const { user, error: authError } = useAuth()
   const [today] = useLocalDate()
   const [snapshot, setSnapshot] = useState(null)
+  const [attempt, setAttempt] = useState(0)
   const customDraft = readCustomDraft(user?.id ?? 'guest')
   const trained = hasTrainingProfile(profile)
   useEffect(() => {
-    if (!ready) return
+    if (!ready || authError) return
     let active = true
     const workout = trained ? data.loadWorkout(today, profile, favourites).then(async session => {
       const plan = session?.plan ?? (session?.saved ? await data.getPlan(profile, favourites).catch(() => null) : null)
@@ -100,26 +110,45 @@ export default function Home() {
       const { session, plan } = workoutResult.value ?? {}
       const records = activityResult.value
       const browser = !trained && !user ? records : null
-      setSnapshot({ date: today, data, session, plan, history: trained ? records : null,
+      setSnapshot({ date: today, data, attempt, session, plan, history: trained ? records : null,
         credited: trained && records?.find(row => row.date === today && row.customSessionId),
         hasWorkoutRecords: !trained && (user ? Boolean(records?.length) :
           Boolean(browser?.sessions.some(session => session.sets.some(set => set.done)) || browser?.custom.some(row => row.kind === 'set'))),
-        hasBrowserActivity: Boolean(browser), failed: trained && workoutResult.status === 'rejected' })
+        hasBrowserActivity: Boolean(browser),
+        historyUnavailable: trained && activityResult.status === 'rejected',
+        failed: workoutResult.status === 'rejected' || (!trained && activityResult.status === 'rejected') })
     })
     return () => { active = false }
-  }, [ready, trained, data, profile, favourites, today, user])
-  const current = snapshot?.date === today && snapshot?.data === data ? snapshot : null
-  const action = ready && (todayAction({ ...current, today, customDraft }) || (current?.failed
-    ? { title: 'Today', detail: 'Your workout status couldn’t load.', label: 'Open workout', to: '/workout' }
-    : user && current && !trained
+  }, [ready, authError, attempt, trained, data, profile, favourites, today, user])
+  const current = snapshot?.date === today && snapshot?.data === data && snapshot?.attempt === attempt ? snapshot : null
+  const action = current && (todayAction({ ...current, today, customDraft }) || (user && !trained
       ? { title: 'Make a start', label: 'Build a workout plan', to: '/onboarding', detail: 'Build a routine, log a workout you already do, or set up nutrition on its own.' }
       : null))
+  const retryToday = () => setAttempt(value => value + 1)
+  let content
+  if (authError) {
+    content = <ViewStatus kind="error" title={authError} retry={() => window.location.reload()}>
+      You can still open the <Link to="/home" className="amber-link">public homepage</Link>.
+    </ViewStatus>
+  } else if (error && !ready) {
+    content = <Link to="/home" className="amber-link">Open the public homepage</Link>
+  } else if (!ready || !current) {
+    content = <ViewStatus kind="loading" title="Loading Today…">Checking your saved activity.</ViewStatus>
+  } else if (current.failed && !customDraft?.sessionId) {
+    content = <ViewStatus kind="error" title="Today couldn’t load" retry={retryToday}>
+      Try again to check your saved activity, or open the <Link to="/home" className="amber-link">public homepage</Link>.
+    </ViewStatus>
+  } else if (action) {
+    content = <Today action={action} trained={trained} hasNutrition={Boolean(profile?.nutrition)}
+      plan={current.plan} today={today} history={current.history}
+      retryHistory={current.historyUnavailable ? retryToday : undefined}
+      showHistory={Boolean(trained || user || current.hasWorkoutRecords || customDraft?.sessionId)} />
+  } else {
+    content = <Landing />
+  }
   return (
     <Layout pageClass="home-page">
-      {action ? <Today action={action} trained={trained} hasNutrition={Boolean(profile?.nutrition)}
-        plan={current?.plan} today={today} history={current?.history}
-        showHistory={Boolean(trained || user || current?.hasWorkoutRecords || customDraft?.sessionId)} />
-        : !ready || !current ? !error && <p className="notice" role="status">Loading Today…</p> : <Landing />}
+      {content}
     </Layout>
   )
 }

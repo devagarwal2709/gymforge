@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useLayoutEffect } from 'react'
 import { Link, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './lib/AuthProvider.jsx'
+import { returnDestination, routeWithReturn } from './lib/routes.js'
 import Settings from './pages/Settings.jsx'
 import Privacy from './pages/Privacy.jsx'
 import Layout from './components/Layout.jsx'
@@ -38,7 +39,11 @@ const pages = {
 
 function NotFound() {
   return <Layout><h1>Page not found</h1><p>This link does not lead to a LiftStreak page.</p>
-    <Link className="btn-primary" to="/">Go to LiftStreak home</Link></Layout>
+    <div className="btn-row">
+      <Link className="btn-primary" to="/">Go to Today</Link>
+      <Link className="btn-ghost" to="/home">Public homepage</Link>
+    </div>
+  </Layout>
 }
 function ScrollTop() {
   const { pathname } = useLocation()
@@ -73,9 +78,15 @@ class Boundary extends Component {
 }
 
 export default function App() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const { user } = useAuth()
-  if (user?.privacyConsentAt === null && pathname !== '/privacy') return <Navigate to="/privacy" replace />
+  const path = pathname.replace(/\/$/, '')
+  if (user?.privacyConsentAt === null && path !== '/privacy') {
+    const destination = path === '/login' || path === '/register'
+      ? returnDestination(new URLSearchParams(search).get('returnTo'))
+      : pathname + search
+    return <Navigate to={routeWithReturn('/privacy', destination)} replace />
+  }
   return (
     <>
       <ScrollTop />

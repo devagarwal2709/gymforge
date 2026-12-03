@@ -8,6 +8,7 @@ export const useAuth = () => useContext(AuthContext)
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   // On every page load, ask the server who we are (the cookie answers it)
   useEffect(() => {
@@ -16,7 +17,10 @@ export function AuthProvider({ children }) {
       .catch(err => {
         const id = sessionStorage.getItem('gf-offline-owner')
         if (err instanceof TypeError && id) setUser({ id })
-        else { sessionStorage.removeItem('gf-offline-owner'); setUser(null) }
+        else if (err.status === 401 || err instanceof TypeError) {
+          sessionStorage.removeItem('gf-offline-owner')
+          setUser(null)
+        } else setError('Couldn’t check your sign-in status.')
       })
       .finally(() => setLoading(false))
   }, [])
@@ -24,11 +28,13 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => {
     const d = await api('POST', '/auth/login', { email, password })
     sessionStorage.setItem('gf-offline-owner', d.user.id)
+    setError('')
     setUser(d.user)
   }
   const register = async (email, password, consent) => {
     const d = await api('POST', '/auth/register', { email, password, consent })
     sessionStorage.setItem('gf-offline-owner', d.user.id)
+    setError('')
     setUser(d.user)
   }
   const logout = async () => {
@@ -38,5 +44,10 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
-  return <AuthContext.Provider value={{ user, loading, login, register, logout }}>{children}</AuthContext.Provider>
+  const acceptPrivacy = async () => {
+    await api('POST', '/privacy/consent', { consent: true })
+    setUser(current => current ? { ...current, privacyConsentAt: new Date().toISOString() } : current)
+  }
+
+  return <AuthContext.Provider value={{ user, loading, error, login, register, logout, acceptPrivacy }}>{children}</AuthContext.Provider>
 }

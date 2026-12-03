@@ -3,6 +3,7 @@ import TrainingNotice from './TrainingNotice.jsx'
 import { Link, NavLink, useLocation, useNavigationType } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { useAccountData } from '../lib/accountData.jsx'
+import { routeWithReturn } from '../lib/routes.js'
 import Modal from './Modal.jsx'
 
 const LINKS = [['/', 'Today'], ['/plan', 'Plan'], ['/workout', 'Workout'], ['/history', 'History'], ['/exercises', 'Exercises'], ['/nutrition', 'Nutrition'], ['/coach', 'Coach']]
@@ -19,7 +20,7 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
   const setupSection = pathname === '/onboarding'
     ? new URLSearchParams(search).get('setup') === 'nutrition' ? '/nutrition' : '/plan'
     : null
-  const { user, logout } = useAuth()
+  const { user, loading, logout } = useAuth()
   const { data, error, reload, notice, pendingImport, decideImport, importBusy, importError } = useAccountData()
   const [confirming, setConfirming] = useState(false)
 
@@ -71,7 +72,9 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
                     <button type="button" onClick={() => { setLogoutError(''); setConfirming(true) }}>Log out</button>
                   </div>
                 </details>
-              : <Link to="/login" className="account-link">Log in <span aria-hidden="true">→</span></Link>}
+              : !loading && <Link to={routeWithReturn('/login', pathname + search)} className="account-link">
+                  Log in <span aria-hidden="true">→</span>
+                </Link>}
           </div>
         </div>
         <div className="reading-progress" aria-hidden="true" />
@@ -97,9 +100,8 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
         <div className="site-bar">
           <Link to="/home" className="logo site-brand" aria-label="LiftStreak homepage"><i className="brand-mark" aria-hidden="true" />LIFT<span>STREAK</span></Link>
           <small>© {new Date().getFullYear()} LiftStreak</small>
-          <Link to="/settings" className="nav-link">Settings</Link>
+          {!user && <Link to="/settings" className="nav-link">Settings</Link>}
           <Link to="/privacy" className="nav-link">Privacy and account</Link>
-          <Link to="/exercises" className="nav-link">Exercise library <span aria-hidden="true">→</span></Link>
         </div>
       </footer>
 

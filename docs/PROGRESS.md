@@ -4,6 +4,13 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Workflow repair Batch 1 · Navigation, Home and Today
+
+- The logo continues to open the public homepage for everyone. Today waits for saved activity before choosing the first-visit homepage or the personal dashboard. It offers a retry if activity cannot be loaded. An available workout can still be resumed if weekly history is unavailable.
+- Today gives Resume or Start the primary spot, with up to three quick links and a More actions section. The footer keeps privacy and the guest Settings link. Missing pages offer clearly labelled links to Today and the public homepage.
+- Login and registration accept a validated internal return URL and preserve its query across refreshes and the privacy consent screen. External, unknown and account-form destinations fall back to Today.
+- Verified the production build, bundle budget, 152 tests and local Chrome flows at 1440 and 390 pixels. Browser checks used demo account responses. No package install, database migration or seed is required.
+
 ## UI audit Batch N · Motion, feedback and release QA
 
 - Shared motion timings are 140 ms for quick feedback, 190 ms for entrances and 320 ms for progress. Homepage carousel labels stay readable, and pointer-following effects, looping highlights and per-second timer movement were removed. User-triggered carousel, menu and dialog feedback respects reduced motion.

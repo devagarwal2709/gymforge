@@ -5,6 +5,7 @@ import Layout from '../components/Layout.jsx'
 import ViewStatus from '../components/ViewStatus.jsx'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { api, authenticatedFetch } from '../lib/api.js'
+import { routeWithReturn } from '../lib/routes.js'
 
 import { useAccountData } from '../lib/accountData.jsx'
 const STARTERS = [
@@ -81,7 +82,7 @@ export default function Coach() {
         : <div className="card coach-gate">
             <h2>Bring your training history</h2>
             <p>Log in to ask about your saved plan and workouts.</p>
-            <Link to="/login" state={{ next: '/coach', coachSearch: context ? search : '' }} className="btn-primary">Log in to use Coach</Link>
+            <Link to={routeWithReturn('/login', '/coach' + (context ? search : ''))} className="btn-primary">Log in to use Coach</Link>
           </div>}
     </Layout>
   )
