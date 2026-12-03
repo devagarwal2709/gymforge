@@ -619,7 +619,7 @@ body:has(.modal[open]) { overflow: hidden; }
 
 /* Checkpoint 9 generated workout names and alternatives */
 .plan-intro h1, .workout-heading h1 { font-size: clamp(34px, 7vw, 72px); overflow-wrap: anywhere; }
-.form-cue .amber-link { white-space: normal; }
+.form-cue .amber-link, .muscle-map .amber-link { white-space: normal; }
 
 /* Checkpoint 10 workout adjustments and personal records */
 .workout-actions, .workout-swap { margin-top: 14px; }
@@ -1581,3 +1581,14 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
   .history-chart-grid { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); }
   .history-chart-grid .history-exact-results { border-top:0; }
 }
+/* Workflow repair Batch 6: muscle map */
+.muscle-map-content { display:grid; grid-template-columns:minmax(90px,1fr) minmax(0,1.5fr); gap:12px; align-items:start; }
+.muscle-map svg { width:100%; max-height:340px; fill:var(--surface-2); stroke:var(--text-3); }
+.muscle-map svg [data-role] { cursor:pointer; stroke:var(--amber); }
+.muscle-map svg [data-role="primary"] { fill:var(--amber); }
+.muscle-map svg [data-role="assisting"] { stroke-dasharray:3 2; }
+.muscle-map svg [data-selected] { stroke:var(--text); stroke-width:2; }
+.muscle-choices { display:grid; gap:4px; }
+.muscle-choices button { display:grid; gap:2px; justify-items:start; white-space:normal; text-align:start; }
+.muscle-map .btn-row { display:grid; grid-template-columns:1fr 1fr; }
+.muscle-map button[aria-pressed="true"] { border-color:var(--amber); background:var(--amber-dim); }

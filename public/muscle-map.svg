@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 400">
+  <defs>
+    <!-- Original, symmetrical schematic. Use the group IDs from exerciseAnatomy.js. -->
+    <path id="outline-left" d="M90 8C77 8 71 17 71 30q0 17 8 23l-2 10-19 9q-15 5-20 23l-9 44-7 29-6 22-3 18 3 9 7-3 8-20 12-34 12-35q3 24 3 43l-4 36q-2 22 3 53l5 24-1 14q-2 18 5 40l4 31-6 9q-4 8 3 8h15q4-3 4-10l-2-16 3-36q3-20 0-37l2-28 1-33Z"/>
+    <g id="body">
+      <use href="#outline-left" stroke="none"/>
+      <use href="#outline-left" transform="translate(180) scale(-1 1)" stroke="none"/>
+      <path fill="none" d="M90 8C77 8 71 17 71 30q0 17 8 23l-2 10-19 9q-15 5-20 23l-9 44-7 29-6 22-3 18 3 9 7-3 8-20 12-34 12-35q3 24 3 43l-4 36q-2 22 3 53l5 24-1 14q-2 18 5 40l4 31-6 9q-4 8 3 8h15q4-3 4-10l-2-16 3-36q3-20 0-37l3-59 3 59q-3 17 0 37l3 36-2 16q0 7 4 10h15q7 0 3-8l-6-9 4-31q7-22 5-40l-1-14 5-24q5-31 3-53l-4-36q0-19 3-43l12 35 12 34 8 20 7 3 3-9-3-18-6-22-7-29-9-44q-5-18-20-23l-19-9-2-10q8-6 8-23 0-22-19-22Z"/>
+      <path fill="none" opacity=".65" d="M77 55q13 11 26 0M32 149l9 4m98 0 9-4M61 283q9 10 25 3m8 0q16 7 25-3M67 339q9 4 16 0m14 0q7 4 16 0"/>
+    </g>
+    <path id="chest-left" d="M86 81q-15-6-26 4l-5 18q12 17 31 9Z"/>
+    <path id="deltoids-left" d="M56 78q-13 3-17 23l10 9 7-16 6-15Z"/>
+    <path id="biceps-left" d="M42 108q-8 7-10 32l8 7q11-17 12-32Z"/>
+    <path id="abs-left" d="M86 117v60q-8-6-12-10l-3-43q1-7 15-7Z"/>
+    <path id="obliques-left" d="M57 109l10 8q-2 31 5 51l-12 3 2-22Z"/>
+    <path id="quads-left" d="M59 186q-8 19 1 65l9 27q4 5 13 0l4-45-1-40-11 11Z"/>
+    <path id="triceps-left" d="M42 105q-9 7-10 36l8 7q12-21 13-36Z"/>
+    <path id="lats-left" d="M56 102q4 13 22 29l-10 22-9-17Z"/>
+    <path id="erectors-left" d="M85 117q-4 22-11 38l-2 15 10 9 5-12V121Z"/>
+    <path id="glutes-left" d="M61 174q16-6 25 9l-1 22q-16 12-28 0 0-17 4-31Z"/>
+    <path id="hamstrings-left" d="M58 211q10 8 26 0l-2 59-5 10-10-3q-11-32-9-66Z"/>
+    <g id="chest"><use href="#chest-left"/><use href="#chest-left" transform="translate(180) scale(-1 1)"/></g>
+    <g id="deltoids"><use href="#deltoids-left"/><use href="#deltoids-left" transform="translate(180) scale(-1 1)"/></g>
+    <g id="biceps"><use href="#biceps-left"/><use href="#biceps-left" transform="translate(180) scale(-1 1)"/></g>
+    <g id="abs">
+      <use href="#abs-left"/><use href="#abs-left" transform="translate(180) scale(-1 1)"/>
+      <path fill="none" d="M73 133h14m-13 12h13m-12 12h12m6-24h14m-14 12h13m-13 12h12"/>
+    </g>
+    <g id="obliques"><use href="#obliques-left"/><use href="#obliques-left" transform="translate(180) scale(-1 1)"/></g>
+    <g id="quads"><use href="#quads-left"/><use href="#quads-left" transform="translate(180) scale(-1 1)"/></g>
+    <g id="triceps"><use href="#triceps-left"/><use href="#triceps-left" transform="translate(180) scale(-1 1)"/></g>
+    <path id="traps" d="M81 62q9 5 18 0 4 11 24 17l-12 9q-15 7-21 36-6-29-21-36l-12-9q20-6 24-17Z"/>
+    <g id="lats"><use href="#lats-left"/><use href="#lats-left" transform="translate(180) scale(-1 1)"/></g>
+    <g id="erectors"><use href="#erectors-left"/><use href="#erectors-left" transform="translate(180) scale(-1 1)"/></g>
+    <g id="glutes"><use href="#glutes-left"/><use href="#glutes-left" transform="translate(180) scale(-1 1)"/></g>
+    <g id="hamstrings"><use href="#hamstrings-left"/><use href="#hamstrings-left" transform="translate(180) scale(-1 1)"/></g>
+  </defs>
+</svg>

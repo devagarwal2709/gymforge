@@ -4,6 +4,12 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Workflow repair Batch 6 · Interactive muscle maps
+
+- Added an original front-and-back diagram for barbell bench press, barbell squat, conventional deadlift, pull-ups and plank. Front and Back buttons change the view. Solid and dashed highlights, plus written labels, distinguish primary and assisting muscles. Users can select a region with a mouse or keyboard to open the corresponding exercise filter.
+- The five mappings explain selected muscles in each movement. Their roles can vary with technique. [OpenStax anatomy](https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs) · [Bench press](https://pubmed.ncbi.nlm.nih.gov/31199829/) · [Squat](https://pubmed.ncbi.nlm.nih.gov/42512881/) · [Deadlift](https://pmc.ncbi.nlm.nih.gov/articles/PMC6323186/) · [Pull-up](https://pubmed.ncbi.nlm.nih.gov/21068680/) · [Plank](https://pubmed.ncbi.nlm.nih.gov/30063527/)
+- Verified 161 tests, the production build and bundle budget, Chrome at 320, 390 and 1440 pixels, and an automated accessibility scan of the muscle map. No dependencies, migrations or seeds are required.
+
 ## Workflow repair Batch 5 · History, Coach and account settings
 
 - History keeps the view, period, selected date and metric in its links. Desktop exercise charts sit beside exact results. The CSV action describes the included records and reports when the download starts. Body measurements open the same dated editor from History and Body Progress.

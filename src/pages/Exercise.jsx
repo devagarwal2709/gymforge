@@ -5,6 +5,8 @@ import ViewStatus from '../components/ViewStatus.jsx'
 import ExerciseFrames from '../components/ExerciseFrames.jsx'
 import Video from '../components/Video.jsx'
 import Modal from '../components/Modal.jsx'
+import MuscleMap from '../components/MuscleMap.jsx'
+import { exerciseAnatomy } from '../data/exerciseAnatomy.js'
 import { EXERCISES, WORKOUT } from '../data.js'
 import { fetchExercise, titleCase } from '../lib/library.js'
 import { librarySlug } from '../data/workoutExercises.js'
@@ -117,6 +119,7 @@ export default function Exercise() {
   }
 
   const videoSlug = VIDEOS[slug] ? slug : actualSlug
+  const anatomy = Object.hasOwn(exerciseAnatomy, actualSlug) && exerciseAnatomy[actualSlug]
   const hasMedia = VIDEOS[videoSlug] || view.images?.length > 0
   const alternatives = view.alternatives?.length ? view.alternatives : curated?.alt ? [{ ...curated.alt, slug: 'Goblet_Squat' }] : []
   const similar = view.similar?.filter(item => !alternatives.some(alt => alt.slug === item.slug)) ?? []
@@ -151,11 +154,14 @@ export default function Exercise() {
           <dl>
             <div><dt>Equipment</dt><dd>{view.equipment ? titleCase(view.equipment) : 'Not listed'}</dd></div>
             <div><dt>How it’s logged</dt><dd>{trackingLabels[view.mode]}</dd></div>
-            <div><dt>Primary muscles</dt><dd>{view.primary.join(', ') || 'None listed'}</dd></div>
-            {view.secondary.length > 0 && <div><dt>Secondary muscles</dt><dd>{view.secondary.join(', ')}</dd></div>}
+            {!anatomy && <>
+              <div><dt>Primary muscles</dt><dd>{view.primary.join(', ') || 'None listed'}</dd></div>
+              {view.secondary.length > 0 && <div><dt>Secondary muscles</dt><dd>{view.secondary.join(', ')}</dd></div>}
+            </>}
           </dl>
           <button type="button" className="btn-primary" onClick={() => setChoosing(true)}>Add to workout</button>
         </aside>
+        {anatomy && <MuscleMap key={actualSlug} mapping={anatomy} />}
         <section className="guide-instructions" aria-labelledby="guide-technique-title">
           <h2 id="guide-technique-title">How to do it</h2>
           {steps?.length ? <ol className="guide-steps">
