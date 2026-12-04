@@ -160,10 +160,10 @@ export default function Exercise() {
       <div className="guide-layout">
         {hasMedia && <section className="guide-media" aria-labelledby="guide-media-title">
           <h2 id="guide-media-title">Demonstration</h2>
-          {form && <ExerciseStages key={actualSlug} form={form} />}
-          {form && <a className="amber-link" href={form.source[1]}>{form.source[0]} ↗</a>}
-          {anatomy && !form && <p className="muted" role="status">{forms ? 'The illustrated guide couldn’t load. See the written instructions below.' : 'Loading illustrated stages…'}</p>}
           <Video key={videoSlug} slug={videoSlug} />
+          {form && !VIDEOS[videoSlug] && <a className="btn-primary" href={form.source[1]} target="_blank" rel="noreferrer">View the publisher’s movement guide ↗</a>}
+          {form && <details className="card"><summary>Step-by-step form cues</summary><ExerciseStages key={actualSlug} form={form} /></details>}
+          {anatomy && !form && <p className="muted" role="status">{forms ? 'The illustrated guide couldn’t load. See the written instructions below.' : 'Loading illustrated stages…'}</p>}
           {!form && view.images?.length > 0 && <ExerciseFrames key={slug} images={view.images} name={view.name} />}
         </section>}
         <aside className="card guide-facts" aria-labelledby="guide-facts-title">
@@ -176,6 +176,7 @@ export default function Exercise() {
               {view.secondary.length > 0 && <div><dt>Secondary muscles</dt><dd>{view.secondary.join(', ')}</dd></div>}
             </>}
           </dl>
+          {view.primary.length > 0 && <Link className="amber-link" to={'/exercises?muscle=' + encodeURIComponent(view.primary[0].toLowerCase())}>Browse exercises for {view.primary[0].toLowerCase()} →</Link>}
           <button type="button" className="btn-primary" onClick={() => setChoosing(true)}>Add to workout</button>
         </aside>
         {anatomy && <MuscleMap key={actualSlug} mapping={anatomy} />}

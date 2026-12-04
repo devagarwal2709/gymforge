@@ -201,7 +201,7 @@ export default function Exercises() {
     <Layout back="/" backLabel="Today" pageClass="exercise-library-page">
       <header className="page-header library-heading">
         <h1>Exercise library</h1>
-        <Link className="amber-link" to="/muscles">Explore muscles in 3D →</Link>
+        <nav className="btn-row" aria-label="Exercise views"><span className="chip on" aria-current="page">Library</span><Link className="chip" to="/muscles">Muscle Target Map →</Link></nav>
         <p className="muted">Find a movement, see how to do it, and save it for your next workout.</p>
       </header>
 
@@ -272,7 +272,7 @@ export default function Exercises() {
                 rememberBrowse({ search, key, items, total, savedKey, meta, owner: browseOwner, slug: e.slug,
                   top: event.currentTarget.getBoundingClientRect().top })
               }}>
-              <ExercisePreview slug={e.slug} />
+              <ExercisePreview slug={e.slug} equipment={e.equipment} />
               <div className="library-card-copy">
                 <h2 className="row-name">{e.name}</h2>
                 <p>{[e.primary.map(titleCase).join(', '), titleCase(e.equipment)].filter(Boolean).join(' · ')}</p>

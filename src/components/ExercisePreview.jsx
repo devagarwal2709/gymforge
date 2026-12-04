@@ -16,7 +16,7 @@ function loadGuides() {
   return guideRequest
 }
 
-export default function ExercisePreview({ slug, compact = false }) {
+export default function ExercisePreview({ slug, compact = false, equipment }) {
   const [guides, setGuides] = useState(null)
   useEffect(() => {
     let active = true
@@ -30,6 +30,6 @@ export default function ExercisePreview({ slug, compact = false }) {
   return <div className="exercise-preview">
     {hasPreview ? <img src={`/exercise-demos/${diagram}.svg#stage-2`} alt=""
       loading="lazy" decoding="async" width="320" height="210" onError={() => setFailedDiagram(diagram)} />
-      : <span>{compact ? 'Exercise guide' : 'Illustration unavailable'}</span>}
+      : <div className="basic-preview"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v14"/></svg><span>{compact ? 'Exercise guide' : 'Basic guide'}</span>{equipment && <small>{equipment}</small>}</div>}
   </div>
 }

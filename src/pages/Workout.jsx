@@ -45,7 +45,7 @@ function Card({ navigation, ex, data, active, onTap, onEdit, onSwap, onRepeat, o
       </div>
       {last && <p className="muted small workout-last"><strong>Last session</strong> · {last.reps} reps{last.weight != null ? ' at ' + loadFormat.format(last.weight) + ' kg' : ''}</p>}
       <div className={'logger-entry' + (ex.timed ? ' warmup-entry' : '')}>
-        {!ex.timed && <ExercisePreview slug={ex.id} />}
+        {!ex.timed && <ExercisePreview slug={ex.id} equipment={plannedExercises.get(ex.id)?.equipment} />}
         <table className="set-table" aria-label={ex.name + ' sets'}>
           <thead><tr><th scope="col">Set</th><th scope="col">{ex.timed ? 'Target' : 'Reps'}</th>
             {!ex.timed && <th scope="col">kg</th>}<th scope="col">Status</th></tr></thead>

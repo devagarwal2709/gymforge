@@ -1,0 +1,73 @@
+# Generated workout content audit
+
+67 candidates in the planner pool. The illustration column records existing exact-slug assets. Independent movement review is pending.
+
+| Candidate | Pattern | Exact staged illustration |
+|---|---|---|
+| Bodyweight_Squat | squat | Missing |
+| Sit_Squats | squat | Missing |
+| Dumbbell_Squat | squat | Missing |
+| Dumbbell_Lunges | squat | Missing |
+| Barbell_Squat | squat | public/exercise-demos/squat.svg |
+| Leg_Press | squat | Missing |
+| Goblet_Squat | squat | Missing |
+| Bodyweight_Walking_Lunge | squat | Missing |
+| Dumbbell_Rear_Lunge | squat | Missing |
+| Butt_Lift_Bridge | hinge | Missing |
+| Pelvic_Tilt_Into_Bridge | hinge | Missing |
+| Single_Leg_Glute_Bridge | hinge | Missing |
+| Glute_Kickback | hinge | Missing |
+| Stiff-Legged_Dumbbell_Deadlift | hinge | Missing |
+| Romanian_Deadlift | hinge | Missing |
+| Barbell_Deadlift | hinge | public/exercise-demos/deadlift.svg |
+| Barbell_Glute_Bridge | hinge | Missing |
+| Barbell_Hip_Thrust | hinge | Missing |
+| Incline_Push-Up | horizontalPush | Missing |
+| Pushups | horizontalPush | Missing |
+| Incline_Push-Up_Medium | horizontalPush | Missing |
+| Incline_Push-Up_Wide | horizontalPush | Missing |
+| Decline_Push-Up | horizontalPush | Missing |
+| Dumbbell_Floor_Press | horizontalPush | Missing |
+| Dumbbell_Bench_Press | horizontalPush | Missing |
+| Barbell_Bench_Press_-_Medium_Grip | horizontalPush | public/exercise-demos/bench.svg |
+| Machine_Bench_Press | horizontalPush | Missing |
+| Cable_Chest_Press | horizontalPush | Missing |
+| One-Arm_Dumbbell_Row | horizontalPull | Missing |
+| Bent_Over_Two-Dumbbell_Row | horizontalPull | Missing |
+| Bent_Over_Two-Dumbbell_Row_With_Palms_In | horizontalPull | Missing |
+| Bent_Over_Barbell_Row | horizontalPull | Missing |
+| Seated_Cable_Rows | horizontalPull | Missing |
+| Leverage_Iso_Row | horizontalPull | Missing |
+| Reverse_Flyes | accessory | Missing |
+| Reverse_Machine_Flyes | accessory | Missing |
+| Dumbbell_Shoulder_Press | verticalPush | Missing |
+| Dumbbell_One-Arm_Shoulder_Press | verticalPush | Missing |
+| Standing_Military_Press | verticalPush | Missing |
+| Barbell_Shoulder_Press | verticalPush | Missing |
+| Leverage_Shoulder_Press | verticalPush | Missing |
+| Cable_Shoulder_Press | verticalPush | Missing |
+| Close-Grip_Front_Lat_Pulldown | verticalPull | Missing |
+| Wide-Grip_Lat_Pulldown | verticalPull | Missing |
+| V-Bar_Pulldown | verticalPull | Missing |
+| One_Arm_Lat_Pulldown | verticalPull | Missing |
+| Underhand_Cable_Pulldowns | verticalPull | Missing |
+| Pullups | verticalPull | public/exercise-demos/pull-up.svg |
+| Chin-Up | verticalPull | Missing |
+| Dead_Bug | core | Missing |
+| Crunches | core | Missing |
+| Reverse_Crunch | core | Missing |
+| Tuck_Crunch | core | Missing |
+| Oblique_Crunches_-_On_The_Floor | core | Missing |
+| Ab_Crunch_Machine | core | Missing |
+| Cable_Crunch | core | Missing |
+| Standing_Dumbbell_Calf_Raise | accessory | Missing |
+| Seated_Calf_Raise | accessory | Missing |
+| Side_Lateral_Raise | accessory | Missing |
+| Seated_Side_Lateral_Raise | accessory | Missing |
+| Hammer_Curls | accessory | Missing |
+| Dumbbell_Bicep_Curl | accessory | Missing |
+| Barbell_Curl | accessory | Missing |
+| Tricep_Dumbbell_Kickback | accessory | Missing |
+| Push-Up_Wide | horizontalPush | Missing |
+| Pushups_Close_and_Wide_Hand_Positions | horizontalPush | Missing |
+| Dumbbell_Seated_One-Leg_Calf_Raise | accessory | Missing |

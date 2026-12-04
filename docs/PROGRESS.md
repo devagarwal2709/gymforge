@@ -571,3 +571,11 @@ Workout and History links can open Coach with an exercise or schedule question r
 Reminders support weekday times, a week-long pause, a 30-minute snooze, direct links to workout logging and optional browser alerts while LiftStreak is open. Settings brings together units, reminder time zone and reset confirmations that name the affected records. History has an optional weekly training-days goal, first-workout and personal-best milestones, and shareable recaps with a preview before copying or sharing.
 
 Apply `20261202010000_flexible_reminders` with `npm.cmd run db:production` before deploying. It adds reminder overrides, pause and snooze state, and timestamps to order recent food portions. No package install or seed is needed.
+
+## Exercise guide, startup and catalogue follow-up · December 4, 2026
+
+- Today shows account and activity checks using actual readiness flags. The public homepage and slow-load retry stay available.
+- The library links directly to the Muscle Target Map. Cards without an exact illustration show a written-guide icon. The same preview appears in the logger.
+- Squat, deadlift and pull-up guides offer click-to-load publisher players with external links. Bench press and plank link to the publisher guide. The illustrated steps remain available with restart controls.
+- PLAN-COVERAGE.md lists all 67 generator candidates. Four have existing exact illustrated sequences. Full verified demo coverage and the planner eligibility gate remain open. Enforcing the current illustrated subset would remove home and bodyweight movement options.
+- Production build, size checks, syntax and 162 unit tests passed. Local Chrome checked library, exercise guide and workout routes at 1440 and 390 pixels with controlled API responses. External video playback was not verified.

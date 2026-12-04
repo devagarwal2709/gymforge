@@ -95,22 +95,28 @@ function Today({ action, showHistory, trained, hasNutrition, plan, today, histor
   </section>
 }
 
-function StartupStatus() {
+function StartupStatus({ accountReady, activityReady }) {
   const [slow, setSlow] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), 8000)
     return () => clearTimeout(timer)
   }, [])
-  return <ViewStatus kind={slow ? 'error' : 'loading'}
+  const checks = [['Account', accountReady], ['Saved activity', activityReady], ['Preparing Today', false]]
+  return <section className="today-startup" aria-label="Opening LiftStreak">
+    <strong className="logo" aria-label="LiftStreak">LIFT<span>STREAK</span></strong>
+    <ol>{checks.map(([name, done], i) => <li key={name} aria-current={!done && (i === 0 || checks[i-1][1]) ? 'step' : undefined}>
+      <span aria-hidden="true">{done ? '✓' : '○'}</span> {name}<span className="count-accessible">{done ? ' complete' : ' pending'}</span>
+    </li>)}</ol>
+    <ViewStatus kind={slow ? 'error' : 'loading'}
     title={slow ? 'Today is taking longer than usual' : 'Loading Today…'}
     retry={slow ? () => window.location.reload() : undefined}>
     Checking your saved activity. <Link to="/home" className="amber-link">Open the public homepage</Link>
-  </ViewStatus>
+  </ViewStatus></section>
 }
 
 export default function Home() {
   const { ready, error, data, profile, favourites } = useAccountData()
-  const { user, error: authError } = useAuth()
+  const { user, loading: authLoading, error: authError } = useAuth()
   const [today] = useLocalDate()
   const [snapshot, setSnapshot] = useState(null)
   const [weekly, setWeekly] = useState(null)
@@ -173,7 +179,7 @@ export default function Home() {
   } else if (error && !ready) {
     content = <Link to="/home" className="amber-link">Open the public homepage</Link>
   } else if (!ready || !current) {
-    content = <StartupStatus />
+    content = <StartupStatus accountReady={!authLoading} activityReady={ready} />
   } else if (current.failed && !customDraft?.sessionId) {
     content = <ViewStatus kind="error" title="Today couldn’t load" retry={retryToday}>
       Try again to check your saved activity, or open the <Link to="/home" className="amber-link">public homepage</Link>.

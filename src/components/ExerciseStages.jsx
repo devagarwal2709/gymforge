@@ -33,6 +33,7 @@ export default function ExerciseStages({ form }) {
         if (!playing && step === last) setStep(0)
         setPlaying(!playing)
       }}>{playing ? 'Pause stages' : 'Play stages'}</button>
+      <button type="button" className="btn-ghost sm" onClick={() => { setPlaying(false); setStep(0) }}>Restart stages</button>
       <button type="button" className="btn-ghost sm" aria-pressed={slow} onClick={() => setSlow(!slow)}>Slower playback</button>
     </div>}
   </div>

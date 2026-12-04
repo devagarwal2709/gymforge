@@ -18,6 +18,7 @@ export function reportFailure(req) {
 }
 export function protect(app) {
   app.use(helmet({ contentSecurityPolicy: { directives: {
+    'frame-src': ['https://www.youtube-nocookie.com'],
     'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
     'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
   } } }))

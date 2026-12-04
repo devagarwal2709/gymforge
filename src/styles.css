@@ -1763,3 +1763,14 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
   .atlas-stage canvas { height:clamp(350px,55vh,500px); }
   .atlas-views button,.atlas-toggle button,.atlas-figure-actions button { min-height:44px; }
 }
+
+/* Startup and written exercise guides */
+.today-startup { margin:clamp(24px,9vh,96px) auto;max-width:570px;text-align:center; }
+.today-startup ol { display:flex;justify-content:center;flex-wrap:wrap;gap:12px;padding:0;margin:20px 0;list-style:none; }
+.today-startup li { color:var(--text-2);font-size:.85rem; }
+.today-startup li[aria-current] { color:var(--amber); }
+.today-startup .view-status { text-align:left; }
+.basic-preview { display:grid;place-items:center;gap:5px;color:var(--amber); }
+.basic-preview small { text-transform:capitalize;color:var(--text-2); }
+.publisher-demo { display:grid;justify-items:start;gap:8px;margin-bottom:12px; }
+.publisher-demo iframe { width:100%;aspect-ratio:16/9;border:0;border-radius:var(--radius); }
