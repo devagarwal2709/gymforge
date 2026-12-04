@@ -23,7 +23,7 @@ import { clearSetFields, readSetFields, setDraftKey, writeSetFields } from '../l
 
 const loadFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
 
-function Card({ navigation, ex, data, active, onTap, onEdit, onSwap, onRepeat, onQuickLog, draftKey, detailedOpen, saving, progress, date, lastLog }) {
+function Card({ navigation, restTimer, ex, data, active, onTap, onEdit, onSwap, onRepeat, onQuickLog, draftKey, detailedOpen, saving, progress, date, lastLog }) {
   const { pathname, search } = useLocation()
   const all = data.sets.every(s => s.done)
   const records = progress ? personalRecords(data.sets, progress.previous) : []
@@ -63,6 +63,7 @@ function Card({ navigation, ex, data, active, onTap, onEdit, onSwap, onRepeat, o
           </tr>)}</tbody>
         </table>
       </div>
+      {restTimer}
       {onQuickLog && nextIndex >= 0 && <form className="quick-set" key={nextIndex + ':' + detailedOpen} aria-label={ex.name + ', log set ' + (nextIndex + 1)}
         onChange={event => writeSetFields(draftKey(nextIndex), { ...readSetFields(draftKey(nextIndex)), ...Object.fromEntries(new FormData(event.currentTarget)) })} onSubmit={event => {
         event.preventDefault()
@@ -541,7 +542,8 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
           const canSwapToday = kept < ex.sets && (!kept || exercises.length < 8)
           return <div key={ex.id} className="contents">
             <Card ex={ex} data={entries[ex.id]} date={date} active={firstUndone === ex.id} onTap={tap} onEdit={editSet} saving={saving}
-              navigation={<>{!terminal && nextLift?.id === ex.id && <RestBar rest={rest} />}<ExerciseNavigation index={index} exercises={main} jump={exercise => jumpToLift(exercise.id)} /></>}
+              restTimer={!terminal && nextLift?.id === ex.id && <RestBar rest={rest} />}
+              navigation={<ExerciseNavigation index={index} exercises={main} jump={exercise => jumpToLift(exercise.id)} />}
               detailedOpen={pending?.id === ex.id} lastLog={lastLog}
               draftKey={index => draftFor(ex.id, index)}
               onQuickLog={nextLift?.id === ex.id && !historical ? (id, i, patch) => logWorkingSet(id, i, patch, false, true) : null}

@@ -594,3 +594,9 @@ The library groups the title and description alongside the map link. Cards prefe
 ## Muscle explorer pass · December 5, 2026
 
 The explorer uses the curated exercise mappings for examples and highlights all primary groups represented in its 3D atlas. Selecting a secondary muscle on mobile opens the matching front or back view. Recommendations use the library’s exact artwork or labelled target previews where available. Local Chrome checked selection, squat co-primary labels, mobile triceps orientation, skeleton mode, exercise links and the text controls without WebGL at viewport widths from 390 to 1600 pixels with controlled API responses.
+
+## Final guide and workout logger pass · December 5, 2026
+
+The planned logger places the rest timer between the set table and the next set entry. Custom sessions can show target previews from saved exercise metadata. The guide uses one publisher link and opens YouTube with an origin referrer. The deployed squat player reproduced Error 153. Applying the new iframe attributes temporarily in the browser on the production origin let squat, deadlift and pull-up videos play for over 14 seconds each.
+
+Local Chrome verified a guest could open a plank guide from search, start a one-off workout, log a 37-second hold and reload the saved set. Controlled API checks covered set editing, timer controls, offline recovery and retry without duplicate sets. Five logger accessibility scans passed, along with the production build, lint and 163 unit tests. Only 12 of 67 planner candidates currently qualify for generated plans.

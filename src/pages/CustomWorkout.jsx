@@ -637,7 +637,7 @@ function SetLogger({ navigation, exercise, session, data, saved, lastSession, on
     <div className="between"><h3>{exercise.name}</h3><BuilderGuide exercise={exercise} context={guideReturn} /></div>
     <p className="muted small custom-tracking">{exercise.mode === 'time' ? 'Timed hold' : trackingLabels[exercise.mode]} · Set {saved.length + 1}</p>
     {lastSession && <p className="muted small">Last session · {setText(lastSession)}</p>}
-    <div className="logger-entry"><ExercisePreview slug={exercise.slug} />
+    <div className="logger-entry"><ExercisePreview slug={exercise.slug} primary={Array.isArray(exercise.primary) ? exercise.primary : []} equipment={exercise.equipment} />
       <div className="custom-entry-fields">
         <table className="set-table custom-set-records" aria-label={exercise.name + ' sets'}>
           <thead><tr><th scope="col">Set</th><th scope="col">Result</th><th scope="col">Status</th></tr></thead>

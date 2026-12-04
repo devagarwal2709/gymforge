@@ -8,7 +8,8 @@ export default function Video({ slug }) {
   if (!url) return null
   const youtube = /^https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})$/.exec(url)
   if (youtube) return <div className="publisher-demo">
-    {opened ? <iframe title="Exercise demonstration" allowFullScreen src={'https://www.youtube-nocookie.com/embed/' + youtube[1]} /> :
+    {opened ? <iframe title="Exercise demonstration" referrerPolicy="strict-origin-when-cross-origin"
+      allow="autoplay; fullscreen" allowFullScreen src={'https://www.youtube-nocookie.com/embed/' + youtube[1] + '?autoplay=1'} /> :
       <button className="btn-primary" type="button" onClick={() => setOpened(true)}>Play movement demonstration</button>}
     <a className="amber-link" href={url} target="_blank" rel="noreferrer">Open on YouTube ↗</a>
   </div>

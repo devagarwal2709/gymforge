@@ -134,7 +134,8 @@ export default function Exercise() {
 
   const videoSlug = VIDEOS[slug] ? slug : actualSlug
   const form = anatomy && forms?.[actualSlug]
-  const hasMedia = anatomy || VIDEOS[videoSlug] || view.images?.length > 0
+  const publisherGuide = form?.source?.[1] || planGuides[actualSlug]
+  const hasMedia = anatomy || publisherGuide || VIDEOS[videoSlug] || view.images?.length > 0
   const alternatives = view.alternatives ?? []
   const options = form?.alternative ? [form.alternative, ...alternatives.filter(item => item.slug !== form.alternative.slug)] : alternatives
   const similar = view.similar?.filter(item => !options.some(alt => alt.slug === item.slug)) ?? []
@@ -162,9 +163,8 @@ export default function Exercise() {
         {hasMedia && <section className="guide-media" aria-labelledby="guide-media-title">
           <h2 id="guide-media-title">Demonstration</h2>
           <Video key={videoSlug} slug={videoSlug} />
-          {form && !VIDEOS[videoSlug] && <a className="btn-primary" href={form.source[1]} target="_blank" rel="noreferrer">View the publisher’s movement guide ↗</a>}
+          {publisherGuide && !VIDEOS[videoSlug] && <a className="btn-primary" href={publisherGuide} target="_blank" rel="noreferrer">View the publisher’s movement guide ↗</a>}
           {form && <details className="card"><summary>Step-by-step form cues</summary><ExerciseStages key={actualSlug} form={form} /></details>}
-          {!form && planGuides[actualSlug] && <a className="btn-primary" href={planGuides[actualSlug]} target="_blank" rel="noreferrer">View the publisher’s movement guide ↗</a>}
           {anatomy && !planGuides[actualSlug] && !form && <p className="muted" role="status">{forms ? 'The illustrated guide couldn’t load. See the written instructions below.' : 'Loading illustrated stages…'}</p>}
           {!form && view.images?.length > 0 && <ExerciseFrames key={slug} images={view.images} name={view.name} />}
         </section>}
