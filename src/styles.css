@@ -1774,3 +1774,11 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
 .basic-preview small { text-transform:capitalize;color:var(--text-2); }
 .publisher-demo { display:grid;justify-items:start;gap:8px;margin-bottom:12px; }
 .publisher-demo iframe { width:100%;aspect-ratio:16/9;border:0;border-radius:var(--radius); }
+.target-preview { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;width:100%;height:100%;gap:8px; }
+.target-preview svg { width:100%;height:100%;min-height:0;fill:#9da4a3; }
+.target-preview span { text-align:left;overflow-wrap:anywhere; }
+.logger-entry .set-table { align-self:center; }
+.guide-media .publisher-demo { padding:16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface); }
+.exercise-list .timer-bar.visible,.custom-exercise-list .timer-bar.visible { position:static;transform:none;inset:auto;width:auto;margin:12px 0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius); }
+.exercise-list .timer-bar .nav-inner,.custom-exercise-list .timer-bar .nav-inner { flex-wrap:wrap;padding:10px; }
+body:has(.exercise-list .timer-bar,.custom-exercise-list .timer-bar) { padding-bottom:0; }

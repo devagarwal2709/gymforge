@@ -22,7 +22,8 @@ const defaultView = yaw => ({ yaw, pitch: 0, zoom: 1 })
 const sides = [['Anterior (Front) View', 0], ['Posterior (Back) View', Math.PI]]
 const posterior = key => ['lats', 'traps', 'triceps', 'glutes', 'hamstrings', 'calves'].includes(key)
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high))
-const examples = Object.entries(exerciseAnatomy).map(([slug, roles]) => ({
+const featured = ['Barbell_Bench_Press_-_Medium_Grip', 'Barbell_Squat', 'Barbell_Deadlift', 'Pullups', 'Plank']
+const examples = featured.map(slug => [slug, exerciseAnatomy[slug]]).map(([slug, roles]) => ({
   slug, roles: roles.map(list => list.map(key => regions[key][2])),
 }))
 

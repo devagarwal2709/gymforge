@@ -12,7 +12,7 @@ import { appendWorkoutExercise, customDraftKey, readCustomDraft } from '../lib/c
 import { hasTrainingProfile, scheduledWorkout } from '../lib/workoutPlan.js'
 import { shiftDate } from '../lib/bodyProgress.js'
 import { useRestTimer } from '../lib/useRestTimer.js'
-import { ExerciseNavigation, PlateCalculator, RecapHistoryLink, RestBar, WorkoutRecap, workoutVolume } from '../components/WorkoutTools.jsx'
+import { ExerciseNavigation, RecapHistoryLink, RestBar, WorkoutRecap, workoutVolume } from '../components/WorkoutTools.jsx'
 import { beginnerRoutines, previousExerciseResults } from '../lib/routinePresets.js'
 import { clearSetFields, readSetFields, setDraftKey, writeSetFields } from '../lib/workoutDrafts.js'
 
@@ -49,7 +49,6 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
   const [routines,setRoutines] = useState([])
   const [personal,setPersonal] = useState([])
   const [scheduled,setScheduled]=useState(false)
-  const [plateOpen, setPlateOpen] = useState(false)
   const [recap, setRecap] = useState(null)
   const [resetOpen, setResetOpen] = useState(false)
   const [deleteRoutineOpen, setDeleteRoutineOpen] = useState(false)
@@ -295,7 +294,6 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
     {incomingRoutine && <p className="notice">Finish this workout or return to its exercise list before loading {incomingRoutine.name}.</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
     <div className="gym-actions btn-row">
-      <button className="btn-ghost" type="button" onClick={() => setPlateOpen(true)}>Plate calculator</button>
       <button className="btn-primary" type="button" onClick={() => {
         const last = logged.at(-1)?.payload.exercise.slug
         const index = draft.exercises.findIndex(ex => ex.slug === last)
@@ -317,7 +315,7 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
     </aside>
     <div className="custom-exercise-list">
     {draft.exercises.map((ex, index) => <SetLogger key={ex.slug} exercise={ex} session={draft} data={data}
-      navigation={<ExerciseNavigation index={index} exercises={draft.exercises} jump={exercise => jumpToExercise(exercise.slug)} />}
+      navigation={<>{rest.timer && draft.exercises.find(item => item.name === rest.timer.next)?.slug === ex.slug && <RestBar rest={rest} />}<ExerciseNavigation index={index} exercises={draft.exercises} jump={exercise => jumpToExercise(exercise.slug)} /></>}
       guideReturn={guideReturn}
       timerKey={JSON.stringify([owner, draft.sessionId, ex.slug])}
       fieldsKey={setDraftKey(owner, draft.sessionId, ex.slug)}
@@ -378,7 +376,6 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
       setLastLog(null)
       setDraft(draft.previousDraft ?? { ...draft, sessionId: null })
     }}>{draft.previousDraft ? 'Return to previous draft' : 'Back to exercise list'}</button>}
-    <PlateCalculator open={plateOpen} close={() => setPlateOpen(false)} />
     <Modal open={resetOpen} titleId="custom-reset-title" descriptionId="custom-reset-copy" onClose={busy ? undefined : () => setResetOpen(false)}>
       <h2 id="custom-reset-title">Reset this workout?</h2>
       <p id="custom-reset-copy" className="muted">Clear {logged.length} saved {logged.length === 1 ? 'set' : 'sets'} for {draft.name} on {chosenDate}. You can use the same exercise list again.</p>
@@ -400,7 +397,7 @@ function Builder({ owner, data, profile, favourites, syncNotice }) {
         <button type="button" data-initial-focus className="btn-ghost" disabled={busy} onClick={() => setResetOpen(false)}>Cancel</button>
       </div>
     </Modal>
-    <RestBar rest={rest} />
+    {rest.timer && !draft?.exercises?.some(item => item.name === rest.timer.next) && <RestBar rest={rest} />}
     </>}
   </>
   return <div className="stack">

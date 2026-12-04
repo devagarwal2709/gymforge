@@ -17,7 +17,7 @@ import { useLocalDate } from '../lib/useLocalDate.js'
 import { useAuth } from '../lib/AuthProvider.jsx'
 import { useRestTimer } from '../lib/useRestTimer.js'
 import { adjustWorkout } from '../lib/workoutAdjustments.js'
-import { ExerciseNavigation, PlateCalculator, RecapHistoryLink, RestBar, WorkoutRecap, workoutVolume } from '../components/WorkoutTools.jsx'
+import { ExerciseNavigation, RecapHistoryLink, RestBar, WorkoutRecap, workoutVolume } from '../components/WorkoutTools.jsx'
 import CoachLink from '../components/CoachLink.jsx'
 import { clearSetFields, readSetFields, setDraftKey, writeSetFields } from '../lib/workoutDrafts.js'
 
@@ -126,7 +126,6 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
   const { user } = useAuth()
   const { state } = useLocation()
   const [params, setParams] = useSearchParams()
-  const [plateOpen, setPlateOpen] = useState(false)
   const [retryingSync, setRetryingSync] = useState(false)
   const [savedHere, setSavedHere] = useState(false)
   const [setFeedback, setSetFeedback] = useState('')
@@ -465,7 +464,6 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
         {loggedSets < totalSets && <p className="muted small">Log each set to save it. Unsubmitted entries stay in this tab, including after a refresh.</p>}
         <div className="gym-actions btn-row">
           {nextLift && <button type="button" className="btn-primary" onClick={() => jumpToLift(nextLift.id)}>Next exercise · {nextLift.name}</button>}
-          <button type="button" className="btn-ghost" onClick={() => setPlateOpen(true)}>Plate calculator</button>
         </div>
         {(saving || retryingSync || savedHere || session.syncPending) && <div className="muted small workout-sync">
           <span role="status">
@@ -543,7 +541,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
           const canSwapToday = kept < ex.sets && (!kept || exercises.length < 8)
           return <div key={ex.id} className="contents">
             <Card ex={ex} data={entries[ex.id]} date={date} active={firstUndone === ex.id} onTap={tap} onEdit={editSet} saving={saving}
-              navigation={<ExerciseNavigation index={index} exercises={main} jump={exercise => jumpToLift(exercise.id)} />}
+              navigation={<>{!terminal && nextLift?.id === ex.id && <RestBar rest={rest} />}<ExerciseNavigation index={index} exercises={main} jump={exercise => jumpToLift(exercise.id)} /></>}
               detailedOpen={pending?.id === ex.id} lastLog={lastLog}
               draftKey={index => draftFor(ex.id, index)}
               onQuickLog={nextLift?.id === ex.id && !historical ? (id, i, patch) => logWorkingSet(id, i, patch, false, true) : null}
@@ -557,8 +555,7 @@ function WorkoutDay({ historical, date, preview, data, onDayChange, profile, fav
       {completed && recap}
       </section>
       </div>
-      {!terminal && <RestBar rest={rest} />}
-      <PlateCalculator open={plateOpen} close={() => setPlateOpen(false)} />
+      {!terminal && !nextLift && <RestBar rest={rest} />}
 
       <Modal open={Boolean(pending)} titleId="log-set-title" onClose={saving ? undefined : () => setPending(null)}>
           <h3 className="lg" id="log-set-title">{pendingName} · Set {pending ? pending.idx + 1 : ''}</h3>

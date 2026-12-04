@@ -13,7 +13,7 @@ const effects = {
   lats: 'Draw the upper arms toward the torso during a pull.',
   biceps: 'Bend the elbows during a pull.',
   traps: 'Help control the shoulder blades during a pull.',
-  abs: 'Help resist arching through the lower back during the hold.',
+  abs: 'Flex the trunk or brace it during a hold.',
   obliques: 'Brace the sides of the trunk and resist rotation.',
 }
 
@@ -62,6 +62,7 @@ export default function MuscleMap({ mapping: [primary, secondary] }) {
             {regions[id][0]}</button>)}</div>
         <div className="training-effect" aria-live="polite">
           <h3>Training effect</h3><strong>{name}</strong><p>{effects[selected]}</p>
+          {['chest','shoulders','biceps','triceps','quadriceps','glutes','hamstrings','traps','lats','abdominals'].includes(filter) && <Link className="btn-ghost sm" to={'/muscles?muscle=' + filter}>Explore in 3D</Link>}
           <Link className="amber-link" to={'/exercises?' + new URLSearchParams({ muscle: filter })}>Browse {filter} exercises →</Link>
         </div>
       </div>

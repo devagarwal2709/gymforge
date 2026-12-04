@@ -4,6 +4,13 @@ Update this file at the end of every checkpoint. Last updated December 4, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Plan eligibility and exercise logging · December 4, 2026
+
+- New plans and suggested substitutions share a 12-movement pool. Each movement has a publisher demonstration, local catalogue instructions and explicit mapped regions. The build checks the reference URLs, variant IDs, regions and equipment metadata. Independent instructor review and production playback remain unverified.
+- The full 876-exercise library and earlier recorded exercises remain accessible. The six new floor-movement mappings cover squats, push-ups, bridges and crunches. Two additional mappings cover the dumbbell row and standing military press.
+- Exercise previews show targeted anatomy where mapped or an equipment symbol for basic guides. Guide anatomy links to the interactive explorer. The logger places rest controls inside the exercise during a session and removes the plate calculator.
+- Chrome checked the library, guide and active logger at 1440, 1024 and 390 pixels and tested offline set replay. Licensed anatomy and publisher media differ from the rendered reference figures and photographs.
+
 ## Muscle Target Map redesign · December 4, 2026
 
 - Rebuilt `/#/muscles` into an Exercises workspace with muscle navigation, paired anterior/posterior WebGL models and a live details area. On phones the model has a front/back switch. Direct muscle links, exercise-guide return links, rotation and zoom still work. The muscle list provides the same selection without WebGL.

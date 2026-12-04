@@ -17,7 +17,7 @@ it('uses a weekday override and delays a snoozed reminder', () => {
   expect(reminderDue(overnight, new Date('2026-12-02T19:00:00Z'))).toBe(true)
 })
 const inputs=(days,today,extra={})=>{
-  const profile={days,age:25,nutritionSafety:'standard',experience:'over_6mo',goal:'build_muscle',equipment:'full_gym',sessionMinutes:45,planStartDate:start}
+  const profile={days,age:25,nutritionSafety:'standard',experience:days==='4'?'under_6mo':'over_6mo',goal:'build_muscle',equipment:'full_gym',sessionMinutes:45,planStartDate:start}
   const plan={...generatePlan(planInputs(profile)),version:'one'}
   return {today,start,profile,plan,sessions:[],custom:[],freezes:[],decisions:[],schedules:[],...extra}
 }

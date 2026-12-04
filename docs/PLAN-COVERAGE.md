@@ -1,6 +1,6 @@
 # Generated workout content audit
 
-67 candidates in the planner pool. The illustration column records existing exact-slug assets. Independent movement review is pending.
+67 candidates in the planner pool. The illustration column records existing exact-slug assets. New plans and substitutions use the 12 entries in src/data/planGuides.js with an exact publisher guide and mapped anatomy. Other candidates remain available in Browse and saved workouts. Publisher-hosted visuals and locally drawn stages are distinct. Independent instructor review is pending.
 
 | Candidate | Pattern | Exact staged illustration |
 |---|---|---|

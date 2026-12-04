@@ -1,12 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import { planGuides } from './planGuides.js'
 import { exerciseAnatomy, regions } from './exerciseAnatomy.js'
 
-it('maps five real exercise slugs to separate target roles and supported diagram regions', () => {
+it('maps real exercise slugs to separate target roles and supported diagram regions', () => {
   const catalogue = JSON.parse(readFileSync(new URL('./exercises.json', import.meta.url), 'utf8'))
   const svg = readFileSync(new URL('../../public/muscle-map.svg', import.meta.url), 'utf8')
   const muscles = new Set(catalogue.flatMap(exercise => exercise.primary))
-  expect(Object.keys(exerciseAnatomy)).toHaveLength(5)
+  for (const [slug, url] of Object.entries(planGuides)) {
+    expect(exerciseAnatomy[slug]?.[0].length).toBeGreaterThan(0)
+    expect(new URL(url).protocol).toBe('https:')
+    expect(catalogue.find(e => e.slug === slug)?.instructions.length).toBeGreaterThan(0)
+  }
   for (const [slug, [primary, assisting]] of Object.entries(exerciseAnatomy)) {
     expect(catalogue.some(exercise => exercise.slug === slug)).toBe(true)
     expect(primary.length).toBeGreaterThan(0)
@@ -26,7 +31,8 @@ it('ships a distinct illustrated sequence and valid alternative links for the pi
   const catalogue = JSON.parse(readFileSync(new URL('./exercises.json', import.meta.url), 'utf8'))
   const demoRoot = new URL('../../public/exercise-demos/', import.meta.url)
   const guides = JSON.parse(readFileSync(new URL('guides.json', demoRoot), 'utf8'))
-  expect(Object.keys(guides).sort()).toEqual(Object.keys(exerciseAnatomy).sort())
+  expect(Object.keys(guides)).toHaveLength(5)
+  for (const slug of Object.keys(guides)) expect(exerciseAnatomy[slug]).toBeDefined()
   for (const [slug, guide] of Object.entries(guides)) {
     const svg = readFileSync(new URL(guide.diagram + '.svg', demoRoot), 'utf8')
     expect(guide.stages).toHaveLength(slug === 'Plank' ? 2 : 3)

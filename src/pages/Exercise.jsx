@@ -16,6 +16,7 @@ import { useAuth } from '../lib/AuthProvider.jsx'
 import { readCustomDraft } from '../lib/customWorkoutData.js'
 import { trackingLabels, trackingMode } from '../lib/exerciseTracking.js'
 import { plannedExercises } from '../lib/workoutPlan.js'
+import { planGuides } from '../data/planGuides.js'
 import { VIDEOS } from '../data/videos.js'
 import { returnDestination } from '../lib/routes.js'
 
@@ -163,7 +164,8 @@ export default function Exercise() {
           <Video key={videoSlug} slug={videoSlug} />
           {form && !VIDEOS[videoSlug] && <a className="btn-primary" href={form.source[1]} target="_blank" rel="noreferrer">View the publisher’s movement guide ↗</a>}
           {form && <details className="card"><summary>Step-by-step form cues</summary><ExerciseStages key={actualSlug} form={form} /></details>}
-          {anatomy && !form && <p className="muted" role="status">{forms ? 'The illustrated guide couldn’t load. See the written instructions below.' : 'Loading illustrated stages…'}</p>}
+          {!form && planGuides[actualSlug] && <a className="btn-primary" href={planGuides[actualSlug]} target="_blank" rel="noreferrer">View the publisher’s movement guide ↗</a>}
+          {anatomy && !planGuides[actualSlug] && !form && <p className="muted" role="status">{forms ? 'The illustrated guide couldn’t load. See the written instructions below.' : 'Loading illustrated stages…'}</p>}
           {!form && view.images?.length > 0 && <ExerciseFrames key={slug} images={view.images} name={view.name} />}
         </section>}
         <aside className="card guide-facts" aria-labelledby="guide-facts-title">

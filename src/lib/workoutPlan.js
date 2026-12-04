@@ -2,7 +2,11 @@ import { DAYS, SPLITS, WARMUP, WORKOUT } from '../data.js'
 import { librarySlug } from '../data/workoutExercises.js'
 import catalogue from '../data/planExercises.json' with { type: 'json' }
 
-export const PLAN_VERSION = 2
+import { planGuides } from '../data/planGuides.js'
+import { exerciseAnatomy } from '../data/exerciseAnatomy.js'
+
+const eligible = catalogue.filter(ex => planGuides[ex.slug] && exerciseAnatomy[ex.slug]?.[0].length)
+export const PLAN_VERSION = 3
 export const plannedExercises = new Map(catalogue.map(exercise => [exercise.slug, exercise]))
 const equipment = {
   bodyweight: ['body only', 'none'],
@@ -101,7 +105,7 @@ export function generatePlan(input) {
   const minutes = input.minutes
   const limit = minutes <= 20 ? 2 : minutes <= 30 ? 3 : minutes <= 45 ? 4 : 5
   const uses = new Map()
-  const candidates = catalogue.filter(e => allowed(e, input) && !input.omit.includes(e.pattern) && (!limited || e.pattern !== 'accessory'))
+  const candidates = eligible.filter(e => allowed(e, input) && !input.omit.includes(e.pattern) && (!limited || e.pattern !== 'accessory'))
   const days = split.schedule.map((label, index) => {
     if (label === 'Rest' || paused) return { index, name: 'Rest', exercises: [] }
     const session = split.sessions.find(([day]) => day.startsWith(DAYS[index]))
@@ -211,7 +215,7 @@ export function workoutAlternatives(slug, profile) {
   if (!from || !profile) return []
   const input = planInputs(profile)
   if (input.restricted && (!input.omit.length || input.omit.includes(from.pattern))) return []
-  return catalogue.filter(exercise => allowed(exercise, input) && alternativeReason(from, exercise))
+  return eligible.filter(exercise => allowed(exercise, input) && alternativeReason(from, exercise))
 }
 
 export function workoutReplacement(original, slug, profile) {

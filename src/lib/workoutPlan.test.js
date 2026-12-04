@@ -66,3 +66,23 @@ describe('workout plans', () => {
     expect(workoutComplete(null, slug => slug !== 'Barbell_Squat')).toBe(false)
   })
 })
+import { planGuides } from '../data/planGuides.js'
+
+it('keeps each requested training day usable with published movement guides', () => {
+  for (const equipment of ['bodyweight', 'home_gym', 'full_gym']) {
+    for (const experience of ['never', 'under_6mo', 'over_6mo']) {
+      for (const days of ['3', '4', '5', '6']) {
+        const setup = { ...profile, days, equipment, experience }
+        const plan = planFor(setup)
+        const sessions = plan.days.filter(day => day.exercises.length)
+        expect(sessions).toHaveLength(Number(days))
+        for (const { exercises } of sessions) {
+          for (const { id } of exercises) {
+            expect(planGuides[id]).toMatch(/^https:/)
+            expect(workoutAlternatives(id, setup).every(row => Object.hasOwn(planGuides, row.slug))).toBe(true)
+          }
+        }
+      }
+    }
+  }
+})
