@@ -5,3 +5,4 @@ Mitsuhashi et al., BodyParts3D: 3D structure database for anatomical concepts, h
 The original geometry and this simplified, grouped and quantized adaptation are licensed under Creative Commons Attribution-Share Alike 2.1 Japan:
 https://creativecommons.org/licenses/by-sa/2.1/jp/
 The atlas.json sourceIds list identifies the FMA mesh files in each displayed group.
+The paired map adds reduced meshes for the ribs, vertebrae, scapulae and other bones, and neutral supporting lower-leg and shoulder muscles from the same source.

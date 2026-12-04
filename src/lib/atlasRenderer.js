@@ -1,4 +1,4 @@
-// Geometry is a triangle list in BodyParts3D coordinates (Z up, anterior toward -Y).
+// Geometry uses indexed triangles in BodyParts3D coordinates (Z up, anterior toward -Y).
 export function createAtlasRenderer(canvas, meta, vertices) {
   const gl = canvas.getContext('webgl', { antialias: true, alpha: false })
   if (!gl) throw new Error('3D graphics are unavailable in this browser.')
@@ -30,7 +30,7 @@ export function createAtlasRenderer(canvas, meta, vertices) {
     void main() {
       vec3 p=rotate(point-center);
       gl_Position=vec4(p.xy*scale,p.z/2500.,1.);
-      light=.55+.45*max(0.,dot(rotate(normal),normalize(vec3(-.4,.6,-1.))));
+      light=.40+.60*max(0.,dot(rotate(normal),normalize(vec3(-.4,.6,-1.))));
     }`)
   shader(gl.FRAGMENT_SHADER, `
     precision mediump float;
@@ -58,28 +58,55 @@ export function createAtlasRenderer(canvas, meta, vertices) {
   gl.enableVertexAttribArray(direction)
   const loc=Object.fromEntries(['angles','scale','center','color','picking'].map(name=>[name,gl.getUniformLocation(program,name)]))
   const [low,high]=meta.bounds
-  gl.uniform3fv(loc.center,low.map((n,i)=>(n+high[i])/2))
+  const center = low.map((n,i)=>(n+high[i])/2)
+  const extents = new Map()
+  function framing(group) {
+    if (!group) return [center, high[2]-low[2]]
+    if (!extents.has(group)) {
+      const groupIndex = meta.groups.indexOf(group)
+      const offset = meta.vertexCounts.slice(0, groupIndex).reduce((sum,n)=>sum+n,0)*6
+      const end = offset + meta.vertexCounts[groupIndex]*6
+      const min = [Infinity,Infinity,Infinity], max = [-Infinity,-Infinity,-Infinity]
+      for (let i = offset; i < end; i += 6) {
+        for (let axis = 0; axis < 3; axis++) {
+          min[axis] = Math.min(min[axis], vertices[i+axis])
+          max[axis] = Math.max(max[axis], vertices[i+axis])
+        }
+      }
+      extents.set(group, [min.map((n,i)=>(n+max[i])/2), Math.max(...max.map((n,i)=>n-min[i]))])
+    }
+    return extents.get(group)
+  }
   gl.enable(gl.DEPTH_TEST)
   gl.disable(gl.DITHER)
-  function draw(view, selected, picking=false) {
+  function draw(view, { skeleton, primary, secondary, focused, isolated }, picking=false) {
     const rect=canvas.getBoundingClientRect()
     const ratio=Math.min(devicePixelRatio,2)
     const w=Math.max(1,Math.round(rect.width*ratio)), h=Math.max(1,Math.round(rect.height*ratio))
     if(canvas.width!==w || canvas.height!==h){ canvas.width=w; canvas.height=h }
     gl.viewport(0,0,w,h)
-    gl.clearColor(...(picking?[0,0,0,1]:[.075,.089,.087,1]))
+    gl.clearColor(...(picking?[0,0,0,1]:[.047,.063,.063,1]))
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
     gl.uniform2f(loc.angles,view.yaw,view.pitch)
-    const scale=1.86*view.zoom/(high[2]-low[2])
+    const [target, extent] = framing(isolated)
+    gl.uniform3fv(loc.center, target)
+    const scale=1.86*view.zoom/extent
     gl.uniform2f(loc.scale,scale*h/w,scale)
     gl.uniform1i(loc.picking,picking)
     let start=0, base=0
     meta.groups.forEach((group,i)=>{
-      const color=picking?[(i+1)/255,0,0]:group===selected?[1,.46,.40]:group==='bones'?[.58,.55,.50]:[.72,.74,.72]
-      gl.uniform3fv(loc.color,color)
-      gl.vertexAttribPointer(position,3,gl.SHORT,false,12,base)
-      gl.vertexAttribPointer(direction,3,gl.SHORT,true,12,base+6)
-      gl.drawElements(gl.TRIANGLES,meta.counts[i],gl.UNSIGNED_SHORT,start*2)
+      const bone = group === 'bones' || group === 'axial'
+      if ((isolated ? group === isolated : !skeleton || bone)) {
+        let color = [.75,.77,.77]
+        if (picking) color = [(i+1)/255,0,0]
+        else if (bone) color = skeleton ? [.86,.84,.77] : [.54,.55,.55]
+        else if (group === primary) color = focused && focused !== primary ? [.70,.34,.29] : [1,.38,.33]
+        else if (secondary.includes(group)) color = focused === group ? [1,.74,.32] : [.93,.55,.24]
+        gl.uniform3fv(loc.color,color)
+        gl.vertexAttribPointer(position,3,gl.SHORT,false,12,base)
+        gl.vertexAttribPointer(direction,3,gl.SHORT,true,12,base+6)
+        gl.drawElements(gl.TRIANGLES,meta.counts[i],gl.UNSIGNED_SHORT,start*2)
+      }
       base+=meta.vertexCounts[i]*12
       start+=meta.counts[i]
     })

@@ -1,8 +1,15 @@
 # LiftStreak — progress, decisions, backlog
 
-Update this file at the end of every checkpoint. Last updated December 3, 2026.
+Update this file at the end of every checkpoint. Last updated December 4, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
+
+## Muscle Target Map redesign · December 4, 2026
+
+- Rebuilt `/#/muscles` into an Exercises workspace with muscle navigation, paired anterior/posterior WebGL models and a live details area. On phones the model has a front/back switch. Direct muscle links, exercise-guide return links, rotation and zoom still work. The muscle list provides the same selection without WebGL.
+- Expanded the licensed BodyParts3D atlas with 55 bones and eight supporting muscle meshes. The Skeleton mode renders bone geometry. The muscle preview, body highlights and interactive selection all use the atlas. The app uses its existing published-source exercise mappings for assisting regions and labels cases without a mapped example.
+- The PDF concept uses a more complete superficial model and photographic exercise media. Our atlas exposes grouped regions with some bones visible, and some recommendation cards have a text preview. Exact visual matching and independently reviewed full catalogue coverage remain open.
+- The compressed app budget stays at 180 KiB. The lazy Muscle Explorer JavaScript has a separate 6 KiB budget. No migrations, seeds or new packages are needed.
 
 ## Interactive 3D muscle explorer · December 4, 2026
 

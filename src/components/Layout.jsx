@@ -52,19 +52,24 @@ export default function Layout({ back, backLabel, backState, right, pageClass = 
           accountMenu.current.open = false
           accountMenu.current.querySelector('summary')?.focus()
         } else if (menuOpen) { setMenuOpen(false); menuButton.current?.focus() }
-      }} className="site-nav" aria-label="Main navigation">
+      }} className={'site-nav' + (pathname === '/muscles' ? ' atlas-navigation' : '')} aria-label="Main navigation">
         <div className="site-bar">
           <Link to="/home" className="logo site-brand" aria-label="LiftStreak homepage"><i className="brand-mark" aria-hidden="true" />LIFT<span>STREAK</span></Link>
           <button type="button" ref={menuButton} className="account-link menu-toggle" aria-expanded={menuOpen}
             aria-controls="site-links" onClick={() => setMenuOpen(!menuOpen)}>Menu</button>
           <div id="site-links" className={'site-links' + (menuOpen ? ' menu-open' : '')}>
             {LINKS.map(([to, label]) =>
-              to === setupSection
+              to === setupSection || (pathname === '/muscles' && to === '/exercises')
                 ? <Link className="active" aria-current="location" to={to} key={to} onClick={() => setMenuOpen(false)}>{label}</Link>
                 : <NavLink end={to === '/'} onClick={() => setMenuOpen(false)} key={to} to={to}>{label}</NavLink>
             )}
           </div>
           <div className="site-account">
+            {pathname === '/muscles' && <Link to="/settings?reminders" className="account-link atlas-reminders" aria-label="Training reminders">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <path d="M18 8a6 6 0 0 0-12 0c0 6-2 6-2 8h16c0-2-2-2-2-8M10 20h4" />
+              </svg>
+            </Link>}
             {user
               ? <details ref={accountMenu} className="account-menu" onBlur={event => {
                   if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && !confirming) event.currentTarget.open = false

@@ -28,7 +28,7 @@ const pages = {
   '/body-progress': ['Body progress', 'Review body measurements and trends over time.'],
   '/nutrition': ['Nutrition', 'Plan meals, log portions and review daily nutrition.'],
   '/coach': ['Coach', 'Ask about your saved workouts, meals and training progress.'],
-  '/muscles': ['Muscle explorer', 'Rotate the anatomical model and discover exercises by muscle group.'],
+  '/muscles': ['Muscle Target Map', 'Explore front and back anatomy and discover exercises by muscle group.'],
   '/exercises': ['Exercise library', 'Find exercises by muscle group, equipment and experience level.'],
   '/onboarding': ['Build your plan', 'Choose your goals, schedule and equipment to build a training plan.'],
   '/login': ['Log in', 'Log in to access your saved LiftStreak data.'],
