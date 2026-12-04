@@ -586,3 +586,7 @@ Apply `20261202010000_flexible_reminders` with `npm.cmd run db:production` befor
 - Squat, deadlift and pull-up guides offer click-to-load publisher players with external links. Bench press and plank link to the publisher guide. The illustrated steps remain available with restart controls.
 - PLAN-COVERAGE.md lists all 67 generator candidates. Four have existing exact illustrated sequences. Full verified demo coverage and the planner eligibility gate remain open. Enforcing the current illustrated subset would remove home and bodyweight movement options.
 - Production build, size checks, syntax and 162 unit tests passed. Local Chrome checked library, exercise guide and workout routes at 1440 and 390 pixels with controlled API responses. External video playback was not verified.
+
+## Exercise library pass · December 5, 2026
+
+The library groups the title and description alongside the map link. Cards prefer exact movement artwork, then a labelled anatomy preview for matching muscle regions, then a written-guide symbol. Broad labels such as shoulders still need more specific mapping. Local Chrome checked responsive columns, search aliases, filters, sort, favourite persistence and return navigation using controlled API responses. The planner build gate now checks 12 eligible movements from 67 candidates.

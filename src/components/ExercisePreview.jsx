@@ -28,7 +28,14 @@ function loadGuides() {
   return guideRequest
 }
 
-export default function ExercisePreview({ slug, compact = false, equipment }) {
+// Only use a catalogue label when the atlas has a matching region. A broad
+// "shoulders" or "abdominals" tag cannot identify an individual muscle.
+const catalogueRegions = {
+  chest: 'chest', biceps: 'biceps', triceps: 'triceps', quadriceps: 'quads',
+  glutes: 'glutes', hamstrings: 'hamstrings', traps: 'traps', lats: 'lats',
+}
+
+export default function ExercisePreview({ slug, compact = false, equipment, primary = [] }) {
   const [guides, setGuides] = useState(null)
   useEffect(() => {
     let active = true
@@ -37,18 +44,20 @@ export default function ExercisePreview({ slug, compact = false, equipment }) {
   }, [slug])
   const diagram = guides?.[librarySlug(slug)]?.diagram
   const [failedDiagram, setFailedDiagram] = useState(null)
-  const targets = exerciseAnatomy[librarySlug(slug)]?.[0]
-  const side = targets && regions[targets[0]][1]
+  const targets = exerciseAnatomy[librarySlug(slug)]?.[0] ??
+    primary.filter(label => Object.hasOwn(catalogueRegions, label)).map(label => catalogueRegions[label])
+  const side = targets.length && regions[targets[0]][1]
+  const visibleTargets = targets.filter(id => regions[id][1] === side)
   const hasPreview = diagram && failedDiagram !== diagram
 
   return <div className="exercise-preview">
     {hasPreview ? <img src={`/exercise-demos/${diagram}.svg#stage-2`} alt=""
       loading="lazy" decoding="async" width="320" height="210" onError={() => setFailedDiagram(diagram)} />
-      : targets ? <div className="target-preview">
+      : visibleTargets.length > 0 ? <div className="target-preview">
         <svg aria-hidden="true" viewBox={side === 'front' ? '0 0 724 1448' : '724 0 724 1448'}>
           <use href={'/muscle-map.svg#body-' + side} />
-          {targets.filter(id => regions[id][1] === side).map(id => <use key={id} href={'/muscle-map.svg#' + id} fill="#ff8675" />)}
-        </svg><span>{regions[targets[0]][0]}</span></div>
+          {visibleTargets.map(id => <use key={id} href={'/muscle-map.svg#' + id} fill="#ff8675" />)}
+        </svg><span>{visibleTargets.map(id => regions[id][0]).join(' · ')}</span></div>
       : <div className="basic-preview"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3"><path d={symbols[equipment] || book}/></svg><span>{compact ? 'Exercise guide' : 'Basic guide'}</span>{equipment && <small>{equipment}</small>}</div>}
   </div>
 }
