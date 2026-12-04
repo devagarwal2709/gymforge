@@ -113,7 +113,7 @@ export default function Exercise() {
   const customWorkout = new URLSearchParams(workout.split('?')[1]).get('mode') === 'custom'
   const fromWorkout = workout || isCurated || state?.fromWorkout
   const library = '/exercises' + (typeof state?.librarySearch === 'string' && state.librarySearch.startsWith('?') ? state.librarySearch : '')
-  const back = fromWorkout ? [workout || '/workout', customWorkout ? 'Custom workout' : 'Workout'] : [library, 'Exercise library']
+  const back = fromWorkout ? [workout || '/workout', customWorkout ? 'Custom workout' : 'Workout'] : state?.explorerMuscle ? ['/muscles?muscle=' + encodeURIComponent(state.explorerMuscle), 'Muscle explorer'] : [library, 'Exercise library']
   const backState = fromWorkout ? { focusExercise: state?.focusExercise }
     : state?.libraryKey ? { restoreLibrary: state.libraryKey } : undefined
 

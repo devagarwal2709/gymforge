@@ -4,6 +4,11 @@ Update this file at the end of every checkpoint. Last updated December 3, 2026.
 
 - Homepage follow-up. The LiftStreak logo opens the public homepage at `/#/home` for any visitor. Today at `/#/` shows a loading status while saved activity is checked, then opens the correct view.
 
+## Interactive 3D muscle explorer · December 4, 2026
+
+- Added /#/muscles to the homepage, Today actions and exercise library. The explorer loads its own indexed BodyParts3D mesh on demand. Its 12 training muscle groups link to existing primary-muscle library results and the custom workout and routine flow. Source FMA IDs, modifications and the share-alike license are included with the model.
+- Chrome exercised mesh picking, rotation and zoom controls, mobile layout, adding an exercise to a routine draft, and the muscle list with WebGL disabled. The build, bundle check, 162 tests and syntax check passed. No database migration or runtime dependency.
+
 ## Visual implementation Batch 5 · Today startup and release QA
 
 - Reused the initial account response for the matching signed-in owner. Today shows a saved workout while its weekly history and plan details load. Slow startup offers the public homepage immediately and a retry after eight seconds. Weekly history has its own retry.

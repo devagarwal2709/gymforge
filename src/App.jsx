@@ -15,6 +15,7 @@ import Auth from './pages/Auth.jsx'
 import Exercises from './pages/Exercises.jsx'
 import Coach from './pages/Coach.jsx'
 
+const MuscleExplorer = lazy(() => import('./pages/MuscleExplorer.jsx'))
 const BodyProgress = lazy(() => import('./pages/BodyProgress.jsx'))
 const History = lazy(() => import('./pages/History.jsx'))
 
@@ -27,6 +28,7 @@ const pages = {
   '/body-progress': ['Body progress', 'Review body measurements and trends over time.'],
   '/nutrition': ['Nutrition', 'Plan meals, log portions and review daily nutrition.'],
   '/coach': ['Coach', 'Ask about your saved workouts, meals and training progress.'],
+  '/muscles': ['Muscle explorer', 'Rotate the anatomical model and discover exercises by muscle group.'],
   '/exercises': ['Exercise library', 'Find exercises by muscle group, equipment and experience level.'],
   '/onboarding': ['Build your plan', 'Choose your goals, schedule and equipment to build a training plan.'],
   '/login': ['Log in', 'Log in to access your saved LiftStreak data.'],
@@ -101,6 +103,7 @@ export default function App() {
           <Route path="/body-progress" element={<Suspense fallback={<p role="status">Loading progress…</p>}><BodyProgress /></Suspense>} />
           <Route path="/history" element={<Suspense fallback={<p role="status">Loading history…</p>}><History /></Suspense>} />
           <Route path="/workout" element={<Workout />} />
+          <Route path="/muscles" element={<Suspense fallback={<p role="status">Opening muscle explorer…</p>}><MuscleExplorer /></Suspense>} />
           <Route path="/exercises" element={<Exercises />} />
           <Route path="/exercises/:slug" element={<Exercise />} />
           <Route path="/nutrition" element={<Nutrition />} />

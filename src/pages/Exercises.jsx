@@ -201,6 +201,7 @@ export default function Exercises() {
     <Layout back="/" backLabel="Today" pageClass="exercise-library-page">
       <header className="page-header library-heading">
         <h1>Exercise library</h1>
+        <Link className="amber-link" to="/muscles">Explore muscles in 3D →</Link>
         <p className="muted">Find a movement, see how to do it, and save it for your next workout.</p>
       </header>
 

@@ -957,7 +957,7 @@ details > summary:hover { color: var(--amber); }
 .home-starts a:first-child { background:var(--amber-dim); border-color:var(--amber); }
 .home-starts strong { display:flex; justify-content:space-between; gap:8px; color:var(--amber); line-height:1.25; }
 .home-starts a > span { color:var(--text-2); font-size:.85rem; }
-.home-quick-links { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; margin-top:16px; background:var(--border); border:1px solid var(--border); border-radius:var(--radius); }
+.home-quick-links { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px; margin-top:16px; background:var(--border); border:1px solid var(--border); border-radius:var(--radius); }
 .home-quick-links a { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:50px; padding:10px 16px; font-size:.9rem; background:var(--surface); }
 .home-quick-links a:first-child { border-radius:var(--radius) 0 0 var(--radius); }
 .home-quick-links a:last-child { border-radius:0 var(--radius) var(--radius) 0; }
@@ -1669,3 +1669,15 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
   .logger-entry .exercise-preview { height:96px; aspect-ratio:auto; }
   .set-table th,.set-table td { padding-inline:4px; }
 }
+
+/* Muscle explorer */
+.atlas-layout { display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-bottom:16px;align-items:start; }
+.atlas-stage { position:relative;overflow:hidden;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius); }
+.atlas-stage canvas { display:block;width:100%;height:clamp(340px,60vh,600px);touch-action:none;cursor:grab; }
+.atlas-stage canvas:active { cursor:grabbing; }
+.atlas-controls { display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px; }
+.atlas-controls button { min-width:44px;min-height:44px; }
+.atlas-status { position:absolute;top:40%;inset-inline:12px;text-align:center;background:var(--bg); }
+.atlas-exercise { display:flex;justify-content:space-between;align-items:center;min-height:44px;border-bottom:1px solid var(--border); }
+.atlas-layout select { display:block;width:100%; }
+@media(max-width:720px){.atlas-layout{grid-template-columns:minmax(0,1fr)}}
