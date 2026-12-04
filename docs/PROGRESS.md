@@ -590,3 +590,7 @@ Apply `20261202010000_flexible_reminders` with `npm.cmd run db:production` befor
 ## Exercise library pass · December 5, 2026
 
 The library groups the title and description alongside the map link. Cards prefer exact movement artwork, then a labelled anatomy preview for matching muscle regions, then a written-guide symbol. Broad labels such as shoulders still need more specific mapping. Local Chrome checked responsive columns, search aliases, filters, sort, favourite persistence and return navigation using controlled API responses. The planner build gate now checks 12 eligible movements from 67 candidates.
+
+## Muscle explorer pass · December 5, 2026
+
+The explorer uses the curated exercise mappings for examples and highlights all primary groups represented in its 3D atlas. Selecting a secondary muscle on mobile opens the matching front or back view. Recommendations use the library’s exact artwork or labelled target previews where available. Local Chrome checked selection, squat co-primary labels, mobile triceps orientation, skeleton mode, exercise links and the text controls without WebGL at viewport widths from 390 to 1600 pixels with controlled API responses.

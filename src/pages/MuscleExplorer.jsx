@@ -23,8 +23,8 @@ const sides = [['Anterior (Front) View', 0], ['Posterior (Back) View', Math.PI]]
 const posterior = key => ['lats', 'traps', 'triceps', 'glutes', 'hamstrings', 'calves'].includes(key)
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high))
 const featured = ['Barbell_Bench_Press_-_Medium_Grip', 'Barbell_Squat', 'Barbell_Deadlift', 'Pullups', 'Plank']
-const examples = featured.map(slug => [slug, exerciseAnatomy[slug]]).map(([slug, roles]) => ({
-  slug, roles: roles.map(list => list.map(key => regions[key][2])),
+const examples = [...new Set([...featured, ...Object.keys(exerciseAnatomy)])].map(slug => ({
+  slug, roles: exerciseAnatomy[slug].map(list => [...new Set(list.map(key => regions[key][2]))]),
 }))
 
 async function loadAtlas(part, signal) {
@@ -121,7 +121,7 @@ function MuscleThumbnail({ model, muscle, secondary }) {
   }, [model])
   useEffect(() => {
     renderer.current?.draw(defaultView(posterior(muscle) ? Math.PI : 0), {
-      isolated: muscle, primary: secondary ? null : muscle, secondary: secondary ? [muscle] : [],
+      isolated: muscle, primary: secondary ? [] : [muscle], secondary: secondary ? [muscle] : [],
     })
   }, [model, muscle, secondary])
   return unavailable ? null : <canvas className="atlas-thumbnail" ref={canvas} aria-hidden="true" />
@@ -143,9 +143,20 @@ export default function MuscleExplorer() {
   const [mobile, setMobile] = useState(() => matchMedia('(max-width: 650px)').matches)
   const group = Object.keys(groups).find(key => groups[key].includes(muscle))
   const example = examples.find(item => item.roles[0].includes(muscle))
-  const supporting = (example?.roles[1] ?? []).filter(key => names[key] && key !== muscle)
+  const primary = example?.roles[0].filter(key => names[key]) ?? [muscle]
+  const supporting = (example?.roles[1] ?? []).filter(key => names[key] && !primary.includes(key))
   const selected = focus === 'secondary' ? (supporting.includes(assist) ? assist : supporting[0]) : muscle
   const query = selected ?? muscle
+
+  function showSecondary(key = supporting[0]) {
+    setAssist(key)
+    setFocus('secondary')
+    if (mobile && key) setSide(Number(posterior(key)))
+  }
+  function showPrimary() {
+    setFocus('primary')
+    if (mobile) setSide(Number(posterior(muscle)))
+  }
 
   useEffect(() => {
     const media = matchMedia('(max-width: 650px)')
@@ -209,7 +220,7 @@ export default function MuscleExplorer() {
         </div>
         <div className="atlas-pair">
           {sides.map(([label], index) => (!mobile || side === index) &&
-            <Figure key={label} {...{ model, skeleton, select }} side={index} reset={reset[index]} primary={muscle} secondary={supporting} focused={selected} />)}
+            <Figure key={label} {...{ model, skeleton, select, primary }} side={index} reset={reset[index]} secondary={supporting} focused={selected} />)}
         </div>
         {!model && <div className="atlas-status" role="status">{assetError ? <>Anatomy could not be loaded.
           <button type="button" className="btn-ghost" onClick={() => reload(n => n + 1)}>Retry model</button></> : 'Loading anatomy…'}</div>}
@@ -221,8 +232,8 @@ export default function MuscleExplorer() {
 
       <section className="atlas-information card" aria-label="Muscle details">
         <div className="atlas-toggle" aria-label="Muscle role">
-          <button type="button" aria-pressed={focus === 'primary'} onClick={() => setFocus('primary')}>Primary Focus</button>
-          <button type="button" aria-pressed={focus === 'secondary'} onClick={() => setFocus('secondary')}>Secondary</button>
+          <button type="button" aria-pressed={focus === 'primary'} onClick={showPrimary}>Primary Focus</button>
+          <button type="button" disabled={!supporting.length} aria-pressed={focus === 'secondary'} onClick={() => showSecondary()}>Secondary</button>
         </div>
         <div className="atlas-detail" aria-live="polite">
           {selected ? <>
@@ -237,13 +248,16 @@ export default function MuscleExplorer() {
         <h3>{example ? 'Involved in this exercise' : 'Highlighted region'}</h3>
         {example && <p className="atlas-example">{titleCase(example.slug.replaceAll('_', ' '))}</p>}
         <ul className="atlas-legend">
-          <li><span className="atlas-dot primary" /> <button type="button" onClick={() => setFocus('primary')}>Primary · {titleCase(muscle)}</button></li>
+          {primary.map(key => <li key={key}><span className="atlas-dot primary" />
+            {key === muscle ? <button type="button" onClick={showPrimary}>Primary · {titleCase(key)}</button> :
+              <span>Primary · {titleCase(key)}</span>}
+          </li>)}
           {supporting.map(key => <li key={key}><span className="atlas-dot secondary" />
-            <button type="button" onClick={() => { setFocus('secondary'); setAssist(key) }}>Secondary · {titleCase(key)}</button>
+            <button type="button" onClick={() => showSecondary(key)}>Secondary · {titleCase(key)}</button>
           </li>)}
         </ul>
         {example && <div className="atlas-effect"><h3>Training Effect</h3>
-          <p>Practise this movement to train {titleCase(muscle).toLowerCase()}{supporting.length > 0 ? ' with help from ' + supporting.join(' and ') : ''}.</p>
+          <p>Practise this movement to train {primary.join(' and ')}{supporting.length > 0 ? ' with help from ' + supporting.join(' and ') : ''}.</p>
         </div>}
         <section className="atlas-recommendations" aria-label="Exercise recommendations">
           <div className="atlas-recommendation-title"><h3>Exercises for {titleCase(query)}</h3>
@@ -253,7 +267,7 @@ export default function MuscleExplorer() {
             <button type="button" className="btn-ghost" onClick={() => retry(n => n + 1)}>Retry exercise search</button> :
             result.items.length ? <div className="atlas-exercises">{result.items.map(item =>
               <Link className="atlas-exercise" key={item.slug} to={'/exercises/' + encodeURIComponent(item.slug)} state={{ explorerMuscle: muscle }}>
-                <ExercisePreview slug={item.slug} compact />
+                <ExercisePreview slug={item.slug} equipment={item.equipment} primary={item.primary} compact />
                 <strong>{item.name}</strong><small>{titleCase(item.equipment || item.category)}</small>
               </Link>)}</div> : <p>No matching exercises.</p>}
         </section>

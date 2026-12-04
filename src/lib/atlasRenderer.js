@@ -100,7 +100,7 @@ export function createAtlasRenderer(canvas, meta, vertices) {
         let color = [.75,.77,.77]
         if (picking) color = [(i+1)/255,0,0]
         else if (bone) color = skeleton ? [.86,.84,.77] : [.54,.55,.55]
-        else if (group === primary) color = focused && focused !== primary ? [.70,.34,.29] : [1,.38,.33]
+        else if (primary.includes(group)) color = focused && focused !== group ? [.82,.40,.35] : [1,.38,.33]
         else if (secondary.includes(group)) color = focused === group ? [1,.74,.32] : [.93,.55,.24]
         gl.uniform3fv(loc.color,color)
         gl.vertexAttribPointer(position,3,gl.SHORT,false,12,base)
