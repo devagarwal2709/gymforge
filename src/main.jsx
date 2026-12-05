@@ -4,6 +4,7 @@ import { HashRouter } from 'react-router-dom'
 import App from './App.jsx'
 import { AuthProvider } from './lib/AuthProvider.jsx'
 import { AccountDataProvider } from './lib/accountData.jsx'
+import './styles/tokens.css'
 import './styles.css'
 
 // Keep direct page links and the back button consistent with HashRouter.

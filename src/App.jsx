@@ -79,6 +79,8 @@ class Boundary extends Component {
   }
 }
 
+const Gallery = import.meta.env.DEV ? lazy(() => import('./ui/Gallery.jsx')) : null
+
 export default function App() {
   const { pathname, search } = useLocation()
   const { user } = useAuth()
@@ -94,6 +96,7 @@ export default function App() {
       <ScrollTop />
       <Boundary key={pathname}>
         <Routes>
+          {Gallery && <Route path="/dev/ui" element={<Suspense fallback={null}><Gallery /></Suspense>} />}
           <Route path="/settings" element={<Settings />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/" element={<Home />} />

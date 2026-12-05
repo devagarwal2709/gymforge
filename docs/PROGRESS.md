@@ -600,3 +600,15 @@ The explorer uses the curated exercise mappings for examples and highlights all 
 The planned logger places the rest timer between the set table and the next set entry. Custom sessions can show target previews from saved exercise metadata. The guide uses one publisher link and opens YouTube with an origin referrer. The deployed squat player reproduced Error 153. Applying the new iframe attributes temporarily in the browser on the production origin let squat, deadlift and pull-up videos play for over 14 seconds each.
 
 Local Chrome verified a guest could open a plank guide from search, start a one-off workout, log a 37-second hold and reload the saved set. Controlled API checks covered set editing, timer controls, offline recovery and retry without duplicate sets. Five logger accessibility scans passed, along with the production build, lint and 163 unit tests. Only 12 of 67 planner candidates currently qualify for generated plans.
+
+## Batch A design foundations
+
+Step 0 inventories the existing UI in docs/ui-recon.md. The A1 token layer now loads before the existing stylesheet and preserves legacy variable names. CI checks 14 contrast pairs. The production build, syntax checks and 163 existing tests passed locally. Login screenshots at 375 and 1440 pixels are in the workspace output/ui-foundations folder.
+
+Batch A is in progress. The repo uses JavaScript and currently has no typecheck command. The A2 primitive contracts, development gallery, B1 baseline and A3 migration are pending. The existing screenshot walkthrough provides scenario fixtures, but does not implement the B1 geometry audit.
+
+### A2 shared controls and development gallery
+
+The UI kit in src/ui uses JavaScript/JSX with strict JSDoc checking through npm run typecheck:ui. Components are grouped by controls, feedback and layout, with a common entry point. Icons use Lucide. The development-only /#/dev/ui route demonstrates the components and the production bundle excludes it.
+
+Local Chrome checked gallery layout and axe accessibility at 375 and 1440 pixels, safe initial focus in confirmations, Escape dismissal, persistent error feedback and the mobile menu sheet. The next dependency is B1 and its baseline before A3 changes existing screens.

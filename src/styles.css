@@ -1,15 +1,3 @@
-/* LiftStreak design system — tokens + every component, one rule per line */
-:root{--bg:#111314;--surface:#1C1F21;--surface-2:#242729;--border:#2C3033;--amber:#C6F454;--amber-dim:rgba(198,244,84,.10);--text:#F0EFED;--text-2:#A4AAB0;--text-3:#9CA3A9;--danger:#FFA1A1;--danger-dim:rgba(224,90,90,.10);--green:#4CAF7D;--green-dim:rgba(76,175,125,.10);--blue:#6AB4F5;--blue-dim:rgba(106,180,245,.10);--purple:#B4A8F5;--radius:12px;--max-w:720px}
-:root{
-  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;
-  --control-height:44px;--control-radius:9px;--control-border:#768277;
-  --surface-raised:#222824;--surface-hover:#2B332D;--focus:var(--amber);
-  --action-hover:#D5FF76;--danger-action:#A42C38;--danger-action-hover:#B93441;--danger-border:#A95A62;--success-text:#9DE4B9;
-  --font-display:'Barlow Condensed',sans-serif;--font-body:'Inter',sans-serif;--font-label:'JetBrains Mono',monospace;
-  --size-support:.875rem;--size-meta:.75rem;--size-section:1.5rem;--size-title:clamp(2.25rem,5vw,2.75rem);
-  --motion-quick:140ms;--motion-enter:190ms;--motion-progress:320ms;
-  --gutter:24px;--measure-form:480px;--measure-settings:960px;--measure-dialog:480px;
-}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
@@ -1788,3 +1776,8 @@ html:has(.timer-bar.visible) { scroll-padding-bottom:155px; }
 .exercise-list .timer-bar.visible,.custom-exercise-list .timer-bar.visible { position:static;transform:none;inset:auto;width:auto;margin:12px 0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius); }
 .exercise-list .timer-bar .nav-inner,.custom-exercise-list .timer-bar .nav-inner { flex-wrap:wrap;padding:10px; }
 body:has(.exercise-list .timer-bar,.custom-exercise-list .timer-bar) { padding-bottom:0; }
+
+html { scroll-padding-top: calc(var(--header-h) + var(--space-4)); }
+:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }

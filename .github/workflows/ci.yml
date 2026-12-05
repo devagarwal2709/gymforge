@@ -36,6 +36,8 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npm run lint
+      - run: npm run typecheck:ui
+      - run: node scripts/check-contrast.mjs
       - run: npm test
       - run: npm run build
       - run: node scripts/check-bundle.js
